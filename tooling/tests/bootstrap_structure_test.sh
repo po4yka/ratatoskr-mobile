@@ -43,7 +43,7 @@ device_identity_uses_native_secure_storage() {
   assert_file "$test_name" "shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/DeviceSessionManagerTest.kt"
   assert_file "$test_name" "shared/src/androidMain/kotlin/com/ratatoskr/mobile/identity/AndroidIdentityFactory.kt"
   assert_file "$test_name" "shared/src/iosMain/kotlin/com/ratatoskr/mobile/identity/IosIdentityFactory.kt"
-  assert_file "$test_name" "shared/src/androidInstrumentedTest/kotlin/com/ratatoskr/mobile/identity/AndroidKeystoreCredentialStorageTest.kt"
+  assert_file "$test_name" "shared/src/androidDeviceTest/kotlin/com/ratatoskr/mobile/identity/AndroidKeystoreCredentialStorageTest.kt"
   assert_file "$test_name" "iosApp/RatatoskrTests/IosKeychainCredentialStorageTests.swift"
   assert_contains "$test_name" "shared/src/androidMain/kotlin/com/ratatoskr/mobile/identity/AndroidIdentityFactory.kt" "AndroidKeystoreCredentialStorage"
   assert_contains "$test_name" "shared/src/iosMain/kotlin/com/ratatoskr/mobile/identity/IosIdentityFactory.kt" "IosKeychainCredentialStorage"

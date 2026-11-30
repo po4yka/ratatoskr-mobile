@@ -29,7 +29,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        androidInstrumentedTest.dependencies {
+        getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.core)
             implementation(libs.androidx.test.ext.junit)
             implementation(libs.androidx.test.runner)

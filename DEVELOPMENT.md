@@ -22,14 +22,15 @@ contract-fixture preview until public Platform contracts exist.
 ## Toolchain
 
 - JDK 17 and the committed Gradle wrapper;
-- Android SDK platform 36; the shell supports Android 8.0/API 26 and newer;
+- Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
+  or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
 - Xcode 26 or newer with an arm64 iOS Simulator SDK and the bundled `swift format` command; Compose
-  1.11.1 requires the Xcode 26 SDK to link its UIKit surface, while the shell supports iOS 18.5 and
+  1.12.2 requires the Xcode 26 SDK to link its UIKit surface, while the shell supports iOS 18.5 and
   newer;
 - OpenSpec 1.10.0 for proposal/spec validation.
 
 Kotlin/Compose and library versions are pinned in `gradle/libs.versions.toml`. Gradle is capped at
-four workers in `gradle.properties`. KSP generates the Room 3.0.1 KMP current-schema database for
+four workers in `gradle.properties`. KSP generates the Room 3.0.3 KMP current-schema database for
 Android and both configured iOS targets. Manual dependency injection is the bootstrap choice.
 
 ## Product gate
@@ -52,8 +53,8 @@ underlying commands directly.
 build-gate -- ./gradlew --no-daemon ktlintCheck
 build-gate -- ./tooling/contracts/check.sh
 build-gate -- ./tooling/tests/contract_drift_test.sh
-build-gate -- ./gradlew --no-daemon :shared:testDebugUnitTest :androidApp:assembleDebug
-build-gate -- ./gradlew --no-daemon :shared:connectedDebugAndroidTest
+build-gate -- ./gradlew --no-daemon :shared:testAndroidHostTest :androidApp:assembleDebug
+build-gate -- ./gradlew --no-daemon :shared:connectedAndroidDeviceTest
 build-gate -- ./gradlew --no-daemon :androidApp:connectedDebugAndroidTest
 
 swift format lint --recursive --strict iosApp

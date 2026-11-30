@@ -36,7 +36,7 @@ session-scoped capabilities in common tests.
 
 Native secret-storage runtime evidence is intentionally app-hosted:
 
-- `:shared:connectedDebugAndroidTest` exercises ciphertext-only preferences and the real Android
+- `:shared:connectedAndroidDeviceTest` exercises ciphertext-only preferences and the real Android
   Keystore on an emulator;
 - the `RatatoskrTests` Xcode target exercises a device-only, non-synchronizing Keychain item on an
   iOS Simulator;

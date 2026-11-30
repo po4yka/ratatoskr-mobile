@@ -96,7 +96,7 @@ queue_adr="$repo_root/docs/adr/0004-durable-offline-capture-queue.md"
 
 queue_terms=(
   "Status: Accepted"
-  "Room 3.0.1 KMP"
+  "Room 3.0.3 KMP"
   "one current schema"
   "No migrations"
   "CaptureQueue"

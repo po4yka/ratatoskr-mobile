@@ -19,7 +19,7 @@
 > integration-pending because the public contract exposes no subscribe path.
 
 The bootstrap deployment floors are Android 8.0/API 26 and iOS 18.5. The iOS floor matches the
-prebuilt Compose 1.11.1 runtime linked by the shared framework.
+prebuilt Compose 1.12.2 runtime linked by the shared framework.
 
 > [!IMPORTANT]
 > **Ratatoskr is in development.** No database holds data that has to survive a schema change.

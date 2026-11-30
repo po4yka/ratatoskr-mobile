@@ -514,7 +514,7 @@ preference and asks the native adapter to cancel pending and delivered notificat
 
 ## 20. Local persistence
 
-A Room 3.0.1 KMP database stores the capture queue. While Ratatoskr remains in development, it has
+A Room 3.0.3 KMP database stores the capture queue. While Ratatoskr remains in development, it has
 one current schema definition that is created fresh and tested on both platforms; schema migrations
 do not exist.
 

@@ -3,9 +3,9 @@ import groovy.json.JsonSlurper
 
 buildscript {
     dependencies {
-        classpath("com.android.tools.build:gradle:8.13.2")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.10")
-        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.11")
+        classpath("com.android.tools.build:gradle:9.5.3")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.14")
     }
 }
 
@@ -22,10 +22,10 @@ tasks.register("ktlintCheck") {
     dependsOn(":androidApp:ktlintCheck", ":shared:ktlintCheck")
 }
 
-val openApiGenerator by configurations.creating
+val openApiGenerator: Configuration = configurations.create("openApiGenerator")
 
 dependencies {
-    openApiGenerator("org.openapitools:openapi-generator-cli:7.25.0")
+    openApiGenerator("org.openapitools:openapi-generator-cli:7.28.0")
 }
 
 val platformOpenApi = providers.gradleProperty("platformOpenApi").orElse(
@@ -36,7 +36,7 @@ val contractOutput = providers.gradleProperty("contractOutput").orElse(
 )
 val generatorInput = layout.buildDirectory.file("contracts/platform-openapi.generator.json")
 
-val prepareContractGeneratorInput by tasks.registering {
+val prepareContractGeneratorInput = tasks.register("prepareContractGeneratorInput") {
     group = "contracts"
     description = "Prepare a validated OpenAPI Generator input without changing the pinned document."
     notCompatibleWithConfigurationCache("The action reads build-script properties and helper objects.")

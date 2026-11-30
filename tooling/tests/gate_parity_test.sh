@@ -18,7 +18,7 @@ assert_in_file() {
     fi
 }
 
-for shared_test in ':shared:testDebugUnitTest' ':shared:iosSimulatorArm64Test'; do
+for shared_test in ':shared:testAndroidHostTest' ':shared:iosSimulatorArm64Test'; do
     assert_in_file "$development" "$shared_test" "ci_runs_shared_tests"
     assert_in_file "$workflow" "$shared_test" "ci_runs_shared_tests"
 done
@@ -42,7 +42,7 @@ required_commands=(
     './tooling/tests/app_link_shell_test.sh'
     './tooling/tests/privacy_source_gate_test.sh'
     ':androidApp:assembleDebug'
-    ':shared:connectedDebugAndroidTest'
+    ':shared:connectedAndroidDeviceTest'
     'swift format lint --recursive --strict iosApp'
     'xcodebuild -quiet -project iosApp/Ratatoskr.xcodeproj -scheme Ratatoskr'
     'xcodebuild -project iosApp/Ratatoskr.xcodeproj'
