@@ -39,6 +39,7 @@ val generatorInput = layout.buildDirectory.file("contracts/platform-openapi.gene
 val prepareContractGeneratorInput by tasks.registering {
     group = "contracts"
     description = "Prepare a validated OpenAPI Generator input without changing the pinned document."
+    notCompatibleWithConfigurationCache("The action reads build-script properties and helper objects.")
     inputs.file(platformOpenApi)
     outputs.file(generatorInput)
 
@@ -79,6 +80,7 @@ val prepareContractGeneratorInput by tasks.registering {
 tasks.register<JavaExec>("generateContracts") {
     group = "contracts"
     description = "Generate committed Kotlin models from the pinned Platform OpenAPI document."
+    notCompatibleWithConfigurationCache("The action reads build-script properties and helper objects.")
     dependsOn(prepareContractGeneratorInput)
     classpath = openApiGenerator
     mainClass = "org.openapitools.codegen.OpenAPIGenerator"
@@ -129,6 +131,7 @@ val blobTransferOutput = providers.gradleProperty("blobTransferOutput").orElse(
 tasks.register("generateBlobTransferContracts") {
     group = "contracts"
     description = "Generate Kotlin wire models from the pinned blob-transfer JSON Schemas."
+    notCompatibleWithConfigurationCache("The action reads build-script properties and helper objects.")
     inputs.files(fileTree(file(blobTransferContracts.get()).resolve("schemas")) { include("*.json") })
     outputs.dir(blobTransferOutput)
 
