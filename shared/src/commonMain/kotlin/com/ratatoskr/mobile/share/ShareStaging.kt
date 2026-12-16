@@ -152,7 +152,10 @@ class ShareStagingStore(
                                 },
                         )
                     onCommitted(result.value)
-                    if (!isFile) runCatching { scheduler.schedule(result.value.nextEligibleAt) }
+                    if (!isFile) {
+                        // The capture is already durable, so a scheduling failure is retried by the next worker pass.
+                        runCatching { scheduler.schedule(result.value.nextEligibleAt) }.onFailure { }
+                    }
                 }
             }
         }

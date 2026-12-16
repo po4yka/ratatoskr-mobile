@@ -25,7 +25,7 @@ contract-fixture preview until public Platform contracts exist.
 - Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
 - Xcode 26 or newer with an arm64 iOS Simulator SDK and the bundled `swift format` command; Compose
-  1.12.2 requires the Xcode 26 SDK to link its UIKit surface, while the shell supports iOS 18.5 and
+  1.13.0 requires the Xcode 26 SDK to link its UIKit surface, while the shell supports iOS 18.5 and
   newer;
 - OpenSpec 1.10.0 for proposal/spec validation.
 

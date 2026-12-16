@@ -86,13 +86,13 @@ class AndroidLocalDataErasure(
 
     private fun eraseMarkedData(): Boolean {
         if (!marker.exists()) return true
-        runCatching { boundary.cancelWorkAndNotifications() }
-        runCatching { credentials.clear() }
-        runCatching { closeQueue() }
+        bestEffort { boundary.cancelWorkAndNotifications() }
+        bestEffort { credentials.clear() }
+        bestEffort { closeQueue() }
         databaseNames.forEach(::deleteDatabase)
         stagedRoots.forEach(::deleteOwnedTree)
         preferenceNames.forEach { name ->
-            runCatching {
+            bestEffort {
                 context
                     .getSharedPreferences(name, Context.MODE_PRIVATE)
                     .edit()
@@ -108,9 +108,9 @@ class AndroidLocalDataErasure(
 
     private fun deleteDatabase(name: String) {
         val database = context.getDatabasePath(name)
-        runCatching { context.deleteDatabase(name) }
+        bestEffort { context.deleteDatabase(name) }
         listOf(database, File("${database.path}-wal"), File("${database.path}-shm"))
-            .forEach { runCatching { it.delete() } }
+            .forEach { bestEffort { it.delete() } }
     }
 
     private fun deleteOwnedTree(root: File) {
@@ -180,3 +180,8 @@ class AndroidEraseGenerationStore(
 }
 
 private val GENERATION = AndroidEraseGenerationStore.GENERATION
+
+// Erasure continues past a failing step; the final inventory check decides whether it completed.
+private inline fun bestEffort(block: () -> Unit) {
+    runCatching(block).onFailure { }
+}

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import androidx.navigation3.runtime.NavKey
 import com.ratatoskr.mobile.presentation.AccessibleAction
 import com.ratatoskr.mobile.presentation.AccessibleHeading
 import com.ratatoskr.mobile.presentation.AccessibleStatus
+import com.ratatoskr.mobile.presentation.ValueTextField
 
 data object GithubCatalogRoute : NavKey
 
@@ -43,7 +43,7 @@ fun GithubCatalogSurface(
             is GithubCatalogState.Content -> {
                 BasicText("Contract fixture browse — not synchronized; resets when Ratatoskr restarts.")
                 BasicText("Search contract fixtures")
-                BasicTextField(
+                ValueTextField(
                     value = state.acceptedQuery,
                     onValueChange = onSearch,
                     modifier = Modifier.fillMaxWidth().border(1.dp, Color.Gray).padding(12.dp),

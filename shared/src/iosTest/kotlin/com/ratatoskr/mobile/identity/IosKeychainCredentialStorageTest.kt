@@ -17,7 +17,7 @@ class IosKeychainCredentialStorageTest {
     @BeforeTest
     @AfterTest
     fun clearStorage() {
-        runCatching { storage.clear() }
+        runCatching { storage.clear() }.onFailure { }
     }
 
     @Test
