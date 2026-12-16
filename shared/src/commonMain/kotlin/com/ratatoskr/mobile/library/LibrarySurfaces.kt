@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +26,7 @@ import com.ratatoskr.mobile.presentation.AccessibleTextInput
 import com.ratatoskr.mobile.presentation.LocalMobileLocale
 import com.ratatoskr.mobile.presentation.MobileStringKey
 import com.ratatoskr.mobile.presentation.MobileStrings
+import com.ratatoskr.mobile.presentation.ValueTextField
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
@@ -180,7 +180,7 @@ fun FixtureLibrarySurface(
                 LibraryAction("Open fixture") { onOpen(item.id) }
                 LibraryAction(if (item.favorite) "Unfavorite" else "Favorite") { onToggleFavorite(item.id) }
                 BasicText("Note (local preview)")
-                BasicTextField(
+                ValueTextField(
                     value = note,
                     onValueChange = { note = it },
                     modifier = Modifier.fillMaxWidth().border(1.dp, Color.Gray).padding(8.dp),

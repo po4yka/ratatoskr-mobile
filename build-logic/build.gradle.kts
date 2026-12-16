@@ -6,11 +6,11 @@ group = "com.ratatoskr.mobile.buildlogic"
 
 dependencies {
     implementation("com.android.tools.build:gradle:9.5.3")
-    implementation("org.jlleitschuh.gradle:ktlint-gradle:14.2.0")
-    implementation("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.4.21")
-    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
-    implementation("org.jetbrains.kotlin:kotlin-serialization:2.4.21")
-    implementation("org.jetbrains.compose:compose-gradle-plugin:1.12.2")
+    implementation("org.jlleitschuh.gradle:ktlint-gradle:15.0.1")
+    implementation("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.5.0")
+    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
+    implementation("org.jetbrains.kotlin:kotlin-serialization:2.5.0")
+    implementation("org.jetbrains.compose:compose-gradle-plugin:1.13.0")
 }
 
 gradlePlugin {

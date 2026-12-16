@@ -20,7 +20,7 @@ class AndroidKeystoreCredentialStorageTest {
     @Before
     @After
     fun clearStorage() {
-        runCatching { storage.clear() }
+        runCatching { storage.clear() }.onFailure { }
         context
             .getSharedPreferences(
                 AndroidKeystoreCredentialStorage.preferencesName(namespace),

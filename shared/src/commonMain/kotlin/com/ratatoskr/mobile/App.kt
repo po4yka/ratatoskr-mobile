@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
@@ -73,6 +71,7 @@ import com.ratatoskr.mobile.presentation.LocalMobileLocale
 import com.ratatoskr.mobile.presentation.MobileLocale
 import com.ratatoskr.mobile.presentation.MobileStringKey
 import com.ratatoskr.mobile.presentation.MobileStrings
+import com.ratatoskr.mobile.presentation.ValueTextField
 import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareRejectionSurface
 import com.ratatoskr.mobile.share.ShareStagingStore
@@ -469,7 +468,7 @@ private fun PairingForm(
         value = state.code,
         onValueChange = { dispatch(DeviceIdentityAction.CodeChanged(it)) },
         label = "Pairing code",
-        visualTransformation = PasswordVisualTransformation(),
+        secure = true,
     )
     PairingTextField(
         value = state.displayName,
@@ -515,12 +514,11 @@ private fun PairingTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
-        androidx.compose.ui.text.input.VisualTransformation.None,
+    secure: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BasicText(label)
-        BasicTextField(
+        ValueTextField(
             value = value,
             onValueChange = onValueChange,
             modifier =
@@ -529,7 +527,7 @@ private fun PairingTextField(
                     .border(1.dp, Color.Gray)
                     .padding(12.dp),
             singleLine = true,
-            visualTransformation = visualTransformation,
+            secure = secure,
         )
     }
 }

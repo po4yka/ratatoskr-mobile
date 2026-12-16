@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
                         } finally {
                             runCatching {
                                 revokeUriPermission(parsed.value.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
+                            }.onFailure { }
                         }
                     pendingShareIntake =
                         when (staged) {
