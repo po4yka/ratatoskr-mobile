@@ -23,7 +23,7 @@ The final local gate reran the complete repository families after review fixes: 
 4 shared Android instrumented tests passed on the dedicated API 36 AVD; 65 hosted XCTest cases
 passed on the dedicated iPhone 17 Pro/iOS 26.5 simulator; shared Android/JVM and iOS Simulator
 tests, Kotlin/Swift lint, both application builds, generated-contract drift/mutation, shell/privacy
-gates, workflow lint, and strict OpenSpec validation also passed.
+gates, and workflow lint also passed.
 
 ## Manual inspection performed
 

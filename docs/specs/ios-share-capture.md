@@ -1,0 +1,112 @@
+# iOS share capture
+
+How the iOS Share Extension takes an explicit share, hands it to the main app, and how the main app queues
+and submits it. The user sees it as Ratatoskr in the iOS share sheet.
+
+## What the extension accepts
+
+- One share holds one public HTTP(S) URL, one plain text, or one file: PDF, JPEG, PNG or plain text.
+- Text and URL input together is at most 100,000 bytes and must load within 5 seconds.
+- A file is at most 100 MiB. Staging holds at most 512 MiB and 64 files.
+- The original value is kept separately from the detected URL. Text with exactly one absolute URL becomes a
+  URL capture. Text without a URL is kept for preview and is not reported as submittable.
+- These are refused as a whole, with nothing published: several items, a URL together with a file, another
+  scheme, an oversized or unsupported item, a file whose bytes do not match its type, a symbolic link, and a
+  load or copy failure. A part of a share is never dropped silently.
+- The extension completes the request on success and cancels it with an error on failure.
+- The extension reads only the shared item. It never looks at the clipboard, provider accounts or other
+  attachments.
+- The extension makes no network request, does not open the queue database and reads no Keychain item.
+
+Tests: `iosApp/RatatoskrShareTests/ShareExtensionParserTests.swift`.
+
+## Handoff through the App Group
+
+- The container is `group.com.ratatoskr.mobile`. Every folder is readable only after the first unlock.
+
+| Folder | Content |
+|---|---|
+| `ShareInbox` | published envelopes |
+| `ShareArtifacts` | published files |
+| `ShareProcessing` | the envelope the main app has claimed |
+| `ShareProcessingArtifacts` | the file that belongs to the claim |
+| `ShareRejected` | refused envelopes, at most the 32 newest |
+
+- An envelope is one JSON file, `<handoff id>.json`, of at most 128 KiB, with a lowercase UUID as the id. It
+  has schema 1 and the keys `schema`, `id`, `capturedAt`, `kind` and `originalText`, plus `url` or `file`
+  when present. An unknown key is refused.
+- The envelope and the file appear under their final names only when they are complete. The main app ignores
+  temporary files.
+- A file record holds only an opaque id, a cleaned display name, the size, the type and the SHA-256 digest.
+- An envelope never contains an origin, an account id, a token, a device secret or a capability.
+
+Tests: `iosApp/RatatoskrShareTests/AppGroupEnvelopeTests.swift`.
+
+## Import in the main app
+
+- The app takes the next handoff each time it becomes active. One handoff is claimed at a time, and the
+  claim moves the envelope and its file together.
+- After a restart an unfinished claim is taken up again with the same id and capture time, so a repeated
+  confirmation finds the same queue record.
+- A malformed envelope, an unknown kind or schema, an oversized envelope, a wrong path, and a file that is
+  missing, a symbolic link or of another size are refused. The envelope moves to `ShareRejected`, and other
+  handoffs stay importable. The app shows no message about it.
+- The app copies a claimed file into its private storage and checks type, size and digest again. If that
+  fails, the handoff stays claimed for a later attempt.
+- Known defect: a file with the right size and a wrong digest fails this check at every attempt. The app always
+  takes an unfinished claim first, so this handoff blocks all later ones until local data is erased.
+
+Tests: `iosApp/RatatoskrTests/AppGroupInboxImporterTests.swift`.
+
+## Review and confirmation
+
+- The review screen and its messages are the shared ones of `android-share-capture.md`. Nothing is queued
+  before the user confirms.
+- Confirmation commits a record with the source `ios_share_extension`, the key `ios-share-<handoff id>` and
+  the capture time of the handoff. The handoff is removed only after that commit. Background work is
+  requested after it too, and only for a URL.
+- The file record stores the staged id, name, type and size. It does not store the digest.
+- Cancel creates no record and removes only this handoff and its file.
+- If the commit fails, nothing is scheduled, the handoff stays recoverable, and the user sees a safe error.
+
+Tests: `iosApp/RatatoskrTests/IosShareSmokeTests.swift`,
+`shared/src/iosTest/kotlin/com/ratatoskr/mobile/IosApplicationGraphTest.kt`.
+
+## Background work
+
+- Background execution only wakes the app. The queue decides what runs, and a cancelled, expired or repeated
+  task never changes a capture's identity or order.
+- `com.ratatoskr.mobile.submission.refresh` is an app refresh task. If iOS starts it before the stored wake
+  time, it sends no request and schedules itself again.
+- When iOS ends the task early, the work is cancelled, and the record becomes claimable after its lease.
+- Each activation of the app also reconciles the queue and repairs a lost schedule.
+- The stored wake state holds only a time and a file size.
+- `com.ratatoskr.mobile.file-upload.processing` is a processing task for files. It needs a network, and
+  external power for a file over 32 MiB. In Low Power Mode it finishes without work and the file stays
+  pending. No production code schedules it while file submission is integration pending.
+- Known gap: `Info.plist` lists only the refresh task in `BGTaskSchedulerPermittedIdentifiers` and declares
+  no `UIBackgroundModes`. Until that changes, rely only on the work done while the app is active.
+- Known defect: a later wake time never replaces a stored earlier one, even when the earlier one has passed. The
+  next refresh task is then requested only at the next activation.
+- Proven revocation cancels background tasks and notifications, erases the Keychain item and all app and App
+  Group data, and leaves the app unpaired. It does not retry authorization in a loop.
+
+Tests: `iosApp/RatatoskrTests/IosSubmissionSchedulerTests.swift`.
+
+## Status in the app
+
+- The iOS app uses the shared operation list and detail of `mobile-operation-status.md`. Polling stops when
+  the scene is no longer active, and one bounded refresh runs on the next activation.
+- Finishing the extension, or sending bytes, is never shown as success of the Platform operation.
+- The iOS app posts no local notification for captures.
+
+Tests: `iosApp/RatatoskrTests/IosSubmissionStatusFlowTests.swift`.
+
+## Entitlements
+
+- The app and the extension carry the same App Group and the same Keychain access group,
+  `$(AppIdentifierPrefix)com.ratatoskr.mobile.shared`. There is no wildcard and no unrelated group.
+- Credentials are bound to the device, are never synchronized and are never written to the App Group.
+
+Tests: `tooling/tests/ios_share_entitlements_test.sh`,
+`iosApp/RatatoskrTests/IosKeychainCredentialStorageTests.swift`.

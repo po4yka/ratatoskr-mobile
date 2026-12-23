@@ -12,6 +12,7 @@
   needs.
 - `IMPLEMENTATION_PLAN.md` — ordered mobile vertical slices.
 - `adr/README.md` — decision process.
+- `specs/` — how each part behaves today, one file per topic.
 
 Accepted architecture decisions cover the shared KMP boundary, the Android Share Target lifecycle, the
 iOS Share Extension handoff, the durable Room queue, native secure device authentication, and

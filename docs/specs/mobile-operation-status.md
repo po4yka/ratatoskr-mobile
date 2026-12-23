@@ -1,0 +1,94 @@
+# Mobile operation status
+
+What the app shows about the user's Platform operations: the list, one operation in detail, and
+notifications about completion. The screens are shared by Android and iOS.
+
+## Operation list
+
+- Both screens use the generated Platform types, `OperationList` and `OperationSnapshot`.
+- The list comes from `GET /v1/operations` and keeps the order that Platform returns, newest first. It shows
+  one page and refreshes when the user opens or refreshes it.
+- A row shows the kind, the status, the time of the last status change, and the stage and progress when
+  Platform gives them. It never shows a request payload, a credential or raw error text.
+- The states are idle, loading, empty, content, offline, re-pairing required and failed. Offline offers a
+  retry.
+- When a refresh finds no connection, the screen shows "Offline" and keeps the rows of the last good answer
+  under "Last known status". They are never presented as current.
+
+## Operation detail
+
+- The detail comes from `GET /v1/operations/{id}`. It shows the status, the stage, the progress, and the
+  number of results, warnings and errors.
+- Succeeded, partially succeeded, failed and cancelled are shown as different outcomes. Re-pairing required
+  is a separate state. An upload or an acceptance is never shown as completion.
+- `403` and `404` give one result, "Operation is unavailable." It does not say which of the two happened,
+  and no earlier snapshot stays on the screen.
+- `429`, a `5xx` and a missing answer can be retried. A `401` causes one session refresh and one more
+  request, and then re-pairing required.
+
+## Checks on a response
+
+- The operation id is a lowercase UUID and equals the requested one.
+- Progress is 1 to 100 when present.
+- The status change is not before the acceptance. `terminatedAt` is present exactly when the status is
+  terminal, and it is not before the acceptance.
+- A failed operation has at least one error. A succeeded one has none. A partially succeeded one has an
+  error or a warning.
+- A response that breaks a rule is refused as a whole.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/PlatformOperationsApiTest.kt`.
+
+## Polling
+
+- The detail is read every 2 seconds, but only while the screen is visible and the app is active.
+- Polling stops when the user leaves, the app goes to the background, the status is terminal, or the answer
+  is re-pairing required or unavailable. It also stops after 3 failures in a row or after one failure that
+  cannot be retried. The user then has to retry by hand, and a retry makes one read.
+- Returning to the app makes a new read and continues the polling. Nothing polls the detail in the
+  background.
+- A snapshot replaces the visible one only when its status-change time is later. An older or repeated
+  snapshot changes nothing.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusViewModelTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusUiTest.kt`.
+
+## Completion notifications from the server
+
+The pinned Platform contract has no way to subscribe to completion. In production the state is therefore
+always integration pending for a paired device: the app asks for no permission, registers no token and sends
+no guessed request. The notification screen says so. The rules below hold for the day a contract exists.
+
+| State | Meaning |
+|---|---|
+| `Unpaired` | no paired session |
+| `IntegrationPending` | the contract has no subscription |
+| `Disabled` | the user has not enabled notifications |
+| `PermissionRequired` | the native permission was not requested yet |
+| `PermissionDenied` | the system refuses notifications |
+| `Enabling` | a permission request or a subscription is running |
+| `Enabled` | a subscription handle exists |
+
+- The preference of the user, the native permission and the Platform subscription are separate facts.
+- The native permission is requested only after the user selects Enable, only when a subscription is
+  available, and only once. The screen then shows the answer of the system.
+- When the permission is denied, the app opens the system settings once and does not ask again. Operation
+  status keeps working, and the app does not claim that anything was delivered.
+- A subscription needs a paired session, the user's choice, an available contract and the granted permission.
+  The app never invents an endpoint, never sends a device token to an internal service, and never treats
+  local polling as a subscription.
+- Disabling, losing the capability, signing out, revocation and clearing local data remove the stored
+  subscription handle. A result that arrives later is unsubscribed and never reused. Unpairing also clears
+  the native notifications, so none of them can reopen a private status.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/notification/CompletionNotificationStoreTest.kt`,
+`iosApp/RatatoskrTests/IosNotificationPermissionTests.swift`.
+
+## Content of a notification
+
+- A local or remote notification contains only a generic Ratatoskr outcome and an immutable route with a
+  validated operation id. It never contains a search query, URL, title, note, file name, provider identity,
+  part of a result, credential or raw error.
+- Opening it reads the operation with the current session. A missing operation and one that belongs to
+  someone else look the same.
+
+Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/notification/CaptureStatusNotificationTest.kt`.

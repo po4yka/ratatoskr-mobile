@@ -1,0 +1,173 @@
+# Capture queue
+
+The shared, durable store of every capture the user confirmed on this device. Android and iOS share
+surfaces write to it, and the submission and status workers read from it. Only this app sees it.
+
+## What a capture holds
+
+- A capture is immutable. It has one payload, the original input, a source, a creation time, an owner,
+  a local id and an idempotency key.
+- The payload is a URL, a text note, or a reference to a file the app already staged.
+- The source is `main_app`, `android_share_target` or `ios_share_extension`.
+- The owner is a canonical HTTPS origin plus an account id. Work for one owner is never returned for
+  another.
+- Invalid input is refused with `InvalidCapture`. No partial record is stored and no record is displaced.
+
+| Input | Limit |
+|---|---|
+| URL | HTTP or HTTPS, a host, no surrounding space, at most 2,048 characters |
+| Text note | not empty, at most 102,400 bytes |
+| Staged file id | 1 to 128 letters, digits, `-`, `_` or `.`; starts with a letter or digit; no `..` |
+| File display name | not blank, at most 255 characters |
+| File media type | contains exactly one `/` |
+| File size | 1 byte to 100 MiB |
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/capture/CaptureModelsTest.kt`.
+
+## Enqueue
+
+- One transaction assigns and stores the local id, the request fingerprint, the source sequence and the
+  idempotency key. Enqueue succeeds only after that commit. Reopening the store returns the same values.
+- Enqueue with a key that is already stored returns the existing record when the fingerprint matches.
+  With a different fingerprint it returns `IdempotencyConflict` and changes nothing.
+- The queue holds at most 500 unfinished records and 10 MiB of unfinished inline payload. Beyond that,
+  enqueue fails with `CapacityExceeded`. Nothing the user queued is deleted to make room.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueIdempotencyTest.kt`,
+`shared/src/androidDeviceTest/kotlin/com/ratatoskr/mobile/queue/AndroidCaptureQueuePersistenceTest.kt`,
+`shared/src/iosTest/kotlin/com/ratatoskr/mobile/queue/IosCaptureQueuePersistenceTest.kt`.
+
+## States
+
+| State | Meaning | Ends the record |
+|---|---|---|
+| `Queued` | waiting for its first attempt | no |
+| `InFlight` | claimed under a lease | no |
+| `RetryWait` | waiting for the next eligible time | no |
+| `AuthRequired` | Platform refused the authorization | no |
+| `Accepted` | bound to a Platform operation | no |
+| `Tracking` | a non-terminal operation snapshot is stored | no |
+| `Completed` | a terminal operation snapshot is stored | yes |
+| `PermanentFailure` | not retried automatically | yes |
+| `ResolutionConflict` | one key resolved to two operations | yes |
+| `Cancelled` | reserved; no code path sets it | yes |
+
+## Order and claims
+
+- A source lane is one owner plus one source. Only the oldest unfinished record of a lane can be claimed,
+  so a later record never passes its predecessor. An `Accepted` or `Tracking` record is still unfinished:
+  the next capture in the lane waits until the operation ends.
+- A lane that waits does not block another lane.
+- Among the ready lane heads the queue takes the earliest next eligible time, then the earliest creation
+  time, then the lowest local id.
+- A claim is atomic and carries a token and a lease of 2 minutes. An owner has at most one unexpired claim
+  at a time.
+- When the lease expires, the same record becomes claimable again with its original idempotency key.
+- A failure recorded with another token, or for a record that is not in flight, is refused with
+  `StaleClaim`. Recording an acceptance checks the operation id, not the token.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueOrderingTest.kt`.
+
+## Failures and retries
+
+- `Connectivity`, `ServerUnavailable` and `RateLimited` are retried.
+- `Authentication` moves the record to `AuthRequired` and does not count as an attempt.
+- `Validation`, `Policy`, `Size`, `LocalFile` and `InvalidResponse` are permanent.
+- The attempt count and the next eligible time are stored in the same transaction as the failure.
+- The delay ceiling starts at 30 seconds and doubles up to 6 hours. The delay is a random point between
+  half the ceiling and the ceiling.
+- A server retry time counts when it is later than the local delay. It is capped at 24 hours from now.
+- The twelfth counted failure makes the record a `PermanentFailure`.
+- A permanent failure is never claimed again. Only a new user action can create new work.
+- Known defect: nothing moves a record out of `AuthRequired`, not even a new pairing, so its lane stays
+  blocked until local data is erased.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueRetryTest.kt`.
+
+## Submission
+
+- Every automatic submission starts with a claim. It ends with a recorded acceptance or a classified
+  failure before other work in the lane can start.
+- The request is `POST /v1/captures` with the stored URL and the stored key in the `Idempotency-Key`
+  header. After an uncertain result the next attempt sends the same body and the same key. The app never
+  creates a replacement capture.
+- A `401` causes one session refresh and one more request.
+
+| Answer | Queue result |
+|---|---|
+| `202` with status `accepted` and a lowercase UUID | `Accepted` |
+| `400` | `Validation` |
+| `401` after the refresh | `Authentication` |
+| `403` | `Policy` |
+| `429` | `RateLimited`; `Retry-After` counts in seconds, up to 86,400 |
+| `409`, `504` or another `5xx` | `ServerUnavailable` |
+| no answer | `Connectivity` |
+| anything else | `InvalidResponse` |
+
+- A drain runs only for a paired session with a current `content.submit` capability. It makes at most 8
+  submissions and 8 operation refreshes, and stops submitting after the first retryable failure.
+- Known defect: the drain also claims staged-file records. They have no URL, so it records `Validation`
+  and they end as `PermanentFailure`.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionCoordinatorTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/PlatformCaptureApiTest.kt`.
+
+## Operation binding
+
+- Acceptance binds the record to the operation id that Platform returned for its key. The same id again
+  changes nothing and never moves the state back.
+- A different id for the same key sets `ResolutionConflict`. Both ids are kept, and no automatic claim
+  returns the record.
+- Accepted and tracking records are listed for status refresh separately from records that wait for
+  submission. A refresh never resubmits a capture, and it continues after a restart from the stored
+  operation id.
+- Snapshots are ordered by Platform's status-change time:
+  - A duplicate or older snapshot changes nothing.
+  - The same time with a different status is refused with `ProjectionConflict`, and the stored one stays.
+  - A terminal status is never replaced. Succeeded, partially succeeded, failed and cancelled are
+    terminal. A snapshot carries `terminatedAt` exactly when it is terminal, and its change time is not
+    before its acceptance time; otherwise it is refused with `ProjectionConflict`.
+  - A snapshot for another operation is refused with `OperationMismatch`.
+  - Unknown or invalid status data is refused, never guessed.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueResolutionTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationProjectionTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueWorkQueryTest.kt`.
+
+## Schedulers
+
+- Foreground work and native background work on both platforms use the same queue. They respect the stored
+  eligible time and the lane order.
+- Task metadata carries no capture content and no credential.
+- The next wake is the earliest eligible time or lease expiry of the owner's lane heads. An unfinished
+  operation asks for a wake 15 minutes later. iOS takes the earlier of the two. Android uses the
+  operation wake only when no submission waits.
+- A lost or duplicated native schedule is harmless: the next app activation reads the queue again.
+
+## iOS handoff identity
+
+- A handoff from the iOS Share Extension gives the queue the key `ios-share-<handoff id>` and its own
+  capture time. A repeated import, a repeated confirmation or a restart finds the same record.
+- Different content under the same handoff id is refused as `IdempotencyConflict`.
+
+## Staged files
+
+- A file record binds at most one upload checkpoint and one verified receipt to its existing identity.
+  An interruption, a new upload session or a restart never creates a replacement capture and never lets a
+  later record pass the file.
+- A checkpoint must match the record's local id, key, size and media type, and a receipt must match the
+  digest, media type and length of the checkpoint. Otherwise the result is `TransferIdentityMismatch`.
+- The local bytes become reclaimable only when the record has both a receipt and an operation id.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/StagedFileQueueTest.kt`.
+
+## Storage and erasure
+
+- The store is one Room database, schema version 1, with the tables `capture_queue`, `staged_artifacts`
+  and `upload_transfers`.
+- On iOS the database file and its `-wal` and `-shm` files are readable only after the first unlock. On
+  Android the app is excluded from backup.
+- Local erasure closes the database and deletes it with both side files. A late callback cannot create a
+  record again. An interrupted erasure finishes before the queue opens, so the new queue is empty. See
+  `mobile-file-transfer-lifecycle.md`.

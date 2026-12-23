@@ -46,8 +46,6 @@ required_commands=(
     'swift format lint --recursive --strict iosApp'
     'xcodebuild -quiet -project iosApp/Ratatoskr.xcodeproj -scheme Ratatoskr'
     'xcodebuild -project iosApp/Ratatoskr.xcodeproj'
-    'openspec validate --all --strict'
-    'openspec validate --archived'
 )
 
 for command in "${required_commands[@]}"; do

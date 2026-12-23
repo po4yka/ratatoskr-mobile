@@ -249,11 +249,11 @@ warnings; Instagram/Threads fixtures do not claim native Saved authority, and AI
 retain supplied import-completeness facts.
 
 Native shells accept the strict custom-scheme table and configured HTTPS analysis, collection, and
-repository routes documented in OpenSpec. Route payloads are opaque canonical identifiers; query
-strings, fragments, credentials, ports, percent encoding, traversal, foreign hosts, and extra
-segments are rejected before repository access. Full-text search uses the same generated
-`GET /v1/library/search` authority with fenced pagination; durable local library caching remains
-future work.
+repository routes documented in `docs/specs/mobile-content-routing.md`. Route payloads are opaque
+canonical identifiers; query strings, fragments, credentials, ports, percent encoding, traversal,
+foreign hosts, and extra segments are rejected before repository access. Full-text search uses the
+same generated `GET /v1/library/search` authority with fenced pagination; durable local library
+caching remains future work.
 
 ## Authentication and device identity
 

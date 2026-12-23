@@ -26,8 +26,7 @@ contract-fixture preview until public Platform contracts exist.
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
 - Xcode 26 or newer with an arm64 iOS Simulator SDK and the bundled `swift format` command; Compose
   1.13.0 requires the Xcode 26 SDK to link its UIKit surface, while the shell supports iOS 18.5 and
-  newer;
-- OpenSpec 1.10.0 for proposal/spec validation.
+  newer.
 
 Kotlin/Compose and library versions are pinned in `gradle/libs.versions.toml`. Gradle is capped at
 four workers in `gradle.properties`. KSP generates the Room 3.0.3 KMP current-schema database for
@@ -62,9 +61,6 @@ build-gate -- ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDe
 simulator_id="$(xcrun simctl list devices available --json | jq -er '[.devices[][] | select(.isAvailable and (.name | startswith("iPhone")))][0].udid')"
 build-gate -- xcodebuild -quiet -project iosApp/Ratatoskr.xcodeproj -scheme Ratatoskr -sdk iphonesimulator -destination "platform=iOS Simulator,id=$simulator_id" -resultBundlePath build/ios-share-test-results.xcresult test
 build-gate -- xcodebuild -project iosApp/Ratatoskr.xcodeproj -scheme Ratatoskr -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-
-openspec validate --all --strict
-openspec validate --archived
 ```
 
 The Android app is a thin native Activity. The iOS app is a thin SwiftUI/UIKit shell whose Xcode
@@ -186,26 +182,19 @@ Never hand-edit the generated model tree. The checker verifies source/configurat
 compares a fresh temporary generation with every committed generated file. Its mutation suite also
 proves that a valid-JSON change to the pin fails closed.
 
-## OpenSpec setup
+## After you clone
 
-Install the version used by the gate:
-
-```bash
-npm install --global @fission-ai/openspec@1.10.0
-```
-
-Cross-repository behavior lives in the workspace store, whose registration is per-machine state:
+Turn on the pre-commit hook, which refuses a private key or a credential in a URL. Git cannot turn it on
+for you, so each clone does it once:
 
 ```bash
-git clone git@github.com:po4yka/ratatoskr-workspace.git <path>
-openspec store register <path> --id ratatoskr-workspace
-openspec doctor
+git config core.hooksPath .githooks
 ```
 
 ## Working rules
 
-1. Start every non-trivial change with OpenSpec and pair each behavior test task with its passing
-   implementation task.
+1. Start every non-trivial change with a short plan in `docs/plans/`, and write each behavior test
+   before the code that makes it pass. `AGENTS.md` describes both.
 2. Keep shared Compose presentation/domain behavior separate from native lifecycle, share,
    security, background, file-access, notification, and accessibility adapters per ADR-0001.
 3. Treat every inbound URL, file, and text item as hostile and persist bounded queue state before

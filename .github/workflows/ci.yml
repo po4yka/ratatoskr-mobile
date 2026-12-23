@@ -31,10 +31,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-
       - name: Cache Gradle dependencies from pinned inputs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -48,12 +44,6 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37.2" \
             "build-tools;36.0.0"
-
-      - name: Install pinned OpenSpec
-        # This repository has no Node application, so adding a package manifest and lockfile solely
-        # for one CLI would make the fleet gate require unrelated JavaScript lint configuration.
-        # The executable input remains immutable through the exact package-version pin.
-        run: npm install --global @fission-ai/openspec@1.10.0 # zizmor: ignore[adhoc-packages]
 
       - name: Repository bootstrap tests
         run: |
@@ -128,11 +118,6 @@ jobs:
           path: |
             androidApp/build/reports/androidTests/connected/
             androidApp/build/outputs/androidTest-results/connected/
-
-      - name: Strict OpenSpec validation
-        run: |
-          openspec validate --all --strict
-          openspec validate --archived
 
   ios:
     name: iOS shared tests and shell build
