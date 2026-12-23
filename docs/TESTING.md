@@ -9,10 +9,14 @@ Required suites:
 - Staged-file retention/cleanup and no-content logs/notifications.
 - Resumable receiver reconciliation, exact chunk bounds, receipt-versus-acceptance, retention
   admission, native scheduler constraints, and marker-last complete erasure.
+- Social saved-authority semantics, GitHub modes with external-write confirmation, and TLS, endpoint and
+  instance-profile handling.
+- Performance and memory for large shares, and screenshot or UI regression, where they are useful.
 - Accessibility: screen readers, Dynamic Type/font scaling, contrast, focus, localization layout.
 - Generated API/capability compatibility and workspace mobile -> Platform -> domain flow.
 
-Use synthetic files/local servers and platform emulators/simulators plus selected real-device lifecycle tests. No personal provider data in fixtures.
+Use synthetic files/local servers and platform emulators/simulators plus selected real-device lifecycle tests. No personal provider data in fixtures, and
+no device token, personal URL, note, archive or private file in a commit.
 
 ## Capture queue gate
 

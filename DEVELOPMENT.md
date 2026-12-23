@@ -1,7 +1,7 @@
 # Developing Ratatoskr Mobile
 
 > Status: Android/iOS explicit URL/text/file staging and shared library preview surfaces implemented
-> Last reviewed: 2026-08-30
+> Last reviewed: 2026-12-23
 
 The repository contains buildable Android and iOS application shells around one shared Compose
 Multiplatform root. Device pairing, rotating device sessions, native secure credential storage,
@@ -209,7 +209,7 @@ openspec doctor
 2. Keep shared Compose presentation/domain behavior separate from native lifecycle, share,
    security, background, file-access, notification, and accessibility adapters per ADR-0001.
 3. Treat every inbound URL, file, and text item as hostile and persist bounded queue state before
-   network work once capture behavior exists.
+   network work.
 4. Keep device secrets behind Keystore/Keychain adapters and provider credentials in backend
    services.
 5. Add platform lifecycle, offline, failure, accessibility, privacy, and performance evidence with

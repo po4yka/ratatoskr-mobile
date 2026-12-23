@@ -23,7 +23,7 @@ Device credentials and keys live only in Android Keystore/iOS Keychain. Native f
 
 Owner/device scope is explicit. Queue state transitions are transactional and database uniqueness
 protects idempotency keys and source sequences. Secrets are not in the shared DB, backups, or logs.
-Staged filenames are internal/opaque. Cache is non-authoritative and safely rebuildable. Retention
-for completed history, failed captures, staged files, cached content, logout/revoke, and device wipe
-remains a later explicit policy. Android/iOS tests create the one current schema from an empty store
+Staged filenames are internal/opaque. Cache is non-authoritative and safely rebuildable. ADR-0006
+sets the retention of staged files and the erasure on revocation or clear-data. Retention of completed
+history and cached content remains a later explicit policy. Android/iOS tests create the one current schema from an empty store
 and exercise close/reopen behavior; there are no migrations.

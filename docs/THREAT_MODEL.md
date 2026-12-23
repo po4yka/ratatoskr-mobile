@@ -39,8 +39,8 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
 - **Fixture authority confusion:** label every local curation/reader fixture unsynchronized and
   integration-pending, reset it on process restart, and make fixture mutations issue zero Platform
   calls so preview state cannot masquerade as durable user content.
-- **Android intent injection:** export only the documented `ACTION_SEND text/plain` surface; bound
-  payload bytes; accept exactly one HTTP(S) URL; route internal status intents explicitly and
+- **Android intent injection:** export only the documented `ACTION_SEND` surface for `text/plain`, PDF,
+  JPEG and PNG; bound payload bytes; accept exactly one HTTP(S) URL or one granted file; route internal status intents explicitly and
   validate the canonical operation UUID before any authenticated fetch.
 - **Duplicate/external write surprise:** idempotency plus explicit mode/confirmation and truthful partial results.
 - **Stale/replayed GitHub consent:** bind one pending track/star confirmation to immutable target,

@@ -2,8 +2,9 @@
 
 `ratatoskr-mobile` is the Android and iOS client repository for Ratatoskr. It provides system Share targets, a durable offline capture queue, operation progress, personal archive browsing, search, and account/device management against the public Ratatoskr Edge API.
 
-> **Status:** architecture bootstrap. Buildable Android and iOS application shells host a shared
-> Compose Multiplatform pairing surface. Generated public Platform types back the implemented
+> **Status:** plan items 1 through 9 are implemented at repository level; see
+> [Project status](#project-status) for what the evidence does not prove. The Android and iOS
+> applications host a shared Compose Multiplatform client. Generated public Platform types back the implemented
 > device-pairing, rotating-session, revocation, and capability-discovery client, plus shared
 > capture models, durable queue persistence, and operation projection. Android URL/file sharing has
 > bounded native `ACTION_SEND` intake, shared Compose staging/status UI, WorkManager wakeups, and
@@ -18,7 +19,7 @@
 > controls, and content-free diagnostics are implemented. Completion notifications remain
 > integration-pending because the public contract exposes no subscribe path.
 
-The bootstrap deployment floors are Android 8.0/API 26 and iOS 18.5. The iOS floor matches the
+The deployment floors are Android 8.0/API 26 and iOS 18.5. The iOS floor matches the
 prebuilt Compose 1.13.0 runtime linked by the shared framework.
 
 > [!IMPORTANT]
@@ -53,24 +54,25 @@ The application communicates only with `ratatoskr-platform`. It never connects d
 
 ## Repository organization
 
-The bootstrap keeps Android, iOS, and shared client contracts aligned:
+Android, iOS, and the shared client contracts live side by side:
 
 ```text
 ratatoskr-mobile/
 ├── androidApp/          # thin Android application shell
 ├── iosApp/              # thin SwiftUI/UIKit shell and Xcode project
-├── shared/              # shared Compose root and generated Kotlin models
+├── shared/              # shared Compose client, queue, API clients and generated Kotlin models
 ├── build-logic/         # Gradle convention plugins
-├── contracts/           # pinned Platform OpenAPI and generator lock
+├── contracts/           # pinned Platform, GitHub and blob-transfer contracts with their locks
 ├── gradle/              # version catalog and wrapper
-└── tooling/
+└── tooling/             # contract checks and structural tests
 ```
 
 ADR-0001 chooses shared Compose presentation, public API models/client adapters, and capture-queue
 rules inside KMP. Thin native shells retain application/share lifecycle, secure storage, background
 scheduling, file access, notifications, permissions, and platform accessibility integration.
 ADR-0002 applies that boundary to Android URL sharing and operation status; ADR-0003 applies it to
-the iOS Share Extension, App Group, BackgroundTasks, and scene lifecycle.
+the iOS Share Extension, App Group, BackgroundTasks, and scene lifecycle; ADR-0006 applies it to file
+staging and local erasure.
 
 ## Capture contract
 
@@ -92,37 +94,42 @@ The app may provide lightweight client metadata, but server-side services remain
 
 ## Android Share Target
 
-The Android app currently registers one supported share intent:
+The Android app registers `ACTION_SEND` for four MIME types:
 
 ```text
-ACTION_SEND text/plain
+text/plain
+application/pdf
+image/jpeg
+image/png
 ```
 
 The implemented Share Target:
 
-1. accepts exactly one bounded `http`/`https` URL and rejects unsupported or ambiguous payloads;
+1. accepts exactly one bounded `http`/`https` URL or one granted `content://` file, and rejects
+   unsupported or ambiguous payloads;
 2. preserves the original shared text for preview without treating it as server content;
 3. presents shared Compose confirmation and persists the capture before scheduling network work;
 4. submits from durable state through connected WorkManager work with the stable idempotency key;
 5. persists the Platform operation ID and shows bounded-polling list/detail status;
 6. routes generic notifications to a validated operation UUID without private content.
 
-Notes, tags, files, PDFs, `content://` values, and `ACTION_SEND_MULTIPLE` remain unsupported in this
-slice because their contract and staging lifecycle belong to later plan items.
+A shared file is copied into protected app-owned staging before confirmation, but its delivery stays
+integration-pending. Text without a URL is preview-only. Notes and tags are not offered, because the
+pinned submission contract does not have them, and `ACTION_SEND_MULTIPLE` is not registered.
 
 ## iOS Share Extension
 
-The implemented iOS Share Extension receives one bounded URL or text representation and writes a
-compact capture envelope into the shared app container.
+The implemented iOS Share Extension receives one bounded URL, text or file representation and writes a
+compact capture envelope into the shared app container. A file is copied into the App Group first.
 
 The extension:
 
-- extracts URLs and text through supported item providers;
-- avoid long network work inside extension time limits;
-- save the request durably before completing;
-- leaves notes, collections, files, and uploads to later contract-backed items;
-- make unavailable or unsupported item representations explicit;
-- never depend on provider cookies from the source app.
+- extracts URLs, text and files through supported item providers;
+- does no network work;
+- saves the request durably before completing;
+- leaves notes, collections and uploads to later contract-backed items;
+- makes unavailable or unsupported item representations explicit;
+- never depends on provider cookies from the source app.
 
 The main app reconciles queued extension items and submits them to Platform.
 
@@ -352,13 +359,12 @@ Current coverage includes:
 - shell/ADR/CI parity tests;
 - Kotlin and Swift formatting/lint;
 - Android debug assembly, shared iOS framework linking, and unsigned iOS Simulator application
-  builds.
+  builds;
+- file staging, resumable transfer, retention, scheduling and local erasure tests on both platforms.
 
 Later feature coverage will add:
 
 - physical-device Android share/background lifecycle and live Platform scenarios;
-- large attachment and expired URI fixtures;
-- operation-progress contract tests;
 - visual regression and physical-device accessibility checks;
 - baseline profiles and launch/performance tests;
 - workspace end-to-end tests against isolated Compose profiles.
@@ -389,10 +395,9 @@ Later feature coverage will add:
 
 ## Workspace integration
 
-The planned workspace harness will pin Mobile with compatible Platform, Contracts, Extractor,
-GitHub, social, AI-archive, and Knowledge commits. The pin and integration profile do not exist yet.
-Mobile will remain independently buildable; planned system tests will use generated API contracts
-and an isolated workspace deployment.
+`ratatoskr-workspace` pins Mobile at `repos/clients/mobile` with compatible commits of the other
+repositories. No system test covers Mobile there yet. Mobile stays independently buildable; planned
+system tests will use generated API contracts and an isolated workspace deployment.
 
 ## Project status
 

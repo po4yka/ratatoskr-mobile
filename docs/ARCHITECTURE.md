@@ -1,7 +1,8 @@
 # Ratatoskr Mobile Architecture
 
-> Status: evolving architecture. Plan items 1-4 are implemented; iOS sharing and file staging remain
-> target architecture.
+> Status: evolving architecture. Plan items 1-9 are implemented at repository level. Live file
+> delivery, completion notifications and the full reader and curation contracts are still target
+> architecture.
 
 ## 1. Purpose
 
@@ -74,7 +75,8 @@ ratatoskr-mobile/
 └── build configuration
 ```
 
-The exact Gradle/Xcode layout may evolve. Shared business rules remain separate from native UI and operating-system integration.
+This is the target decomposition. Today `shared/` is one Gradle module with packages for these areas,
+and `androidApp/` and `iosApp/` are one app each; `README.md` shows the current tree. Shared business rules remain separate from native UI and operating-system integration.
 
 ## 4. Native and KMP boundaries
 
@@ -202,18 +204,19 @@ Text is size-limited, stored as explicit user content, and can include source-ap
 
 ### 7.1. Android Share Target
 
-ADR-0002 implements the Android URL slice. The Android entrypoint handles:
+ADR-0002 implements the Android URL slice, and ADR-0006 adds the file slice. The Android entrypoint
+handles:
 
-- `ACTION_SEND text/plain` only;
-- exactly one bounded `http` or `https` URL found anywhere in the shared text;
+- `ACTION_SEND` for `text/plain`, `application/pdf`, `image/jpeg` and `image/png`;
+- exactly one bounded `http` or `https` URL found anywhere in the shared text, or one granted
+  `content://` file that is copied into protected staging;
 - hostile scheme, multiple-URL, oversized, missing, and unsupported-text refusal;
 - shared Compose preview and explicit confirmation;
 - fail-closed, reactive `content.submit` capability gating;
 - durable queue creation before content-free WorkManager scheduling;
 - operation list/detail, generic notification, and validated operation-UUID routing.
 
-`ACTION_SEND_MULTIPLE`, content URIs, files, PDFs, notes, and tags are not claimed by this slice.
-Their permission/staging behavior remains future work under the staged-file plan item.
+`ACTION_SEND_MULTIPLE`, notes, and tags are not supported yet.
 
 ### 7.2. iOS Share Extension
 
@@ -223,10 +226,10 @@ The extension:
 - accepts supported URL, text, and file types;
 - copies required bytes into an App Group staging area;
 - writes a minimal durable draft accessible to the main app;
-- offers note/collection/provider mode selection;
 - completes promptly without waiting for network or server processing.
 
-The main app/background component submits queued work later.
+The main app asks for confirmation and submits queued work later. The extension offers no note,
+collection or mode selection.
 
 ### 7.3. Common principle
 
@@ -285,8 +288,8 @@ resolution_conflict
 cancelled
 ```
 
-Every transition is durable. Staged-file ownership and cleanup are introduced with share/file work;
-the current queue stores only an opaque app-owned reference.
+Every transition is durable. The queue stores only an opaque app-owned reference to a staged file;
+ADR-0006 defines the ownership and the cleanup of the file.
 
 ### 9.2. Idempotency
 
@@ -475,8 +478,9 @@ not deployment of `assetlinks.json`, AASA, DNS, or TLS for that host.
 
 The implemented URL flow uses unique WorkManager work with connected-network constraints and a
 content-free request. The worker drains bounded durable queue work, schedules the next persisted
-eligibility time, and returns OS success on auth-required state to avoid a retry storm. Foreground
-service and upload work remain future file-slice concerns.
+eligibility time, and returns OS success on auth-required state to avoid a retry storm. File work is a
+separate worker with battery and storage constraints; it sends no bytes while delivery is
+`IntegrationPending`.
 
 ### iOS
 
@@ -722,7 +726,7 @@ Release configuration, signing keys, provisioning profiles, and store credential
 ## 29. Architectural invariants
 
 1. Capture is explicit and becomes durable before a share component exits.
-2. KMP shares domain/data logic; native code owns OS integration and UI.
+2. KMP shares domain/data logic and Compose presentation; native code owns OS integration (ADR-0001).
 3. Mobile communicates only with Platform.
 4. Provider credentials never enter the client.
 5. Queue state survives process death and network loss.

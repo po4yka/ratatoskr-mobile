@@ -6,9 +6,9 @@ references:
 context: |
   `ratatoskr-mobile` — The Android and iOS client. It provides system Share targets, a durable offline capture queue, operation progress, personal archive browsing, search, and account and device management against the public Edge API.
 
-  Stack: Kotlin Multiplatform for shared contracts, network, queue and domain; native Android with Kotlin/Compose/WorkManager/DataStore/Room/Keystore; native iOS with Swift/SwiftUI, a Share Extension, background URLSession and Keychain. Generated Platform API contracts are the network source of truth.
+  Stack: Kotlin Multiplatform with Compose Multiplatform for presentation, contracts, network, the Room queue and domain; a thin Android shell with WorkManager and Keystore; a thin SwiftUI/UIKit iOS shell with a Share Extension, BackgroundTasks and Keychain. Generated Platform API contracts are the network source of truth.
 
-  The repository is in architecture bootstrap. Buildable Android and iOS shells host one shared Compose root, generated Platform contract models compile in the shared module, and no capture, queue, authentication, transport, database or feature UI behaviour exists yet.
+  Pairing, share capture, the durable queue, operation status, library search, GitHub actions, file staging and local erasure are implemented and tested on emulators and simulators. File delivery and completion notifications are integration-pending, because the pinned public contract does not have them. `README.md` (Project status) states what is not proven.
 
   `DEVELOPMENT.md` is the product gate source of truth and `.github/workflows/ci.yml` runs its Android/shared-contract and iOS command families. OpenSpec validation remains `openspec validate --all --strict` and `openspec validate --archived`.
 
