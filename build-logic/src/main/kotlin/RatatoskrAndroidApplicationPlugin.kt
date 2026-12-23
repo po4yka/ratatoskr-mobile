@@ -37,7 +37,7 @@ class RatatoskrAndroidApplicationPlugin : Plugin<Project> {
             }
         }
         extensions.configure<KotlinAndroidProjectExtension> {
-            jvmToolchain(17)
+            jvmToolchain(25)
             compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_17)
                 allWarningsAsErrors.set(true)

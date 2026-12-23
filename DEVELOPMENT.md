@@ -21,7 +21,8 @@ contract-fixture preview until public Platform contracts exist.
 
 ## Toolchain
 
-- JDK 17 and the committed Gradle wrapper;
+- JDK 25 and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
+  consumes;
 - Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
 - Xcode 26 or newer with an arm64 iOS Simulator SDK and the bundled `swift format` command; Compose

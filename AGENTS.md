@@ -94,7 +94,7 @@ Work on one behaviour at a time: add a failing test, then make it pass.
 
 ## Commands
 
-Gradle needs JDK 17 and the Android SDK that `DEVELOPMENT.md` names. On the development Mac, put
+Gradle needs JDK 25 and the Android SDK that `DEVELOPMENT.md` names. On the development Mac, put
 `build-gate --` before every Gradle and Xcode command, because it serializes the builds of the machine.
 
 ```bash

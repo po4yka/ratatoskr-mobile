@@ -31,7 +31,7 @@ class RatatoskrKmpLibraryPlugin : Plugin<Project> {
         }
 
         extensions.configure<KotlinMultiplatformExtension> {
-            jvmToolchain(17)
+            jvmToolchain(25)
             targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
                 namespace = "com.ratatoskr.mobile.shared"
                 compileSdk {
