@@ -109,7 +109,7 @@ class LibraryUiTest {
                 actions =
                     LibraryReaderActions(
                         onFavorite = { calls += "favorite $it" },
-                        onReadState = { calls += "read $it" },
+                        onReadState = { calls += "read ${it.name}" },
                         onSetTag = { tag, included -> calls += "tag ${tag.name} $included" },
                         onAddToCollection = { calls += "collection $it" },
                         onLoadMoreDocument = { calls += "more" },

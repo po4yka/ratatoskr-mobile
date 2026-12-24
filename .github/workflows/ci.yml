@@ -54,6 +54,7 @@ jobs:
           ./tooling/tests/github_contract_fixture_test.sh
           ./tooling/tests/app_link_shell_test.sh
           ./tooling/tests/privacy_source_gate_test.sh
+          ./tooling/tests/instrumentation_failures_test.sh
 
       - name: Kotlin lint
         run: ./gradlew --no-daemon ktlintCheck
@@ -96,6 +97,7 @@ jobs:
           LibraryUiTest, AndroidAppLinkIntentTest, LibrarySearchUiTest, AccessibilityUiTest,
           GithubDetailUiTest, AndroidStagedArtifactStoreTest,
           FileUploadWorkerTest, AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
+        id: instrumentation
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -108,6 +110,11 @@ jobs:
             :androidApp:connectedDebugAndroidTest
           # AndroidShareSmokeTest marker:
           # shell_wires_search_https_routes_notification_truth_russian_and_accessible_navigation
+
+      # Gradle names only an HTML report on the runner. The job stays red: this step changes no result.
+      - name: Name the failed instrumentation tests
+        if: failure() && steps.instrumentation.outcome == 'failure'
+        run: ./tooling/ci/instrumentation-failures.py .
 
       - name: Retain synthetic Android share test reports
         if: always()
