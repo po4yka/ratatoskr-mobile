@@ -57,7 +57,8 @@ The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no pr
 
 - `tooling/tests/gate_parity_test.sh` compares `DEVELOPMENT.md` with the workflow. It fails and names the missing
   command or test when one of them leaves out a required part. No required suite can be dropped from one side.
-- CI keeps the Android and iOS test reports.
+- CI keeps the Android and iOS test reports. When an instrumentation test fails, the log names the class, the test
+  and the first lines of the message.
 
 ## Limits of the evidence
 
