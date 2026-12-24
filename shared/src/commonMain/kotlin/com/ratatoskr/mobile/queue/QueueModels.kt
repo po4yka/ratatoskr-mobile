@@ -1,7 +1,7 @@
 package com.ratatoskr.mobile.queue
 
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureCodec
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CaptureRequest
@@ -61,7 +61,7 @@ object OperationProjector {
     fun apply(
         current: OperationProjection?,
         expectedOperationId: String,
-        snapshot: OperationSnapshot,
+        snapshot: OperationView,
     ): QueueResult<OperationProjection> {
         if (snapshot.operationId != expectedOperationId) {
             return QueueResult.Failure(QueueRejection.OperationMismatch)
@@ -521,7 +521,7 @@ class CaptureQueue(
 
     suspend fun applySnapshot(
         localId: String,
-        snapshot: OperationSnapshot,
+        snapshot: OperationView,
     ): QueueResult<QueueRecord> =
         mutex.withLock {
             persistence.transaction {

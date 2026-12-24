@@ -207,6 +207,8 @@ fun RatatoskrApp(
                                 state = detail,
                                 onRetry = store::retry,
                                 onPair = { route = null },
+                                onCancel = store::cancel,
+                                onOpenAnalysis = { route = ArticleReaderRoute(it) },
                             )
                         }
                     }

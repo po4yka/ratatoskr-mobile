@@ -36,6 +36,15 @@ enum class MobileStringKey {
     CollectionUnavailable,
     RepositoryOpening,
     Back,
+    OperationOpenAnalysis,
+    OperationCancelAction,
+    OperationCancelExplanation,
+    OperationCancelConfirm,
+    OperationCancelKeep,
+    OperationCancelSending,
+    OperationCancelRequested,
+    OperationCancelNotPossible,
+    OperationCancelFailed,
 }
 
 object MobileStrings {
@@ -81,6 +90,17 @@ object MobileStrings {
             MobileStringKey.CollectionUnavailable -> "Collection is integration pending or unavailable"
             MobileStringKey.RepositoryOpening -> "Opening repository…"
             MobileStringKey.Back -> "Back"
+            MobileStringKey.OperationOpenAnalysis -> "Open the analysis"
+            MobileStringKey.OperationCancelAction -> "Stop the operation"
+            MobileStringKey.OperationCancelExplanation ->
+                "The operation ends without the rest of its result. What is saved stays."
+            MobileStringKey.OperationCancelConfirm -> "Stop it now"
+            MobileStringKey.OperationCancelKeep -> "Let it run"
+            MobileStringKey.OperationCancelSending -> "Asking Platform to stop…"
+            MobileStringKey.OperationCancelRequested ->
+                "You asked to stop it. It runs until the service confirms the stop."
+            MobileStringKey.OperationCancelNotPossible -> "This operation cannot be stopped any more."
+            MobileStringKey.OperationCancelFailed -> "Platform did not confirm the request to stop. You can try again."
         }
 
     private fun russian(key: MobileStringKey): String =
@@ -117,5 +137,17 @@ object MobileStrings {
             MobileStringKey.CollectionUnavailable -> "Коллекция ещё не интегрирована или недоступна"
             MobileStringKey.RepositoryOpening -> "Репозиторий открывается…"
             MobileStringKey.Back -> "Назад"
+            MobileStringKey.OperationOpenAnalysis -> "Открыть анализ"
+            MobileStringKey.OperationCancelAction -> "Остановить операцию"
+            MobileStringKey.OperationCancelExplanation ->
+                "Операция завершится без остального результата. Сохранённое останется."
+            MobileStringKey.OperationCancelConfirm -> "Остановить сейчас"
+            MobileStringKey.OperationCancelKeep -> "Пусть работает"
+            MobileStringKey.OperationCancelSending -> "Запрос на остановку отправляется…"
+            MobileStringKey.OperationCancelRequested ->
+                "Вы попросили остановить операцию. Она работает, пока сервис не подтвердит остановку."
+            MobileStringKey.OperationCancelNotPossible -> "Эту операцию уже нельзя остановить."
+            MobileStringKey.OperationCancelFailed ->
+                "Platform не подтвердила запрос на остановку. Можно попробовать ещё раз."
         }
 }

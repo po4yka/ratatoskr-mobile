@@ -2,7 +2,7 @@ package com.ratatoskr.mobile
 
 import com.ratatoskr.mobile.api.generated.model.LibraryPage
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.api.generated.model.ReadState
 import com.ratatoskr.mobile.api.generated.model.ReadStateResource
 import com.ratatoskr.mobile.capture.CaptureOwner
@@ -14,6 +14,7 @@ import com.ratatoskr.mobile.library.LibraryAccess
 import com.ratatoskr.mobile.library.LibraryApplicationGraph
 import com.ratatoskr.mobile.library.LibraryRepository
 import com.ratatoskr.mobile.library.LibraryRepositoryResult
+import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
 import com.ratatoskr.mobile.queue.MutableQueueClock
@@ -263,7 +264,10 @@ class IosApplicationGraphTest {
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
             OperationRepositoryResult.Success(OperationList(emptyList(), null))
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
+            OperationRepositoryResult.NotFoundOrNotOwned
+
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
             OperationRepositoryResult.NotFoundOrNotOwned
     }
 

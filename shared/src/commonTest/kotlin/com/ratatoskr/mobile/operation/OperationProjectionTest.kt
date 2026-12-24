@@ -1,7 +1,7 @@
 package com.ratatoskr.mobile.operation
 
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.queue.OperationProjector
 import com.ratatoskr.mobile.queue.QueueRejection
 import com.ratatoskr.mobile.queue.QueueResult
@@ -51,7 +51,8 @@ class OperationProjectionTest {
     private fun snapshot(
         status: OperationStatus,
         offsetSeconds: Int,
-    ) = OperationSnapshot(
+    ) = OperationView(
+        cancellable = false,
         acceptedAt = acceptedAt,
         correlationId = "operation:$OPERATION_ID",
         kind = "capture",
