@@ -1,0 +1,124 @@
+# The owner starts this workflow by hand. It leaves a signed APK in a draft GitHub release and publishes
+# nothing. docs/RELEASE.md says what to prepare.
+#
+# The build runs Gradle and its plugins, so it gets no secret. The key exists only in the job that signs, and
+# only that job uses the protected environment. The job with write access to the repository has no key.
+name: release-android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 1.2.3
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the unsigned APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the version and the branch
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./tooling/release/check-request.sh
+
+      # No cache here: a release does not take files that another workflow run wrote.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install Android SDK platform
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.2" \
+            "build-tools;36.0.0"
+
+      - name: Build
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RATATOSKR_LINK_HOST: ${{ vars.RATATOSKR_LINK_HOST || 'links.ratatoskr.test' }}
+        run: |
+          ./gradlew --no-daemon :androidApp:assembleRelease \
+            "-Pratatoskr.versionName=$RELEASE_VERSION" \
+            "-Pratatoskr.versionCode=$GITHUB_RUN_NUMBER" \
+            "-Pratatoskr.linkHost=$RATATOSKR_LINK_HOST"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          if-no-files-found: error
+          retention-days: 1
+          path: androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+
+  sign:
+    name: Sign the APK
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: android-release
+    permissions:
+      contents: read
+      actions: read # downloads the artifact of the build job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take the unsigned APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name unsigned-apk --dir unsigned
+
+      - name: Sign and verify
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+        run: |
+          ./tooling/release/sign-apk.sh unsigned/androidApp-release-unsigned.apk "Ratatoskr-$RELEASE_VERSION.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-apk
+          if-no-files-found: error
+          path: Ratatoskr-*.apk
+
+  draft:
+    name: Draft the GitHub release
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # creates the draft release; GitHub creates the tag when the owner publishes it
+      actions: read # downloads the artifact of the sign job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take the signed APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name signed-apk --dir signed
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./tooling/release/create-draft.sh "signed/Ratatoskr-$RELEASE_VERSION.apk"

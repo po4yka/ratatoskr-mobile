@@ -54,6 +54,7 @@ jobs:
           ./tooling/tests/github_contract_fixture_test.sh
           ./tooling/tests/app_link_shell_test.sh
           ./tooling/tests/privacy_source_gate_test.sh
+          ./tooling/tests/release_build_test.sh
 
       - name: Kotlin lint
         run: ./gradlew --no-daemon ktlintCheck
