@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark of tooling/icon/mark.svg, 48 dp high and in the middle of the 108 dp layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="3.428571"
+        android:scaleY="3.428571"
+        android:translateX="4.285714"
+        android:translateY="-0.857143">
+        <path
+            android:fillColor="#FAFAFA"
+            android:pathData="M9 23V9h6.2a4.4 4.4 0 0 1 1.1 8.66L20 23h-3.4l-3.3-5.1H12V23H9Zm3-7.7h3.1a1.9 1.9 0 0 0 0-3.8H12v3.8Z" />
+    </group>
+</vector>

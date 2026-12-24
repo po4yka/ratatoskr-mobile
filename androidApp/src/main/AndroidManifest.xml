@@ -6,6 +6,7 @@
     <application
         android:name=".RatatoskrApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="Ratatoskr"
         android:supportsRtl="true"
         android:theme="@style/Theme.Ratatoskr">
