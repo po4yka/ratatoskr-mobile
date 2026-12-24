@@ -165,7 +165,7 @@ class IosApplicationController(
     queuePath: String,
     keychainAccessGroup: String,
     private val scheduleNativeWake: (Long?) -> Unit,
-    onProvenRevocation: () -> Unit,
+    onProvenRevocation: () -> Boolean,
     localArtifactRoots: List<String>,
     eraseLocalData: () -> Boolean,
 ) {
@@ -177,7 +177,7 @@ class IosApplicationController(
         queuePath,
         keychainAccessGroup,
         scheduleNativeWake,
-        {},
+        { true },
         listOf(queuePath.substringBeforeLast('/') + "/ratatoskr-staging"),
         { false },
     )

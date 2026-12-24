@@ -69,7 +69,9 @@ final class IosAppModel: ObservableObject {
       scheduleNativeWake: { wake in
         schedulerBox.scheduler?.schedule(nextWakeEpochMilliseconds: wake?.int64Value)
       },
-      onProvenRevocation: { _ = eraser.begin(reason: "proven_remote_revocation") },
+      onProvenRevocation: {
+        KotlinBoolean(bool: eraser.begin(reason: "proven_remote_revocation"))
+      },
       localArtifactRoots: [privateStagingURL.path],
       eraseLocalData: { KotlinBoolean(bool: eraser.begin(reason: "confirmed_clear_data")) }
     )

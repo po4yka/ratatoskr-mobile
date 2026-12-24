@@ -55,7 +55,9 @@ class KtorPlatformIdentityApi(
                 } ?: invalidResponse()
             HttpStatusCode.BadRequest -> validation()
             HttpStatusCode.Unauthorized -> IdentityResult.Failure(IdentityFailure.PairingRefused)
-            HttpStatusCode.GatewayTimeout -> unavailable(retryable = true)
+            HttpStatusCode.TooManyRequests,
+            HttpStatusCode.GatewayTimeout,
+            -> unavailable(retryable = true)
             else -> unavailable(response.status.value >= 500)
         }
     }
@@ -84,7 +86,9 @@ class KtorPlatformIdentityApi(
                 } ?: invalidResponse()
             HttpStatusCode.BadRequest -> validation()
             HttpStatusCode.Unauthorized -> unauthorized()
-            HttpStatusCode.GatewayTimeout -> unavailable(retryable = true)
+            HttpStatusCode.TooManyRequests,
+            HttpStatusCode.GatewayTimeout,
+            -> unavailable(retryable = true)
             else -> unavailable(response.status.value >= 500)
         }
     }
@@ -119,7 +123,9 @@ class KtorPlatformIdentityApi(
                 } ?: invalidResponse()
             HttpStatusCode.BadRequest -> validation()
             HttpStatusCode.Unauthorized -> unauthorized()
-            HttpStatusCode.GatewayTimeout -> unavailable(retryable = true)
+            HttpStatusCode.TooManyRequests,
+            HttpStatusCode.GatewayTimeout,
+            -> unavailable(retryable = true)
             else -> unavailable(response.status.value >= 500)
         }
     }

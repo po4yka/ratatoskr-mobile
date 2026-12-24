@@ -52,6 +52,17 @@ class PlatformIdentityApiTest {
         }
 
     @Test
+    fun rate_limited_session_requests_are_temporary() =
+        runTest {
+            val temporary = IdentityResult.Failure(IdentityFailure.Unavailable(retryable = true))
+            val api = apiResponding(HttpStatusCode.TooManyRequests)
+
+            assertEquals(temporary, api.refresh("https://platform.example", "refresh"))
+            assertEquals(temporary, api.recover("https://platform.example", "device-1", "secret"))
+            assertEquals(temporary, api.pair("https://platform.example", "code", null))
+        }
+
+    @Test
     fun transport_rejects_non_https_origin_without_request() =
         runTest {
             var requests = 0

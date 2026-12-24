@@ -447,6 +447,11 @@ private fun IdentitySurface(
             DeviceIdentityUiState.RePairingRequired -> {
                 BasicText("This device session was revoked and local data was erased. Restart Ratatoskr to pair again.")
             }
+            DeviceIdentityUiState.ErasureIncomplete ->
+                BasicText(
+                    "This device session was revoked, but some local data could not be erased. " +
+                        "Close Ratatoskr completely and open it again to repeat the erasure.",
+                )
             is DeviceIdentityUiState.Failed -> BasicText(state.failure.safeMessage())
         }
     }
@@ -495,6 +500,7 @@ private fun PairedSession(
     onOpenNotifications: (() -> Unit)?,
 ) {
     BasicText("Paired with ${state.origin}")
+    state.pairingFailure?.let { BasicText(it.safeMessage(), style = TextStyle(color = Color(0xFFB00020))) }
     BasicText(if (state.capabilitiesFresh) "Capabilities are current" else "Capabilities are unavailable or stale")
     if (state.capabilities.isNotEmpty()) {
         BasicText(state.capabilities.sorted().joinToString(separator = "\n"))

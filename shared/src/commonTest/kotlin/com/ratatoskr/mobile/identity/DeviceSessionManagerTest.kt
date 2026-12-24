@@ -203,6 +203,7 @@ class DeviceSessionManagerTest {
                 DeviceSessionManager(api, storage) {
                     assertFalse(manager.state.value is DeviceIdentityState.RePairingRequired)
                     erasureCompleted = true
+                    true
                 }
             manager.restore()
 
@@ -222,7 +223,11 @@ class DeviceSessionManagerTest {
             var erasureCalls = 0
             val storage = MemoryCredentialStorage(deviceCredentials())
             val api = FakePlatformIdentityApi()
-            val manager = DeviceSessionManager(api, storage) { erasureCalls += 1 }
+            val manager =
+                DeviceSessionManager(api, storage) {
+                    erasureCalls += 1
+                    true
+                }
             manager.restore()
 
             manager.signOut()
@@ -354,7 +359,125 @@ class DeviceSessionManagerTest {
             assertEquals("refresh-next", storage.credentials?.refreshToken)
             assertEquals(true, storage.credentials?.refreshTokenUsable)
         }
+
+    @Test
+    fun failed_new_pairing_keeps_the_working_credentials_and_capabilities() =
+        runTest {
+            val storage = MemoryCredentialStorage(deviceCredentials())
+            val api =
+                FakePlatformIdentityApi().apply {
+                    capabilityResults += IdentityResult.Success(capabilityDocument(names = arrayOf("search")))
+                    pairResult = IdentityResult.Failure(IdentityFailure.PairingRefused)
+                }
+            val manager = DeviceSessionManager(api, storage)
+            manager.restore()
+
+            val result = manager.pair("https://other.example", "code", null)
+
+            assertEquals(IdentityResult.Failure(IdentityFailure.PairingRefused), result)
+            assertEquals(PAIRED, manager.state.value)
+            assertTrue(manager.isCapabilityAvailable(MobileCapability.Search))
+            assertEquals(
+                "access-old",
+                assertIs<IdentityResult.Success<Authorization>>(manager.currentAuthorization()).value.accessToken,
+            )
+        }
+
+    @Test
+    fun new_pairing_that_cannot_be_stored_keeps_the_working_credentials() =
+        runTest {
+            val storage = MemoryCredentialStorage(deviceCredentials())
+            val api =
+                FakePlatformIdentityApi().apply {
+                    pairResult = IdentityResult.Success(deviceCredentials(accessToken = "access-other"))
+                }
+            val manager = DeviceSessionManager(api, storage)
+            manager.restore()
+            storage.saveFails = true
+
+            val result = manager.pair("https://platform.example", "code", null)
+
+            assertEquals(IdentityResult.Failure(IdentityFailure.SecureStorage), result)
+            assertEquals(PAIRED, manager.state.value)
+            assertEquals(
+                "access-old",
+                assertIs<IdentityResult.Success<Authorization>>(manager.currentAuthorization()).value.accessToken,
+            )
+        }
+
+    @Test
+    fun temporary_refresh_and_recovery_failure_keeps_the_device_paired_until_recovery_works() =
+        runTest {
+            listOf(IdentityFailure.Uncertain, IdentityFailure.Unavailable(retryable = true)).forEach { failure ->
+                val storage = MemoryCredentialStorage(deviceCredentials())
+                val api =
+                    FakePlatformIdentityApi().apply {
+                        refreshResults += IdentityResult.Failure(failure)
+                        recoveryResults += IdentityResult.Failure(failure)
+                        recoveryResults +=
+                            IdentityResult.Success(RecoveredSession("user-1", "device-1", sessionCredentials()))
+                    }
+                val manager = DeviceSessionManager(api, storage)
+                manager.restore()
+
+                assertEquals(IdentityResult.Failure(failure), manager.refreshSession())
+                assertEquals(PAIRED, manager.state.value)
+                assertEquals("root-secret", storage.credentials?.deviceSecret)
+
+                val next = assertIs<IdentityResult.Success<Authorization>>(manager.refreshSession())
+                assertEquals("access-next", next.value.accessToken)
+                assertEquals(1, api.refreshCount)
+                assertEquals(2, api.recoveryCount)
+            }
+        }
+
+    @Test
+    fun offline_restart_with_a_spent_refresh_credential_stays_paired_without_capabilities() =
+        runTest {
+            val api =
+                FakePlatformIdentityApi().apply {
+                    recoveryResults += IdentityResult.Failure(IdentityFailure.Uncertain)
+                }
+            val manager =
+                DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials().copy(refreshTokenUsable = false)))
+
+            manager.restore()
+
+            assertEquals(PAIRED, manager.state.value)
+            assertEquals(CapabilityState.Stale(null), manager.capabilities.value)
+        }
+
+    @Test
+    fun failed_erasure_after_revocation_is_a_visible_state_without_authorization() =
+        runTest {
+            val storage = MemoryCredentialStorage(deviceCredentials())
+            val api =
+                FakePlatformIdentityApi().apply {
+                    refreshResults += IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    recoveryResults += IdentityResult.Failure(IdentityFailure.Unauthorized)
+                }
+            val manager = DeviceSessionManager(api, storage) { false }
+            manager.restore()
+
+            assertEquals(IdentityResult.Failure(IdentityFailure.Unauthorized), manager.refreshSession())
+
+            assertEquals(DeviceIdentityState.ErasureIncomplete, manager.state.value)
+            assertEquals(CapabilityState.Empty, manager.capabilities.value)
+            assertEquals(
+                IdentityResult.Failure(IdentityFailure.Unauthorized),
+                manager.currentAuthorization(),
+            )
+            // The next start finds the credentials, proves the revocation again and repeats the erasure.
+            assertEquals(false, storage.credentials?.refreshTokenUsable)
+        }
 }
+
+private val PAIRED =
+    DeviceIdentityState.Paired(
+        origin = "https://platform.example",
+        userId = "user-1",
+        deviceId = "device-1",
+    )
 
 private fun githubService(vararg actions: String) =
     ServiceCapabilities(
