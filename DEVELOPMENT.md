@@ -205,3 +205,16 @@ git config core.hooksPath .githooks
    services.
 5. Add platform lifecycle, offline, failure, accessibility, privacy, and performance evidence with
    the features that introduce those behaviors.
+
+## Release builds
+
+The owner starts `.github/workflows/release-android.yml` and `.github/workflows/release-ios.yml` by hand. Their
+secrets are in two protected GitHub environments, and no pull request can read them:
+
+| Environment | Secrets |
+|---|---|
+| `android-release` | `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` |
+| `ios-release` | `IOS_DISTRIBUTION_CERTIFICATE_BASE64`, `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_BASE64` |
+
+When one is missing, the job that needs it stops and names it. There is then no draft release and no upload, so an
+unsigned file is never published. [docs/RELEASE.md](docs/RELEASE.md) has the steps.
