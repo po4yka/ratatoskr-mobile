@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -87,7 +88,7 @@ fun LibraryReaderSurface(
 private fun AnalysisSection(analysis: AnalysisPresentation) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AccessibleHeading(analysis.title ?: libraryString(MobileStringKey.LibraryUntitled))
-        analysis.sourceUrl?.let { BasicText("${libraryString(MobileStringKey.ReaderSource)}: $it") }
+        analysis.sourceUrl?.let { SourceAddress(it) }
         BasicText(
             "${libraryString(MobileStringKey.ReaderAnalyzedBy)}: ${analysis.provider}, ${analysis.model}, ${analysis.analyzedAt}",
             style = NoteStyle,
@@ -124,6 +125,26 @@ private fun AnalysisSection(analysis: AnalysisPresentation) {
             QuoteText(it)
         }
     }
+}
+
+/** The whole address is always readable, so that the user sees which host the browser opens. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun SourceAddress(address: String) {
+    val browser = LocalUriHandler.current
+    var notOpened by remember(address) { mutableStateOf(false) }
+    BasicText("${libraryString(MobileStringKey.ReaderSource)}: $address")
+    val openable = openableSourceAddress(address) ?: return
+    LibraryAction(libraryString(MobileStringKey.ReaderSourceOpen)) {
+        notOpened =
+            try {
+                browser.openUri(openable)
+                false
+            } catch (_: IllegalArgumentException) {
+                true
+            }
+    }
+    if (notOpened) AccessibleStatus(libraryString(MobileStringKey.ReaderSourceNotOpened))
 }
 
 @Composable
