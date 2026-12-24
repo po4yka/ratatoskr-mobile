@@ -30,11 +30,11 @@ class LibraryDeepLinkIntentTest {
 
     @Test
     fun invalid_external_link_does_not_change_route() {
-        val accepted = "ratatoskr://library/social/x/$ID"
+        val accepted = "ratatoskr://library/analyses/$ID"
         activity.scenario.onActivity { mainActivity ->
             assertTrue(mainActivity.acceptLibraryLink(accepted))
             val before = mainActivity.pendingContentRouteId
-            assertFalse(mainActivity.acceptLibraryLink("ratatoskr://library/social/facebook/$ID"))
+            assertFalse(mainActivity.acceptLibraryLink("ratatoskr://library/social/x/$ID"))
             assertEquals(before, mainActivity.pendingContentRouteId)
         }
     }

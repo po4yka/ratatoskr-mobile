@@ -18,20 +18,19 @@ of assistive technology and keep private content out of logs.
 - A shared control is at least 48 dp high. A native iOS control is at least 44 pt.
 - Contrast is at least 4.5:1 for normal text, and 3:1 for large text and for controls.
 - An important state change stays understandable with reduced motion.
-- Known gaps: the text fields on the pairing screen, in the GitHub search and for a fixture note have a visible
-  label but no accessible name. Operation rows, GitHub repository rows and the buttons of the share review have no
-  button role.
+- Known gaps: the text fields on the pairing screen have a visible label but no accessible name. Operation
+  rows and the buttons of the share review have no button role.
 
 Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/accessibility/AccessibilityUiTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/presentation/AccessiblePaletteTest.kt`.
 
 ## English and Russian
 
-- The text for search, link routes and notifications comes from one catalog in which every entry has an English
+- The text for search, the reader, tags, collections, link routes and notifications comes from one catalog in which every entry has an English
   and a Russian value. The app uses Russian when the first system language is Russian, and English otherwise.
 - Both languages keep the difference between unavailable, offline, permission denied, integration pending,
   completed, partial, failed and destructive actions. Neither is cut in the tested phone layout.
-- The pairing, share review, library list and reader, operations, GitHub and local storage screens are in English
+- The pairing, share review, library list, operations, GitHub and local storage screens are in English
   only.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/presentation/MobileStringsTest.kt`.

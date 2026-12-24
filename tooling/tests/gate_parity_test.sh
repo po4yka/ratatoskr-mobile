@@ -93,7 +93,8 @@ done
 library_gate_markers=(
     'PlatformLibraryApiTest'
     'LibraryListStoreTest'
-    'FixtureUserContentRepositoryTest'
+    'AnalysisContentTest'
+    'LibraryOrganizeStoreTest'
     'LibraryReaderStoreTest'
     'ContentRouteTableTest'
     'LibrarySearchStoreTest'
@@ -112,11 +113,10 @@ github_gate_markers=(
     './tooling/tests/github_contract_fixture_test.sh'
     'GithubContractCodecTest'
     'PlatformGithubApiTest'
-    'GithubCatalogStoreTest'
     'GithubConfirmationStoreTest'
     'GithubActionOutcomeStoreTest'
-    'GithubCatalogUiTest'
-    'github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials'
+    'GithubDetailUiTest'
+    'github_graph_shares_device_authorization_and_capabilities_without_provider_credentials'
 )
 
 for marker in "${github_gate_markers[@]}"; do

@@ -33,7 +33,6 @@ enum class MobileStringKey {
     NotificationsEnableAction,
     NotificationsDisableAction,
     NotificationsPairDevice,
-    CollectionUnavailable,
     RepositoryOpening,
     Back,
     OperationOpenAnalysis,
@@ -45,6 +44,71 @@ enum class MobileStringKey {
     OperationCancelRequested,
     OperationCancelNotPossible,
     OperationCancelFailed,
+    LibraryLoading,
+    LibraryUnavailable,
+    LibraryNotFound,
+    LibraryOffline,
+    LibraryFailed,
+    LibraryRetry,
+    LibraryLoadMore,
+    LibraryLoadMoreFailed,
+    LibraryUntitled,
+    ReaderSource,
+    ReaderAnalyzedBy,
+    ReaderAnalysis,
+    ReaderUnknownAnalysis,
+    ReaderLimitLittleText,
+    ReaderLimitNoReadme,
+    ReaderKeyPoints,
+    ReaderDecisions,
+    ReaderTopics,
+    ReaderExcerpt,
+    ReaderDocument,
+    ReaderDocumentMore,
+    ReaderDocumentEmpty,
+    ReaderDocumentFailed,
+    ReaderNotSeen,
+    ReaderSeenAgain,
+    ReaderUnknownBlock,
+    ReaderRoleUser,
+    ReaderRoleAssistant,
+    ReaderRoleSystem,
+    ReaderRoleTool,
+    ReaderRoleUnknown,
+    ReaderFavoriteAdd,
+    ReaderFavoriteRemove,
+    ReaderMarkRead,
+    ReaderMarkUnread,
+    ReaderNoTags,
+    ReaderChangeTags,
+    ReaderTagAdd,
+    ReaderTagRemove,
+    ReaderTagCreate,
+    ReaderAddToCollection,
+    ReaderCollectionAdd,
+    ReaderCollectionAdded,
+    TagsTitle,
+    TagsEmpty,
+    TagsNewName,
+    TagsDeleteExplanation,
+    TagsLimitReached,
+    CollectionsTitle,
+    CollectionsEmpty,
+    CollectionsNewName,
+    CollectionsDeleteExplanation,
+    CollectionItemRemove,
+    ItemsEmpty,
+    ItemWithoutAnalysis,
+    NameCreate,
+    NameRename,
+    NameSave,
+    NameKeep,
+    NameDelete,
+    NameDeleteConfirm,
+    NameInvalid,
+    NameTaken,
+    ChangeFailed,
+    ChangeOutcomeUnknown,
 }
 
 object MobileStrings {
@@ -87,7 +151,6 @@ object MobileStrings {
             MobileStringKey.NotificationsEnableAction -> "Enable notifications"
             MobileStringKey.NotificationsDisableAction -> "Disable notifications"
             MobileStringKey.NotificationsPairDevice -> "Pair this device to configure notifications."
-            MobileStringKey.CollectionUnavailable -> "Collection is integration pending or unavailable"
             MobileStringKey.RepositoryOpening -> "Opening repository…"
             MobileStringKey.Back -> "Back"
             MobileStringKey.OperationOpenAnalysis -> "Open the analysis"
@@ -101,6 +164,75 @@ object MobileStrings {
                 "You asked to stop it. It runs until the service confirms the stop."
             MobileStringKey.OperationCancelNotPossible -> "This operation cannot be stopped any more."
             MobileStringKey.OperationCancelFailed -> "Platform did not confirm the request to stop. You can try again."
+            MobileStringKey.LibraryLoading -> "Loading…"
+            MobileStringKey.LibraryUnavailable -> "Library is unavailable on this Ratatoskr instance"
+            MobileStringKey.LibraryNotFound -> "This is no longer available"
+            MobileStringKey.LibraryOffline -> "Library is offline"
+            MobileStringKey.LibraryFailed -> "Library could not be loaded"
+            MobileStringKey.LibraryRetry -> "Retry"
+            MobileStringKey.LibraryLoadMore -> "Load more"
+            MobileStringKey.LibraryLoadMoreFailed -> "The next part could not be loaded"
+            MobileStringKey.LibraryUntitled -> "Untitled"
+            MobileStringKey.ReaderSource -> "Source"
+            MobileStringKey.ReaderAnalyzedBy -> "Analyzed by"
+            MobileStringKey.ReaderAnalysis -> "Analysis"
+            MobileStringKey.ReaderUnknownAnalysis ->
+                "This version of the app cannot show the analysis. The document is below."
+            MobileStringKey.ReaderLimitLittleText -> "The post has little text of its own, so much is uncertain."
+            MobileStringKey.ReaderLimitNoReadme ->
+                "The repository had no README, so the analysis knows only its description."
+            MobileStringKey.ReaderKeyPoints -> "Key points"
+            MobileStringKey.ReaderDecisions -> "Decisions"
+            MobileStringKey.ReaderTopics -> "Topics"
+            MobileStringKey.ReaderExcerpt -> "Text that the analysis stands on"
+            MobileStringKey.ReaderDocument -> "Document"
+            MobileStringKey.ReaderDocumentMore -> "Load more of the document"
+            MobileStringKey.ReaderDocumentEmpty -> "The document has no text"
+            MobileStringKey.ReaderDocumentFailed -> "The document could not be loaded"
+            MobileStringKey.ReaderNotSeen -> "The analysis did not see the text from here."
+            MobileStringKey.ReaderSeenAgain -> "The analysis saw the text again from here."
+            MobileStringKey.ReaderUnknownBlock -> "This version of the app cannot show this block."
+            MobileStringKey.ReaderRoleUser -> "User"
+            MobileStringKey.ReaderRoleAssistant -> "Assistant"
+            MobileStringKey.ReaderRoleSystem -> "System"
+            MobileStringKey.ReaderRoleTool -> "Tool"
+            MobileStringKey.ReaderRoleUnknown -> "Unknown sender"
+            MobileStringKey.ReaderFavoriteAdd -> "Add to favorites"
+            MobileStringKey.ReaderFavoriteRemove -> "Remove from favorites"
+            MobileStringKey.ReaderMarkRead -> "Mark read"
+            MobileStringKey.ReaderMarkUnread -> "Mark unread"
+            MobileStringKey.ReaderNoTags -> "none"
+            MobileStringKey.ReaderChangeTags -> "Change tags"
+            MobileStringKey.ReaderTagAdd -> "Add tag"
+            MobileStringKey.ReaderTagRemove -> "Remove tag"
+            MobileStringKey.ReaderTagCreate -> "Create and add the tag"
+            MobileStringKey.ReaderAddToCollection -> "Add to a collection"
+            MobileStringKey.ReaderCollectionAdd -> "Add to"
+            MobileStringKey.ReaderCollectionAdded -> "Added to"
+            MobileStringKey.TagsTitle -> "Tags"
+            MobileStringKey.TagsEmpty -> "No tags yet"
+            MobileStringKey.TagsNewName -> "New tag"
+            MobileStringKey.TagsDeleteExplanation -> "The tag is removed from every analysis. The analyses stay."
+            MobileStringKey.TagsLimitReached -> "An analysis can have at most 100 tags."
+            MobileStringKey.CollectionsTitle -> "Collections"
+            MobileStringKey.CollectionsEmpty -> "No collections yet"
+            MobileStringKey.CollectionsNewName -> "New collection"
+            MobileStringKey.CollectionsDeleteExplanation ->
+                "The collection and its list are deleted. The analyses stay."
+            MobileStringKey.CollectionItemRemove -> "Remove from the collection"
+            MobileStringKey.ItemsEmpty -> "No analyses here yet"
+            MobileStringKey.ItemWithoutAnalysis -> "no analysis"
+            MobileStringKey.NameCreate -> "Create"
+            MobileStringKey.NameRename -> "Rename"
+            MobileStringKey.NameSave -> "Save the name"
+            MobileStringKey.NameKeep -> "Keep as it is"
+            MobileStringKey.NameDelete -> "Delete"
+            MobileStringKey.NameDeleteConfirm -> "Delete now"
+            MobileStringKey.NameInvalid -> "This name is empty or too long."
+            MobileStringKey.NameTaken -> "This name is already used."
+            MobileStringKey.ChangeFailed -> "The change was not saved."
+            MobileStringKey.ChangeOutcomeUnknown ->
+                "It is unknown whether the change was saved. Refresh before trying again."
         }
 
     private fun russian(key: MobileStringKey): String =
@@ -134,7 +266,6 @@ object MobileStrings {
             MobileStringKey.NotificationsEnableAction -> "Включить уведомления"
             MobileStringKey.NotificationsDisableAction -> "Выключить уведомления"
             MobileStringKey.NotificationsPairDevice -> "Подключите устройство, чтобы настроить уведомления."
-            MobileStringKey.CollectionUnavailable -> "Коллекция ещё не интегрирована или недоступна"
             MobileStringKey.RepositoryOpening -> "Репозиторий открывается…"
             MobileStringKey.Back -> "Назад"
             MobileStringKey.OperationOpenAnalysis -> "Открыть анализ"
@@ -149,5 +280,73 @@ object MobileStrings {
             MobileStringKey.OperationCancelNotPossible -> "Эту операцию уже нельзя остановить."
             MobileStringKey.OperationCancelFailed ->
                 "Platform не подтвердила запрос на остановку. Можно попробовать ещё раз."
+            MobileStringKey.LibraryLoading -> "Загрузка…"
+            MobileStringKey.LibraryUnavailable -> "Библиотека недоступна на этом экземпляре Ratatoskr"
+            MobileStringKey.LibraryNotFound -> "Это больше недоступно"
+            MobileStringKey.LibraryOffline -> "Библиотека недоступна без сети"
+            MobileStringKey.LibraryFailed -> "Не удалось загрузить библиотеку"
+            MobileStringKey.LibraryRetry -> "Повторить"
+            MobileStringKey.LibraryLoadMore -> "Загрузить ещё"
+            MobileStringKey.LibraryLoadMoreFailed -> "Не удалось загрузить следующую часть"
+            MobileStringKey.LibraryUntitled -> "Без названия"
+            MobileStringKey.ReaderSource -> "Источник"
+            MobileStringKey.ReaderAnalyzedBy -> "Анализ выполнен"
+            MobileStringKey.ReaderAnalysis -> "Анализ"
+            MobileStringKey.ReaderUnknownAnalysis -> "Эта версия приложения не может показать анализ. Документ ниже."
+            MobileStringKey.ReaderLimitLittleText ->
+                "В публикации мало собственного текста, поэтому многое неопределённо."
+            MobileStringKey.ReaderLimitNoReadme -> "В репозитории нет README, поэтому анализ знает только описание."
+            MobileStringKey.ReaderKeyPoints -> "Главное"
+            MobileStringKey.ReaderDecisions -> "Решения"
+            MobileStringKey.ReaderTopics -> "Темы"
+            MobileStringKey.ReaderExcerpt -> "Текст, на который опирается анализ"
+            MobileStringKey.ReaderDocument -> "Документ"
+            MobileStringKey.ReaderDocumentMore -> "Загрузить документ дальше"
+            MobileStringKey.ReaderDocumentEmpty -> "В документе нет текста"
+            MobileStringKey.ReaderDocumentFailed -> "Не удалось загрузить документ"
+            MobileStringKey.ReaderNotSeen -> "Отсюда анализ не видел текста."
+            MobileStringKey.ReaderSeenAgain -> "Отсюда анализ снова видел текст."
+            MobileStringKey.ReaderUnknownBlock -> "Эта версия приложения не может показать этот блок."
+            MobileStringKey.ReaderRoleUser -> "Пользователь"
+            MobileStringKey.ReaderRoleAssistant -> "Ассистент"
+            MobileStringKey.ReaderRoleSystem -> "Система"
+            MobileStringKey.ReaderRoleTool -> "Инструмент"
+            MobileStringKey.ReaderRoleUnknown -> "Неизвестный отправитель"
+            MobileStringKey.ReaderFavoriteAdd -> "Добавить в избранное"
+            MobileStringKey.ReaderFavoriteRemove -> "Убрать из избранного"
+            MobileStringKey.ReaderMarkRead -> "Отметить прочитанным"
+            MobileStringKey.ReaderMarkUnread -> "Отметить непрочитанным"
+            MobileStringKey.ReaderNoTags -> "нет"
+            MobileStringKey.ReaderChangeTags -> "Изменить теги"
+            MobileStringKey.ReaderTagAdd -> "Добавить тег"
+            MobileStringKey.ReaderTagRemove -> "Убрать тег"
+            MobileStringKey.ReaderTagCreate -> "Создать и добавить тег"
+            MobileStringKey.ReaderAddToCollection -> "Добавить в коллекцию"
+            MobileStringKey.ReaderCollectionAdd -> "Добавить в"
+            MobileStringKey.ReaderCollectionAdded -> "Добавлено в"
+            MobileStringKey.TagsTitle -> "Теги"
+            MobileStringKey.TagsEmpty -> "Тегов пока нет"
+            MobileStringKey.TagsNewName -> "Новый тег"
+            MobileStringKey.TagsDeleteExplanation -> "Тег исчезнет у всех анализов. Сами анализы останутся."
+            MobileStringKey.TagsLimitReached -> "У анализа может быть не больше 100 тегов."
+            MobileStringKey.CollectionsTitle -> "Коллекции"
+            MobileStringKey.CollectionsEmpty -> "Коллекций пока нет"
+            MobileStringKey.CollectionsNewName -> "Новая коллекция"
+            MobileStringKey.CollectionsDeleteExplanation ->
+                "Коллекция и её список будут удалены. Сами анализы останутся."
+            MobileStringKey.CollectionItemRemove -> "Убрать из коллекции"
+            MobileStringKey.ItemsEmpty -> "Здесь пока нет анализов"
+            MobileStringKey.ItemWithoutAnalysis -> "нет анализа"
+            MobileStringKey.NameCreate -> "Создать"
+            MobileStringKey.NameRename -> "Переименовать"
+            MobileStringKey.NameSave -> "Сохранить название"
+            MobileStringKey.NameKeep -> "Оставить как есть"
+            MobileStringKey.NameDelete -> "Удалить"
+            MobileStringKey.NameDeleteConfirm -> "Удалить сейчас"
+            MobileStringKey.NameInvalid -> "Название пустое или слишком длинное."
+            MobileStringKey.NameTaken -> "Такое название уже есть."
+            MobileStringKey.ChangeFailed -> "Изменение не сохранено."
+            MobileStringKey.ChangeOutcomeUnknown ->
+                "Неизвестно, сохранено ли изменение. Обновите экран, прежде чем повторять."
         }
 }

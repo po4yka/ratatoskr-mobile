@@ -18,91 +18,6 @@ sealed interface GithubAccess {
     ) : GithubAccess
 }
 
-data class GithubCatalogRow(
-    val fullName: String,
-    val description: String,
-    val canonicalUrl: String,
-)
-
-sealed interface GithubCatalogState {
-    data object PairingRequired : GithubCatalogState
-
-    data object CapabilityUnavailable : GithubCatalogState
-
-    data class Content(
-        val acceptedQuery: String,
-        val rows: List<GithubCatalogRow>,
-        val queryRejected: Boolean = false,
-        val fixtureAuthority: Boolean = true,
-    ) : GithubCatalogState
-}
-
-class GithubCatalogStore(
-    private val access: StateFlow<GithubAccess>,
-    scope: CoroutineScope,
-) {
-    private val mutableState = MutableStateFlow(access.value.catalogState())
-    val state: StateFlow<GithubCatalogState> = mutableState.asStateFlow()
-
-    init {
-        scope.launch {
-            access.collectLatest { current ->
-                mutableState.value = current.catalogState()
-            }
-        }
-    }
-
-    fun search(query: String) {
-        val current = mutableState.value as? GithubCatalogState.Content ?: return
-        if (query.length > MAX_QUERY_CHARS) {
-            mutableState.value = current.copy(queryRejected = true)
-            return
-        }
-        val needle = query.trim().lowercase()
-        mutableState.value =
-            GithubCatalogState.Content(
-                acceptedQuery = query,
-                rows =
-                    if (needle.isEmpty()) {
-                        FIXTURE_ROWS
-                    } else {
-                        FIXTURE_ROWS.filter { row ->
-                            needle in row.fullName.lowercase() || needle in row.description.lowercase()
-                        }
-                    },
-            )
-    }
-
-    private fun GithubAccess.catalogState(): GithubCatalogState =
-        when (this) {
-            GithubAccess.PairingRequired -> GithubCatalogState.PairingRequired
-            GithubAccess.CapabilityUnavailable -> GithubCatalogState.CapabilityUnavailable
-            is GithubAccess.Available -> GithubCatalogState.Content("", FIXTURE_ROWS)
-        }
-
-    private companion object {
-        const val MAX_QUERY_CHARS = 128
-        val FIXTURE_ROWS =
-            listOf(
-                GithubCatalogRow(
-                    "ratatoskr/ratatoskr",
-                    "Ratatoskr contract fixture for knowledge capture and catalog workflows.",
-                    "https://github.com/ratatoskr/ratatoskr",
-                ),
-                GithubCatalogRow(
-                    "ktorio/ktor",
-                    "Asynchronous Kotlin framework and HTTP client contract fixture.",
-                    "https://github.com/ktorio/ktor",
-                ),
-                GithubCatalogRow(
-                    "JetBrains/compose-multiplatform",
-                    "Shared Compose UI contract fixture for Android and iOS.",
-                    "https://github.com/JetBrains/compose-multiplatform",
-                ),
-            )
-    }
-}
-
 data class GithubActionIdentity(
     val confirmationEvidenceRef: String,
     val idempotencyKey: String,
@@ -403,8 +318,5 @@ class GithubApplicationGraph(
     scope: CoroutineScope,
     identityFactory: GithubActionIdentityFactory,
 ) {
-    val catalogStore = GithubCatalogStore(access, scope)
     val detailStore = GithubDetailStore(repository, access, identityFactory, scope)
-
-    fun select(row: GithubCatalogRow) = detailStore.load(row.canonicalUrl)
 }

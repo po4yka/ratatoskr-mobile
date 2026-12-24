@@ -38,7 +38,8 @@ domain configuration remain native entitlements.
 ## Shared/Platform
 
 Generated API models currently back device pair/refresh/revoke, capabilities, URL capture submit,
-operation list/detail, ranked library search, and read-state replacement. Full-text search calls
+operation list/detail/cancel, ranked library search, the analysis, favorite, read state, tags and
+collections. Full-text search calls
 only the pinned `GET /v1/library/search` resource, preserves server order, and bounds/fences
 pagination; it does not create a second search authority. The shared submission adapter sends the persisted idempotency key and
 one generated `SubmitCapture` body, follows no redirects, permits one serialized session
@@ -46,12 +47,12 @@ refresh/recovery, and stores `202 Accepted` operation identity without declaring
 
 Operation detail polls at a bounded interval only while visible, stops at terminal state, handles
 duplicate/out-of-order snapshots monotonically, and exposes offline/reauth/not-owned states without
-unsafe server details. Favorite, note, collection/tag, full reader, social-reader, and AI-archive
-reader endpoints are absent from the public contract. Their shared UI is therefore an explicitly
-unsynchronized, reset-on-restart contract fixture that performs no Platform call.
+unsafe server details. The reader, favorite, tags and collections use the public
+`/v1/library/items`, `/v1/library/tags` and `/v1/library/collections` resources. Note, social-reader and
+AI-archive-reader endpoints are absent from the public contract, so the app has no screen for them.
 
-GitHub browse/search follows the same fixture-only authority boundary because no public catalog
-list/search resource exists. A selected canonical URL is previewed only through authenticated
+No public catalog list/search resource exists for GitHub, so the app lists no repositories. The
+canonical URL of a repository link is previewed only through authenticated
 `POST /v1/gh/repositories/preview`; metadata/track/star use
 `POST /v1/gh/repositories/actions`. The shared adapter refuses redirects, validates pinned schemas
 and cross-field aggregate rules, and sends only stable target identity, opaque account reference,

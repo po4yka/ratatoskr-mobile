@@ -223,8 +223,8 @@ class AndroidShareSmokeTest {
                     ),
                 )
                 assertEquals("abcdef01-0000-4000-8000-000000000001", it.pendingContentRouteId)
-                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/inbox"))
-                assertEquals("inbox", it.pendingContentRouteId)
+                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/abcdef01-0000-4000-8000-0000000000c1"))
+                assertEquals("abcdef01-0000-4000-8000-0000000000c1", it.pendingContentRouteId)
                 assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/repos/ratatoskr/mobile"))
                 assertEquals("ratatoskr/mobile", it.pendingContentRouteId)
             }

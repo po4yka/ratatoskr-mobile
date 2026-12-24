@@ -68,11 +68,11 @@ jobs:
 
       - name: >-
           Shared Android tests including CaptureQueueIdempotencyTest, PlatformLibraryApiTest,
-          LibraryListStoreTest, FixtureUserContentRepositoryTest, LibraryReaderStoreTest,
-          ContentRouteTableTest, LibrarySearchStoreTest, CompletionNotificationStoreTest,
+          LibraryListStoreTest, AnalysisContentTest, LibraryOrganizeStoreTest,
+          LibraryReaderStoreTest, ContentRouteTableTest, LibrarySearchStoreTest, CompletionNotificationStoreTest,
           MobileStringsTest, AccessiblePaletteTest, MobileDiagnosticsTest,
           GithubContractCodecTest, PlatformGithubApiTest,
-          GithubCatalogStoreTest, GithubConfirmationStoreTest, GithubActionOutcomeStoreTest,
+          GithubConfirmationStoreTest, GithubActionOutcomeStoreTest,
           BlobTransferContractTest, ResumableUploadCoordinatorTest, ArtifactRetentionPolicyTest,
           TransferSchedulingPolicyTest, LocalDataErasureCoordinatorTest,
           and Android build
@@ -94,7 +94,7 @@ jobs:
           ShareStagingUiTest, CaptureSubmissionWorkerTest, OperationStatusUiTest,
           CaptureStatusNotificationTest, AndroidShareSmokeTest, LibraryDeepLinkIntentTest,
           LibraryUiTest, AndroidAppLinkIntentTest, LibrarySearchUiTest, AccessibilityUiTest,
-          GithubCatalogUiTest, AndroidStagedArtifactStoreTest,
+          GithubDetailUiTest, AndroidStagedArtifactStoreTest,
           FileUploadWorkerTest, AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -155,7 +155,7 @@ jobs:
 
       - name: >-
           Shared iOS tests including IosCaptureQueuePersistenceTest,
-          github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials,
+          github_graph_shares_device_authorization_and_capabilities_without_provider_credentials,
           and framework
         run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
 

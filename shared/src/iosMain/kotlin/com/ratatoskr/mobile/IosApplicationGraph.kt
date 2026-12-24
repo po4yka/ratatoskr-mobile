@@ -22,8 +22,10 @@ import com.ratatoskr.mobile.library.ContentLinkConfiguration
 import com.ratatoskr.mobile.library.ContentRouteResult
 import com.ratatoskr.mobile.library.ContentRouteTable
 import com.ratatoskr.mobile.library.KtorPlatformLibraryApi
+import com.ratatoskr.mobile.library.KtorPlatformLibraryContentApi
 import com.ratatoskr.mobile.library.LibraryAccess
 import com.ratatoskr.mobile.library.LibraryApplicationGraph
+import com.ratatoskr.mobile.library.LibraryContentRequests
 import com.ratatoskr.mobile.library.routeIdOrNull
 import com.ratatoskr.mobile.notification.CompletionNotificationStore
 import com.ratatoskr.mobile.notification.CompletionSubscriptionAvailability
@@ -255,7 +257,8 @@ class IosApplicationController(
         }.stateIn(scope, SharingStarted.Eagerly, LibraryAccess.PairingRequired)
     internal val library =
         LibraryApplicationGraph(
-            liveRepository = AuthorizedLibraryRepository(KtorPlatformLibraryApi(client), authorizedRequests),
+            repository = AuthorizedLibraryRepository(KtorPlatformLibraryApi(client), authorizedRequests),
+            requests = LibraryContentRequests(KtorPlatformLibraryContentApi(client), authorizedRequests),
             access = libraryAccess,
             scope = scope,
         )
