@@ -33,7 +33,7 @@ import kotlinx.serialization.encoding.*
  *
  * @param operationId The operation to poll for importer processing and completeness.
  * @param status Edge has durably accepted metadata only; it has not received the archive bytes yet.
- * @param uploadPath Relative operation-bound endpoint to which the archive bytes may be streamed with `PUT`.
+ * @param uploadPath Relative operation-bound path at which the upload session is opened with `POST`; the chunks are then sent with `PUT` to the paths that session returns.
  */
 @Serializable
 
@@ -45,7 +45,7 @@ data class ArchivePrepared (
     /* Edge has durably accepted metadata only; it has not received the archive bytes yet. */
     @SerialName(value = "status") @Required val status: kotlin.String,
 
-    /* Relative operation-bound endpoint to which the archive bytes may be streamed with `PUT`. */
+    /* Relative operation-bound path at which the upload session is opened with `POST`; the chunks are then sent with `PUT` to the paths that session returns. */
     @SerialName(value = "upload_path") @Required val uploadPath: kotlin.String
 
 ) {

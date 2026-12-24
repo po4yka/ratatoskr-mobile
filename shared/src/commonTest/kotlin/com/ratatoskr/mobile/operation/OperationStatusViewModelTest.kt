@@ -169,6 +169,7 @@ class OperationStatusViewModelTest {
 
     private fun summary(status: OperationStatus) =
         OperationSummary(
+            cancellable = false,
             acceptedAt = BASE,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",

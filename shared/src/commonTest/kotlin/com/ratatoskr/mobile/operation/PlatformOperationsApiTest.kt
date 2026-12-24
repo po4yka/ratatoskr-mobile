@@ -117,6 +117,6 @@ class PlatformOperationsApiTest {
         const val OPERATION_2 = "0198f4b0-8f9a-7000-8000-000000000002"
         val AUTHORIZATION = Authorization("https://platform.example.test", "access-token")
         const val LIST_FIXTURE =
-            """{"operations":[{"accepted_at":"2026-08-29T00:02:00Z","correlation_id":"operation:$OPERATION_2","kind":"capture","operation_id":"$OPERATION_2","retryable":false,"status":"running","status_changed_at":"2026-08-29T00:03:00Z","progress_percent":40,"stage":"extracting"},{"accepted_at":"2026-08-29T00:00:00Z","correlation_id":"operation:$OPERATION_1","kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"succeeded","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}],"next_cursor":"next-page"}"""
+            """{"operations":[{"cancellable":false,"accepted_at":"2026-08-29T00:02:00Z","correlation_id":"operation:$OPERATION_2","kind":"capture","operation_id":"$OPERATION_2","retryable":false,"status":"running","status_changed_at":"2026-08-29T00:03:00Z","progress_percent":40,"stage":"extracting"},{"cancellable":false,"accepted_at":"2026-08-29T00:00:00Z","correlation_id":"operation:$OPERATION_1","kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"succeeded","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}],"next_cursor":"next-page"}"""
     }
 }
