@@ -191,7 +191,7 @@ class GithubDetailStore(
         scope.launch {
             val response = repository.action(request)
             val latest = mutableState.value as? GithubDetailState.Content ?: return@launch
-            if (!latest.matchesSubmittedContext(fingerprint)) return@launch
+            if (latest.preview != current.preview) return@launch
             when (response) {
                 is GithubRepositoryResult.Success -> {
                     uncertainAction = null
@@ -212,7 +212,7 @@ class GithubDetailStore(
                             latest.copy(
                                 submitting = false,
                                 outcomeUnknown = true,
-                                uncertainRetryAvailable = true,
+                                uncertainRetryAvailable = latest.actions.isNotEmpty(),
                             )
                     } else {
                         uncertainAction = null
@@ -248,8 +248,7 @@ class GithubDetailStore(
             }
             GithubAccess.CapabilityUnavailable -> {
                 loadGeneration += 1
-                uncertainAction = null
-                mutableState.value = GithubDetailState.Failed(GithubDetailFailure.Unavailable, canRetry = false)
+                loseActions(GithubDetailFailure.Unavailable)
             }
             is GithubAccess.Available -> {
                 val current = mutableState.value as? GithubDetailState.Content ?: return
@@ -257,8 +256,7 @@ class GithubDetailStore(
                     !currentAccess.capability.repositoryPreview ||
                     !currentAccess.capability.actions.containsAll(current.preview.availableActions)
                 ) {
-                    uncertainAction = null
-                    mutableState.value = GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
+                    loseActions(GithubDetailFailure.InvalidResponse)
                     return
                 }
                 val fingerprint =
@@ -280,18 +278,21 @@ class GithubDetailStore(
         }
     }
 
+    /** The answer of an action that was sent stays on the screen. Everything else ends with the capability. */
+    private fun loseActions(failure: GithubDetailFailure) {
+        uncertainAction = null
+        val current = mutableState.value as? GithubDetailState.Content
+        mutableState.value =
+            if (current != null && (current.submitting || current.result != null)) {
+                current.copy(actions = emptySet(), pending = null)
+            } else {
+                GithubDetailState.Failed(failure, canRetry = false)
+            }
+    }
+
     private fun GithubDetailState.Content.fingerprint(): GithubPreviewFingerprint? {
         val capability = (access.value as? GithubAccess.Available)?.capability ?: return null
         return GithubPreviewFingerprint(preview.target, preview.accountRef, preview.availableActions, capability.actions)
-    }
-
-    private fun GithubDetailState.Content.matchesSubmittedContext(fingerprint: GithubPreviewFingerprint): Boolean {
-        val capability = (access.value as? GithubAccess.Available)?.capability ?: return false
-        return preview.target == fingerprint.target &&
-            preview.accountRef == fingerprint.accountRef &&
-            preview.availableActions == fingerprint.availableActions &&
-            capability.repositoryPreview &&
-            capability.actions.containsAll(preview.availableActions)
     }
 
     private fun GithubDetailState.Content.request(

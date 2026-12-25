@@ -185,6 +185,36 @@ class GithubActionOutcomeStoreTest {
             assertNotNull(final.result)
         }
 
+    @Test
+    fun the_answer_of_an_action_is_shown_when_github_goes_away_meanwhile() =
+        runTest {
+            val access = MutableStateFlow<GithubAccess>(GithubAccess.Available(githubCapability))
+            val response = CompletableDeferred<GithubRepositoryResult<GithubActionResult>>()
+            val repository =
+                object : GithubRepository {
+                    override suspend fun preview(canonicalUrl: String) = GithubRepositoryResult.Success(githubPreview)
+
+                    override suspend fun action(request: GithubActionRequest) = response.await()
+                }
+            val store = GithubDetailStore(repository, access, identityFactory, backgroundScope)
+            store.load(githubPreview.target.canonicalUrl)
+            runCurrent()
+            submitStar(store)
+            runCurrent()
+
+            access.value = GithubAccess.CapabilityUnavailable
+            runCurrent()
+            response.complete(success(PARTIAL))
+            runCurrent()
+
+            assertEquals("Partial", assertNotNull(content(store).result).aggregateLabel)
+            assertEquals(emptySet(), content(store).actions)
+            access.value = GithubAccess.Available(githubCapability)
+            runCurrent()
+            assertEquals(githubPreview.availableActions, content(store).actions)
+            assertNotNull(content(store).result)
+        }
+
     private suspend fun kotlinx.coroutines.test.TestScope.loadedStore(repository: RecordingGithubRepository): GithubDetailStore {
         val store =
             GithubDetailStore(

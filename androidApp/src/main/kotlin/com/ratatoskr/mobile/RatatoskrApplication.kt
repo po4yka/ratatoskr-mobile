@@ -7,21 +7,19 @@ import androidx.work.WorkManager
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.github.AuthorizedGithubRepository
-import com.ratatoskr.mobile.github.GithubAccess
 import com.ratatoskr.mobile.github.GithubActionIdentity
 import com.ratatoskr.mobile.github.GithubActionIdentityFactory
 import com.ratatoskr.mobile.github.GithubApplicationGraph
 import com.ratatoskr.mobile.github.KtorPlatformGithubApi
 import com.ratatoskr.mobile.identity.AndroidKeystoreCredentialStorage
-import com.ratatoskr.mobile.identity.CapabilityState
 import com.ratatoskr.mobile.identity.DeviceIdentityState
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.KtorPlatformIdentityApi
-import com.ratatoskr.mobile.identity.MobileCapability
+import com.ratatoskr.mobile.identity.githubAccess
+import com.ratatoskr.mobile.identity.libraryAccess
 import com.ratatoskr.mobile.library.AuthorizedLibraryRepository
 import com.ratatoskr.mobile.library.KtorPlatformLibraryApi
 import com.ratatoskr.mobile.library.KtorPlatformLibraryContentApi
-import com.ratatoskr.mobile.library.LibraryAccess
 import com.ratatoskr.mobile.library.LibraryApplicationGraph
 import com.ratatoskr.mobile.library.LibraryContentRequests
 import com.ratatoskr.mobile.notification.CompletionNotificationStore
@@ -79,11 +77,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
@@ -222,20 +217,6 @@ class AndroidApplicationContainer(
                     deleteArtifact = { artifactStore.deleteUnreferenced(it) },
                 ),
         )
-    private val libraryAccess =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            when {
-                identity !is DeviceIdentityState.Paired -> LibraryAccess.PairingRequired
-                capabilities !is CapabilityState.Ready ||
-                    MobileCapability.LibrarySearch.wireName !in capabilities.snapshot.names ->
-                    LibraryAccess.CapabilityUnavailable
-                else ->
-                    LibraryAccess.Available(
-                        canReplaceReadState =
-                            MobileCapability.LibraryReadState.wireName in capabilities.snapshot.names,
-                    )
-            }
-        }.stateIn(appScope, SharingStarted.Eagerly, LibraryAccess.PairingRequired)
     val library =
         LibraryApplicationGraph(
             repository =
@@ -244,23 +225,13 @@ class AndroidApplicationContainer(
                     authorizedRequests,
                 ),
             requests = LibraryContentRequests(KtorPlatformLibraryContentApi(client), authorizedRequests),
-            access = libraryAccess,
+            access = sessions.libraryAccess(appScope),
             scope = appScope,
         )
-    private val githubAccess =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            val github = (capabilities as? CapabilityState.Ready)?.snapshot?.github
-            when {
-                identity !is DeviceIdentityState.Paired -> GithubAccess.PairingRequired
-                github == null ->
-                    GithubAccess.CapabilityUnavailable
-                else -> GithubAccess.Available(github)
-            }
-        }.stateIn(appScope, SharingStarted.Eagerly, GithubAccess.PairingRequired)
     val github =
         GithubApplicationGraph(
             repository = AuthorizedGithubRepository(KtorPlatformGithubApi(client), authorizedRequests),
-            access = githubAccess,
+            access = sessions.githubAccess(appScope),
             scope = appScope,
             identityFactory =
                 GithubActionIdentityFactory {
