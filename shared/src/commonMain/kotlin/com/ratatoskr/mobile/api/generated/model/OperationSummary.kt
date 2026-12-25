@@ -33,6 +33,7 @@ import kotlinx.serialization.encoding.*
  * One listed operation: identification and lifecycle truth, no payloads.  Result references, errors and warnings stay the singular endpoint's job; a listing answers \"what is the state of my work\", and a client that wants an outcome follows the identifier.
  *
  * @param acceptedAt When it was accepted.
+ * @param cancellable Whether the client can ask for this work to stop.
  * @param correlationId The correlation identifier that ties this operation to its acceptance request.
  * @param kind What work it performs.
  * @param operationId The operation's identity.
@@ -49,6 +50,9 @@ data class OperationSummary (
 
     /* When it was accepted. */
     @SerialName(value = "accepted_at") @Required val acceptedAt: kotlin.time.Instant,
+
+    /* Whether the client can ask for this work to stop. */
+    @SerialName(value = "cancellable") @Required val cancellable: kotlin.Boolean,
 
     /* The correlation identifier that ties this operation to its acceptance request. */
     @SerialName(value = "correlation_id") @Required val correlationId: kotlin.String,

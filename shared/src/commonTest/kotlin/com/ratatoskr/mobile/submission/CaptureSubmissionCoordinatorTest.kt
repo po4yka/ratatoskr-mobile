@@ -1,6 +1,12 @@
 package com.ratatoskr.mobile.submission
 
 import com.ratatoskr.mobile.identity.Authorization
+import com.ratatoskr.mobile.identity.DeviceSessionManager
+import com.ratatoskr.mobile.identity.FakePlatformIdentityApi
+import com.ratatoskr.mobile.identity.IdentityFailure
+import com.ratatoskr.mobile.identity.IdentityResult
+import com.ratatoskr.mobile.identity.MemoryCredentialStorage
+import com.ratatoskr.mobile.identity.deviceCredentials
 import com.ratatoskr.mobile.queue.MutableQueueClock
 import com.ratatoskr.mobile.queue.OWNER_A
 import com.ratatoskr.mobile.queue.QueueState
@@ -81,6 +87,27 @@ class CaptureSubmissionCoordinatorTest {
             val paused = assertNotNull(fixture.queue.inspect(stored.localId))
             assertEquals(QueueState.AuthRequired, paused.state)
             assertEquals(0, paused.attemptCount)
+        }
+
+    @Test
+    fun temporary_session_failure_keeps_the_claimed_capture_retryable() =
+        runTest {
+            val identity =
+                FakePlatformIdentityApi().apply {
+                    refreshResults += IdentityResult.Failure(IdentityFailure.Uncertain)
+                    recoveryResults += IdentityResult.Failure(IdentityFailure.Unavailable(retryable = true))
+                }
+            val sessions = DeviceSessionManager(identity, MemoryCredentialStorage(deviceCredentials()))
+            sessions.restore()
+            val fixture =
+                fixture(
+                    results = listOf(PlatformCaptureResult.Unauthorized),
+                    authorized = DeviceAuthorizedRequestExecutor(sessions),
+                )
+            val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
+
+            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(QueueState.RetryWait, fixture.queue.inspect(stored.localId)?.state)
         }
 
     private fun fixture(

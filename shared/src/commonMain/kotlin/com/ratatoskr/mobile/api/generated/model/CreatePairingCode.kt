@@ -33,6 +33,7 @@ import kotlinx.serialization.encoding.*
  *
  * @param expectedKind The kind of device expected to present this code, when the initiator wants to pin one.
  * @param label A free-text note about what is expected to pair, at most 120 characters.
+ * @param siteId The one site of a `site_deployer` code: required for that kind and refused for every other. Only a session with the live owner grant creates such a code.
  */
 @Serializable
 
@@ -42,7 +43,10 @@ data class CreatePairingCode (
     @SerialName(value = "expected_kind") val expectedKind: kotlin.String? = null,
 
     /* A free-text note about what is expected to pair, at most 120 characters. */
-    @SerialName(value = "label") val label: kotlin.String? = null
+    @SerialName(value = "label") val label: kotlin.String? = null,
+
+    /* The one site of a `site_deployer` code: required for that kind and refused for every other. Only a session with the live owner grant creates such a code. */
+    @SerialName(value = "site_id") val siteId: kotlin.String? = null
 
 ) {
 

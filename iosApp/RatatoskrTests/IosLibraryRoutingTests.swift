@@ -102,7 +102,7 @@ final class IosLocalStorageSurfaceSmokeTests: XCTestCase {
       queuePath: root.appendingPathComponent("capture-queue.sqlite").path,
       keychainAccessGroup: "",
       scheduleNativeWake: { _ in },
-      onProvenRevocation: {},
+      onProvenRevocation: { KotlinBoolean(bool: true) },
       localArtifactRoots: [staging.path],
       eraseLocalData: {
         eraseCalls += 1

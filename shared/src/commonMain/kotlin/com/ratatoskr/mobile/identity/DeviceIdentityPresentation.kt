@@ -24,9 +24,12 @@ sealed interface DeviceIdentityUiState {
         val origin: String,
         val capabilities: Set<String>,
         val capabilitiesFresh: Boolean,
+        val pairingFailure: IdentityFailure? = null,
     ) : DeviceIdentityUiState
 
     data object RePairingRequired : DeviceIdentityUiState
+
+    data object ErasureIncomplete : DeviceIdentityUiState
 
     data class Failed(
         val failure: IdentityFailure,
@@ -107,11 +110,15 @@ class DeviceIdentityStore(
         val submitted = pairingForm.value
         pairingForm.value = submitted.copy(code = "", error = null)
         scope.launch {
-            manager.pair(
-                origin = submitted.origin,
-                code = submitted.code,
-                displayName = submitted.displayName.ifBlank { null },
-            )
+            val result =
+                manager.pair(
+                    origin = submitted.origin,
+                    code = submitted.code,
+                    displayName = submitted.displayName.ifBlank { null },
+                )
+            if (result is IdentityResult.Failure) {
+                pairingForm.value = pairingForm.value.copy(error = result.error)
+            }
         }
     }
 
@@ -133,12 +140,14 @@ class DeviceIdentityStore(
                             origin = identity.origin,
                             capabilities = capabilities.snapshot.names,
                             capabilitiesFresh = true,
+                            pairingFailure = form.error,
                         )
                     is CapabilityState.Stale ->
                         DeviceIdentityUiState.Paired(
                             origin = identity.origin,
                             capabilities = capabilities.snapshot?.names.orEmpty(),
                             capabilitiesFresh = false,
+                            pairingFailure = form.error,
                         )
                     CapabilityState.Empty,
                     CapabilityState.Loading,
@@ -147,9 +156,11 @@ class DeviceIdentityStore(
                             origin = identity.origin,
                             capabilities = emptySet(),
                             capabilitiesFresh = false,
+                            pairingFailure = form.error,
                         )
                 }
             DeviceIdentityState.RePairingRequired -> DeviceIdentityUiState.RePairingRequired
+            DeviceIdentityState.ErasureIncomplete -> DeviceIdentityUiState.ErasureIncomplete
             is DeviceIdentityState.Failed ->
                 when (identity.failure) {
                     IdentityFailure.InvalidOrigin,
