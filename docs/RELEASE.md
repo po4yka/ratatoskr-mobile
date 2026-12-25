@@ -90,8 +90,6 @@ of an App ID changes, create its profile again.
 
 ### Known gaps before the first upload
 
-- The app has no icon. App Store Connect refuses an app without one, so an icon has to be added first.
-- The app has no privacy manifest. Apple can ask for one after the upload.
 - Nobody has run this workflow with an Apple account yet. Expect to correct something on the first run.
 
 ## When a secret leaks
