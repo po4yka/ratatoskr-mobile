@@ -20,7 +20,7 @@ and no screen.
 
 ## Toolchain
 
-- JDK 25 and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
+- JDK 25 (CI uses Azul Zulu) and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
   consumes;
 - Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
