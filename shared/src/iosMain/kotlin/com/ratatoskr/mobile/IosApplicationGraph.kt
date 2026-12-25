@@ -39,7 +39,9 @@ import com.ratatoskr.mobile.operation.OperationListStore
 import com.ratatoskr.mobile.operation.OperationPollingDelay
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
+import com.ratatoskr.mobile.operation.unsentCaptures
 import com.ratatoskr.mobile.presentation.MobileLocale
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.CaptureQueue
 import com.ratatoskr.mobile.queue.QueueClock
 import com.ratatoskr.mobile.queue.QueueJitter
@@ -48,7 +50,6 @@ import com.ratatoskr.mobile.queue.createIosQueuePersistence
 import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
 import com.ratatoskr.mobile.share.ShareStagingStore
-import com.ratatoskr.mobile.share.ShareSubmissionAccess
 import com.ratatoskr.mobile.storage.ArtifactCleanupCoordinator
 import com.ratatoskr.mobile.storage.ArtifactRetentionPolicy
 import com.ratatoskr.mobile.storage.ClearDataResult
@@ -58,10 +59,14 @@ import com.ratatoskr.mobile.storage.LocalStorageState
 import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.DeviceAuthorizedRequestExecutor
+import com.ratatoskr.mobile.submission.FileCaptureSubmission
 import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.SubmissionScheduler
-import com.ratatoskr.mobile.transfer.FileTransferAvailability
+import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.submittableKinds
+import com.ratatoskr.mobile.transfer.IosStagedArtifactSource
+import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.CoroutineScope
@@ -72,7 +77,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -99,17 +103,18 @@ internal class IosQueueDrainCoordinator(
     private val queue: CaptureQueue,
     private val submission: CaptureSubmissionCoordinator,
     private val owner: () -> CaptureOwner?,
-    private val canSubmit: () -> Boolean,
+    private val kinds: () -> Set<CaptureKind>,
     private val operationRepository: OperationStatusRepository,
     private val clock: QueueClock,
 ) {
     suspend fun reconcile(): IosReconcileResult {
         val currentOwner = owner() ?: return IosReconcileResult(IosDrainOutcome.AuthRequired, null)
-        if (!canSubmit()) return IosReconcileResult(IosDrainOutcome.Idle, queue.nextWakeAt(currentOwner))
+        val currentKinds = kinds()
+        if (currentKinds.isEmpty()) return IosReconcileResult(IosDrainOutcome.Idle, queue.nextWakeAt(currentOwner))
 
         var outcome = IosDrainOutcome.Idle
         submissionLoop@ for (index in 0 until MAX_SUBMISSIONS_PER_RUN) {
-            when (submission.drainOne(currentOwner)) {
+            when (submission.drainOne(currentOwner, currentKinds)) {
                 SubmissionDrainResult.Accepted,
                 SubmissionDrainResult.PermanentFailure,
                 -> outcome = IosDrainOutcome.MoreWork
@@ -117,7 +122,7 @@ internal class IosQueueDrainCoordinator(
                 SubmissionDrainResult.NoWork -> break@submissionLoop
                 SubmissionDrainResult.RetryScheduled -> break@submissionLoop
                 SubmissionDrainResult.AuthRequired ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner))
+                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
             }
         }
 
@@ -126,7 +131,7 @@ internal class IosQueueDrainCoordinator(
             when (val refreshed = operationRepository.read(operationId)) {
                 is OperationRepositoryResult.Success -> queue.applySnapshot(record.localId, refreshed.value)
                 OperationRepositoryResult.Unauthorized ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner))
+                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
 
                 OperationRepositoryResult.NotFoundOrNotOwned,
                 is OperationRepositoryResult.Unavailable,
@@ -134,7 +139,7 @@ internal class IosQueueDrainCoordinator(
             }
         }
 
-        val queueWake = queue.nextWakeAt(currentOwner)
+        val queueWake = queue.nextWakeAt(currentOwner, currentKinds)
         val operationWake =
             if (queue.pendingOperationRefreshes(currentOwner, 1).isNotEmpty()) {
                 clock.now() + OPERATION_REFRESH_INTERVAL
@@ -194,16 +199,8 @@ class IosApplicationController(
             storage = IosKeychainCredentialStorage(accessGroup = keychainAccessGroup),
             onProvenRevocation = { onProvenRevocation() },
         )
-    private val submissionAccess: StateFlow<ShareSubmissionAccess> =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            when {
-                identity !is DeviceIdentityState.Paired -> ShareSubmissionAccess.PairingRequired
-                capabilities is CapabilityState.Ready &&
-                    MobileCapability.ContentSubmit.wireName in capabilities.snapshot.names ->
-                    ShareSubmissionAccess.Available
-                else -> ShareSubmissionAccess.CapabilityUnavailable
-            }
-        }.stateIn(scope, SharingStarted.Eagerly, ShareSubmissionAccess.PairingRequired)
+    private val linkAccess = sessions.captureAccess(CaptureKind.Link, scope)
+    private val fileAccess = sessions.captureAccess(CaptureKind.File, scope)
     private val queue =
         CaptureQueue(
             persistence = createIosQueuePersistence(queuePath),
@@ -216,7 +213,6 @@ class IosApplicationController(
     val localStorageStore =
         LocalStorageStore(
             initialUsage = ArtifactRetentionPolicy().usage(runBlocking { artifactLedger.inventory() }),
-            availability = FileTransferAvailability.IntegrationPending,
             cleanup = { artifactCleanup.cleanup(clock.now()).usage },
             erasure = { confirmed ->
                 if (!confirmed) {
@@ -289,6 +285,13 @@ class IosApplicationController(
             queue = queue,
             api = KtorPlatformCaptureApi(client, now = clock::now),
             authorizedRequests = authorizedRequests,
+            files =
+                FileCaptureSubmission(
+                    queue = queue,
+                    transport = { KtorFileCaptureTransport(client, it.origin, authorizedRequests, clock::now) },
+                    artifact = { IosStagedArtifactSource(artifactLedger.path(it.stagedFileId), it.mediaType) },
+                    deleteArtifact = { artifactLedger.delete(it) },
+                ),
         )
     private val operationRepository =
         AuthorizedOperationStatusRepository(
@@ -300,12 +303,15 @@ class IosApplicationController(
             queue = queue,
             submission = submission,
             owner = ::currentOwner,
-            canSubmit = { sessions.isCapabilityAvailable(MobileCapability.ContentSubmit) },
+            kinds = sessions::submittableKinds,
             operationRepository = operationRepository,
             clock = clock,
         )
     internal val shareStore = MutableStateFlow<ShareStagingStore?>(null)
-    internal val operationListStore = OperationListStore(operationRepository, scope)
+    internal val operationListStore =
+        OperationListStore(operationRepository, scope) {
+            currentOwner()?.let { queue.unsent(it).unsentCaptures(clock.now()) }.orEmpty()
+        }
     internal var activeDetailStore: OperationDetailStore? = null
     internal var sceneActive = true
     internal val libraryRoute = MutableStateFlow<ContentRouteResult?>(null)
@@ -374,7 +380,7 @@ class IosApplicationController(
                 scheduler = scheduler,
                 clock = clock,
                 scope = scope,
-                submissionAccess = submissionAccess,
+                submissionAccess = linkAccess,
                 captureSource = CaptureSource.IosShareExtension,
                 captureCreatedAt = Instant.fromEpochMilliseconds(capturedAtEpochMilliseconds),
                 idempotencyKey = "ios-share-$handoffId",
@@ -418,7 +424,7 @@ class IosApplicationController(
                 scheduler = scheduler,
                 clock = clock,
                 scope = scope,
-                submissionAccess = submissionAccess,
+                submissionAccess = fileAccess,
                 captureSource = CaptureSource.IosShareExtension,
                 captureCreatedAt = Instant.fromEpochMilliseconds(capturedAtEpochMilliseconds),
                 idempotencyKey = "ios-share-$handoffId",

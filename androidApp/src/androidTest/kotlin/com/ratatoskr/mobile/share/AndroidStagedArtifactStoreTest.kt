@@ -41,10 +41,39 @@ class AndroidStagedArtifactStoreTest {
             AndroidStagingResult.Rejected(AndroidStagingFailure.TypeMismatch),
             store("plain".encodeToByteArray(), "application/pdf", "x.pdf").stage(AndroidFileCandidate(uri, "application/pdf")),
         )
-        val oversizedMetadata = FakeSource(PDF, AndroidSourceMetadata("x.pdf", 100L * 1024L * 1024L + 1, "application/pdf"))
+        val oversizedMetadata = FakeSource(PDF, AndroidSourceMetadata("x.pdf", 52_428_801, "application/pdf"))
         assertEquals(
             AndroidStagingResult.Rejected(AndroidStagingFailure.Oversized),
             AndroidStagedArtifactStore(root, oversizedMetadata, { "artifact-1" }).stage(AndroidFileCandidate(uri, "application/pdf")),
+        )
+    }
+
+    @Test
+    fun an_empty_file_is_told_apart_from_a_large_one() {
+        val unmeasured = FakeSource(ByteArray(0), AndroidSourceMetadata("x.pdf", null, "application/pdf"))
+
+        listOf(
+            store(ByteArray(0), "application/pdf", "x.pdf"),
+            AndroidStagedArtifactStore(root, unmeasured, { "artifact-1" }),
+        ).forEach { store ->
+            assertEquals(
+                AndroidStagingResult.Rejected(AndroidStagingFailure.Empty),
+                store.stage(AndroidFileCandidate(uri, "application/pdf")),
+            )
+            assertTrue(store.publishedFiles().isEmpty())
+        }
+    }
+
+    @Test
+    fun the_signature_must_lie_in_the_first_1024_bytes() {
+        val candidate = AndroidFileCandidate(uri, "application/pdf")
+
+        val inside = store(ByteArray(1019) { 32 } + PDF, "application/pdf", "x.pdf")
+        assertTrue(inside.stage(candidate) is AndroidStagingResult.Staged)
+        assertTrue(inside.deleteUnreferenced("artifact-1"))
+        assertEquals(
+            AndroidStagingResult.Rejected(AndroidStagingFailure.TypeMismatch),
+            store(ByteArray(1020) { 32 } + PDF, "application/pdf", "x.pdf").stage(candidate),
         )
     }
 

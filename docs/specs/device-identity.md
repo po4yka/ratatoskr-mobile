@@ -95,7 +95,7 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/storage/AndroidLo
 - A missing capability means that the feature is unavailable. An unfamiliar name enables nothing.
 - The app sees the sorted names, the API version, the minimum mobile version and the services that Platform
   marks as stale.
-- Names the app knows: `content.submit`, `vault.snapshots`, `social.x`, `social.instagram`, `social.threads`,
+- Names the app knows: `content.submit`, `content.submit_file`, `vault.snapshots`, `social.x`, `social.instagram`, `social.threads`,
   `archive.chatgpt`, `archive.claude`, `library.search`, `library.read_state`, `telegram.integration` and
   `search`.
 - GitHub support comes from the `github` service entry; see `mobile-github-catalog-actions.md`.

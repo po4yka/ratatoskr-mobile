@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavKey
 import com.ratatoskr.mobile.presentation.AccessibleAction
-import com.ratatoskr.mobile.transfer.FileTransferAvailability
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -40,12 +39,8 @@ fun LocalStorageSurface(
                 BasicText("${usage.artifactCount} staged items · ${usage.totalBytes} bytes")
                 BasicText("Queued: ${usage.queuedBytes} bytes")
                 BasicText("Uploading: ${usage.uploadingBytes} bytes")
-                BasicText("Awaiting Platform acceptance: ${usage.receiptPendingBytes} bytes")
                 BasicText("Reclaimable: ${usage.reclaimableBytes} bytes")
                 BasicText("Limit: ${usage.capacityBytes} bytes / ${usage.capacityCount} items")
-                if (state.fileTransferAvailability == FileTransferAvailability.IntegrationPending) {
-                    BasicText("File submission is integration pending; staged files stay local.")
-                }
                 StorageButton("Clean up reclaimable files") { dispatch(LocalStorageAction.Cleanup) }
                 StorageButton("Clear all local Ratatoskr data") { dispatch(LocalStorageAction.RequestClear) }
             }

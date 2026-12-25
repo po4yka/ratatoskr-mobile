@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ratatoskr.mobile.transfer.FileTransferAvailability
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,10 +19,10 @@ class LocalStorageUiTest {
     val compose = createComposeRule()
 
     @Test
-    fun usage_integration_pending_and_clear_confirmation_are_accessible() {
-        val usage = StorageUsage(18, 1, 18, 0, 0, 0, 512L * 1024 * 1024, 64)
+    fun usage_and_clear_confirmation_are_accessible() {
+        val usage = StorageUsage(18, 1, 18, 0, 0, 512L * 1024 * 1024, 64)
         var state: LocalStorageState by mutableStateOf(
-            LocalStorageState.Ready(usage, FileTransferAvailability.IntegrationPending),
+            LocalStorageState.Ready(usage),
         )
         compose.setContent {
             LocalStorageSurface(
@@ -32,7 +31,7 @@ class LocalStorageUiTest {
                     state =
                         when (action) {
                             LocalStorageAction.RequestClear -> LocalStorageState.ConfirmClear(usage)
-                            LocalStorageAction.CancelClear -> LocalStorageState.Ready(usage, FileTransferAvailability.IntegrationPending)
+                            LocalStorageAction.CancelClear -> LocalStorageState.Ready(usage)
                             LocalStorageAction.ConfirmClear -> LocalStorageState.Empty
                             LocalStorageAction.Cleanup -> state
                         }
@@ -42,7 +41,6 @@ class LocalStorageUiTest {
         }
 
         compose.onNodeWithText("1 staged items", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("integration pending", substring = true, ignoreCase = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Clear all local Ratatoskr data").performClick()
         compose.onNodeWithText("queued captures, credentials, caches", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Cancel").performClick()

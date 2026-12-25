@@ -61,8 +61,7 @@ class AndroidShareSmokeTest {
             application.container.sessions.signOut()
             AndroidKeystoreCredentialStorage(application).save(credentials())
             application.container.sessions.restore()
-            application.container.shareSubmissionAccess =
-                MutableStateFlow(ShareSubmissionAccess.Available)
+            application.container.shareSubmissionAccess = { MutableStateFlow(ShareSubmissionAccess.Available) }
             application.container.operationRepository = FixtureOperationsRepository
             val intent =
                 Intent(Intent.ACTION_SEND)
@@ -126,13 +125,26 @@ class AndroidShareSmokeTest {
     }
 
     @Test
+    fun a_shared_image_says_that_images_are_not_taken() {
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, Uri.parse("content://com.ratatoskr.mobile.test.synthetic-share/synthetic.png"))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        compose.activityRule.scenario.onActivity { it.acceptIntent(intent) }
+
+        compose.onNodeWithText("Images cannot be saved", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun share_file_stages_private_bytes_and_queues_opaque_reference() =
         runBlocking {
             val application = compose.activity.application as RatatoskrApplication
             application.container.sessions.signOut()
             AndroidKeystoreCredentialStorage(application).save(credentials())
             application.container.sessions.restore()
-            application.container.shareSubmissionAccess = MutableStateFlow(ShareSubmissionAccess.Available)
+            application.container.shareSubmissionAccess = { MutableStateFlow(ShareSubmissionAccess.Available) }
             val intent =
                 Intent(Intent.ACTION_SEND)
                     .setType("application/pdf")
@@ -143,11 +155,11 @@ class AndroidShareSmokeTest {
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithText("synthetic.pdf").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("integration pending", substring = true, ignoreCase = true).assertIsDisplayed()
+            compose.onNodeWithText("uploads the whole file to your server", substring = true).assertIsDisplayed()
             compose.onNodeWithText("Confirm capture").performClick()
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose
-                    .onAllNodesWithText("Safely queued locally. File submission is integration pending.")
+                    .onAllNodesWithText("Safely queued. Ratatoskr will submit it when online.")
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }

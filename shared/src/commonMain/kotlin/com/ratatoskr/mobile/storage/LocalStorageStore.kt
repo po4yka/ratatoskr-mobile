@@ -1,6 +1,5 @@
 package com.ratatoskr.mobile.storage
 
-import com.ratatoskr.mobile.transfer.FileTransferAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,7 +9,6 @@ import kotlinx.coroutines.launch
 sealed interface LocalStorageState {
     data class Ready(
         val usage: StorageUsage,
-        val fileTransferAvailability: FileTransferAvailability,
     ) : LocalStorageState
 
     data class ConfirmClear(
@@ -38,14 +36,13 @@ sealed interface LocalStorageAction {
 
 class LocalStorageStore(
     initialUsage: StorageUsage,
-    private val availability: FileTransferAvailability,
     private val cleanup: suspend () -> StorageUsage,
     private val erasure: suspend (Boolean) -> ClearDataResult,
     private val scope: CoroutineScope,
 ) {
     private var latestUsage = initialUsage
     private val mutableState =
-        MutableStateFlow<LocalStorageState>(LocalStorageState.Ready(initialUsage, availability))
+        MutableStateFlow<LocalStorageState>(LocalStorageState.Ready(initialUsage))
     val state: StateFlow<LocalStorageState> = mutableState.asStateFlow()
 
     fun dispatch(action: LocalStorageAction) {
@@ -81,6 +78,6 @@ class LocalStorageStore(
     }
 
     private fun publishReady() {
-        mutableState.value = LocalStorageState.Ready(latestUsage, availability)
+        mutableState.value = LocalStorageState.Ready(latestUsage)
     }
 }

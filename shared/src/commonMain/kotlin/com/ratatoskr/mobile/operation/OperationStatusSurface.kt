@@ -45,6 +45,7 @@ data class OperationDetailRoute(
 @Suppress("ktlint:standard:function-naming")
 fun OperationListSurface(
     state: OperationListState,
+    unsent: List<UnsentCapture> = emptyList(),
     onRefresh: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
@@ -53,6 +54,7 @@ fun OperationListSurface(
         SideEffect { staleOperations = state.operations }
     }
     StatusColumn("Operations") {
+        UnsentRows(unsent)
         when (state) {
             OperationListState.Idle -> BasicText("Open operations to load status.")
             OperationListState.Loading -> BasicText("Loading operations…")
@@ -71,6 +73,20 @@ fun OperationListSurface(
                 BasicText("Operations are unavailable.")
                 if (state.canRetry) StatusButton("Retry", onRefresh)
             }
+        }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun UnsentRows(captures: List<UnsentCapture>) {
+    if (captures.isEmpty()) return
+    val locale = LocalMobileLocale.current
+    BasicText(MobileStrings.value(MobileStringKey.UnsentTitle, locale), Modifier.semantics { heading() })
+    captures.forEach { capture ->
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            BasicText(capture.title)
+            BasicText(capture.reason.text(locale))
         }
     }
 }

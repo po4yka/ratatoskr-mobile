@@ -7,7 +7,6 @@ import UserNotifications
 final class IosAppModel: ObservableObject {
   let controller: IosApplicationController
   private let scheduler: IosSubmissionScheduler
-  private let fileScheduler: IosFileUploadScheduler
   private let eraser: IosLocalDataEraser
   private let statusFlow = IosSubmissionStatusFlow()
   private let inbox: AppGroupInbox?
@@ -28,7 +27,6 @@ final class IosAppModel: ObservableObject {
     let accessGroup =
       Bundle.main.object(forInfoDictionaryKey: "RatatoskrKeychainAccessGroup") as? String ?? ""
     let schedulerBox = SchedulerBox()
-    let fileSchedulerBox = FileSchedulerBox()
     let controllerBox = ControllerBox()
     let queuePath = applicationSupport.appendingPathComponent("capture-queue.sqlite").path
     let privateStagingURL = applicationSupport.appendingPathComponent(
@@ -54,10 +52,7 @@ final class IosAppModel: ObservableObject {
         } ?? []),
       userDefaultsSuites: [Bundle.main.bundleIdentifier].compactMap { $0 },
       boundary: LiveIosEraseBoundary(
-        cancelActive: {
-          schedulerBox.scheduler?.cancelAll()
-          fileSchedulerBox.scheduler?.cancelAll()
-        }),
+        cancelActive: { schedulerBox.scheduler?.cancelAll() }),
       clearCredentials: { try credentials.clear() },
       credentialsPresent: { try credentials.load() != nil },
       closeQueue: { controllerBox.controller?.closeQueueForLocalErasure() })
@@ -90,14 +85,8 @@ final class IosAppModel: ObservableObject {
       drain: { try await Self.reconcile(controller) }
     )
     schedulerBox.scheduler = scheduler
-    fileScheduler = IosFileUploadScheduler(
-      boundary: LiveIosProcessingTaskBoundary(),
-      lowPowerMode: { ProcessInfo.processInfo.isLowPowerModeEnabled },
-      drain: { throw FileTransferIntegrationPending() })
-    fileSchedulerBox.scheduler = fileScheduler
     inbox = appGroupURL.map(AppGroupInbox.init)
     scheduler.start()
-    fileScheduler.start()
     controller.start()
   }
 
@@ -106,7 +95,6 @@ final class IosAppModel: ObservableObject {
     controller.setSceneActive(active: active)
     guard active else { return }
     scheduler.sceneActivated()
-    fileScheduler.sceneActivated()
     Task { await importNextHandoff() }
   }
 
@@ -216,20 +204,8 @@ final class IosAppModel: ObservableObject {
   }
 }
 
-private struct FileTransferIntegrationPending: Error {}
-
 private final class ControllerBox: @unchecked Sendable {
   weak var controller: IosApplicationController?
-}
-
-private final class FileSchedulerBox: @unchecked Sendable {
-  private let lock = NSLock()
-  private var stored: IosFileUploadScheduler?
-
-  var scheduler: IosFileUploadScheduler? {
-    get { lock.withLock { stored } }
-    set { lock.withLock { stored = newValue } }
-  }
 }
 
 private final class LiveIosEraseBoundary: IosEraseBoundary {
@@ -240,7 +216,6 @@ private final class LiveIosEraseBoundary: IosEraseBoundary {
   func cancelBackgroundAndNotifications() {
     cancelActive()
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: IosSubmissionScheduler.identifier)
-    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: IosFileUploadScheduler.identifier)
     UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
   }

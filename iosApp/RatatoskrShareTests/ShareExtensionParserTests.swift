@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 import XCTest
 
 final class ShareExtensionParserTests: XCTestCase {
@@ -104,9 +105,46 @@ final class ShareExtensionParserTests: XCTestCase {
       ShareFileParser().parse([
         ShareFileCandidate(
           sourceURL: pdf.sourceURL, mediaType: pdf.mediaType, displayName: pdf.displayName,
-          sizeBytes: 100 * 1_024 * 1_024 + 1)
+          sizeBytes: 52_428_801)
       ]),
       .failure(.oversized))
+  }
+
+  func testOnlyAPDFIsAFileThatCanBeSaved() {
+    XCTAssertEqual(kind([.pdf, .fileURL]), .pdf)
+    XCTAssertEqual(kind([.jpeg]), .refused(.unsupportedImage))
+    XCTAssertEqual(kind([.png, .fileURL]), .refused(.unsupportedImage))
+    XCTAssertEqual(kind([.plainText, .fileURL]), .refused(.unsupportedTextFile))
+    XCTAssertEqual(kind([.plainText]), .other)
+    XCTAssertEqual(kind([.url]), .other)
+  }
+
+  func testEmptyFileAndLargestFileAreToldApart() {
+    func parsed(_ sizeBytes: Int64) -> Result<ShareFileCandidate, ShareParseError> {
+      ShareFileParser().parse([
+        ShareFileCandidate(
+          sourceURL: URL(fileURLWithPath: "/tmp/a.pdf"), mediaType: "application/pdf",
+          displayName: "a.pdf", sizeBytes: sizeBytes)
+      ])
+    }
+
+    XCTAssertEqual(parsed(0), .failure(.empty))
+    XCTAssertNoThrow(try parsed(52_428_800).get())
+  }
+
+  func testEachRefusalHasItsOwnSentence() {
+    let refusals: [Error] = [
+      ShareParseError.unsupportedImage, ShareParseError.unsupportedTextFile,
+      ShareParseError.empty, ShareParseError.oversized, ShareParseError.ambiguous,
+      ShareParseError.unsupported, ShareParseError.unreadable,
+      ShareEnvelopeError.notPDF, ShareEnvelopeError.oversized,
+    ]
+
+    XCTAssertEqual(Set(refusals.map(ShareRefusal.message(for:))).count, refusals.count)
+  }
+
+  private func kind(_ types: [UTType]) -> SharedFileKind {
+    SharedFileKind { wanted in types.contains { $0.conforms(to: wanted) } }
   }
 
   private func parser() -> ShareExtensionParser {

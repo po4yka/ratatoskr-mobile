@@ -92,7 +92,7 @@ final class IosLibraryRoutingTests: XCTestCase {
 }
 
 final class IosLocalStorageSurfaceSmokeTests: XCTestCase {
-  func testUsageIntegrationPendingAndClearConfirmationAreHostedByIosShell() async throws {
+  func testUsageAndClearConfirmationAreHostedByIosShell() async throws {
     let root = FileManager.default.temporaryDirectory
       .appendingPathComponent("ratatoskr-storage-smoke-\(UUID().uuidString)", isDirectory: true)
     let staging = root.appendingPathComponent("ratatoskr-staging", isDirectory: true)
@@ -118,7 +118,6 @@ final class IosLocalStorageSurfaceSmokeTests: XCTestCase {
     let ready = try XCTUnwrap(controller.localStorageState() as? LocalStorageStateReady)
     XCTAssertEqual(ready.usage.artifactCount, 1)
     XCTAssertEqual(ready.usage.totalBytes, 5)
-    XCTAssertEqual(ready.fileTransferAvailability, FileTransferAvailability.integrationpending)
 
     controller.dispatchLocalStorage(action: LocalStorageActionRequestClear.shared)
     XCTAssertTrue(controller.localStorageState() is LocalStorageStateConfirmClear)

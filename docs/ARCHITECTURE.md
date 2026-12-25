@@ -206,12 +206,12 @@ Text is size-limited, stored as explicit user content, and can include source-ap
 ADR-0002 implements the Android URL slice, and ADR-0006 adds the file slice. The Android entrypoint
 handles:
 
-- `ACTION_SEND` for `text/plain`, `application/pdf`, `image/jpeg` and `image/png`;
+- `ACTION_SEND` for `text/plain` and `application/pdf`;
 - exactly one bounded `http` or `https` URL found anywhere in the shared text, or one granted
   `content://` file that is copied into protected staging;
 - hostile scheme, multiple-URL, oversized, missing, and unsupported-text refusal;
 - shared Compose preview and explicit confirmation;
-- fail-closed, reactive `content.submit` capability gating;
+- fail-closed, reactive capability gating, `content.submit` for a link and `content.submit_file` for a PDF;
 - durable queue creation before content-free WorkManager scheduling;
 - operation list/detail, generic notification, and validated operation-UUID routing.
 
@@ -380,6 +380,7 @@ An in-memory current-session capabilities snapshot drives feature visibility:
 
 ```text
 content.submit
+content.submit_file
 github service: repository_preview + repository_actions
 vault.snapshots
 social.x
@@ -476,13 +477,12 @@ not deployment of `assetlinks.json`, AASA, DNS, or TLS for that host.
 
 The implemented URL flow uses unique WorkManager work with connected-network constraints and a
 content-free request. The worker drains bounded durable queue work, schedules the next persisted
-eligibility time, and returns OS success on auth-required state to avoid a retry storm. File work is a
-separate worker with battery and storage constraints; it sends no bytes while delivery is
-`IntegrationPending`.
+eligibility time, and returns OS success on auth-required state to avoid a retry storm. The same
+work sends a staged PDF in chunks and continues it from the stored checkpoint.
 
 ### iOS
 
-Use supported background URL sessions and task scheduling. Share Extension does not own ongoing network work.
+The refresh task and each activation run the same queue drain. Share Extension does not own ongoing network work.
 
 ### Common rules
 

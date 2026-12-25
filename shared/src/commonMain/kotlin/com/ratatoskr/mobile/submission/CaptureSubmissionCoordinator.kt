@@ -5,7 +5,9 @@ import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.IdentityFailure
 import com.ratatoskr.mobile.identity.IdentityResult
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.CaptureQueue
+import com.ratatoskr.mobile.queue.QueueClaim
 import com.ratatoskr.mobile.queue.QueueFailure
 import com.ratatoskr.mobile.queue.QueueResult
 import com.ratatoskr.mobile.queue.QueueState
@@ -23,14 +25,32 @@ class CaptureSubmissionCoordinator(
     private val queue: CaptureQueue,
     private val api: PlatformCaptureApi,
     private val authorizedRequests: AuthorizedRequestExecutor,
+    private val files: FileCaptureSubmission,
 ) {
-    suspend fun drainOne(owner: CaptureOwner): SubmissionDrainResult {
-        val claim = queue.claimReady(owner, CLAIM_LEASE) ?: return SubmissionDrainResult.NoWork
-        val url = (claim.record.request.payload as? CapturePayload.Url)?.value
-        if (url == null) {
-            queue.recordFailure(claim.record.localId, claim.token, QueueFailure.Validation)
-            return SubmissionDrainResult.PermanentFailure
+    /** [kinds] is what Platform takes now. */
+    suspend fun drainOne(
+        owner: CaptureOwner,
+        kinds: Set<CaptureKind>,
+    ): SubmissionDrainResult {
+        val claim = queue.claimReady(owner, CLAIM_LEASE, kinds) ?: return SubmissionDrainResult.NoWork
+        return when (val payload = claim.record.request.payload) {
+            is CapturePayload.Url -> submitUrl(claim, payload.value)
+            is CapturePayload.FileReference -> {
+                val result = persist(claim.record.localId, claim.token, files.submit(claim, payload, CLAIM_LEASE))
+                if (result == SubmissionDrainResult.Accepted) files.release(payload)
+                result
+            }
+            is CapturePayload.TextNote -> {
+                queue.recordFailure(claim.record.localId, claim.token, QueueFailure.Validation)
+                SubmissionDrainResult.PermanentFailure
+            }
         }
+    }
+
+    private suspend fun submitUrl(
+        claim: QueueClaim,
+        url: String,
+    ): SubmissionDrainResult {
         val result =
             authorizedRequests.execute { authorization ->
                 when (val response = api.submit(authorization, url, claim.record.idempotencyKey)) {
@@ -88,6 +108,10 @@ class CaptureSubmissionCoordinator(
             CaptureTransportFailure.RateLimited -> QueueFailure.RateLimited
             CaptureTransportFailure.Validation -> QueueFailure.Validation
             CaptureTransportFailure.Policy -> QueueFailure.Policy
+            CaptureTransportFailure.TooLarge -> QueueFailure.Size
+            CaptureTransportFailure.UnsupportedFile -> QueueFailure.UnsupportedFile
+            CaptureTransportFailure.StorageFull -> QueueFailure.ServerStorageFull
+            CaptureTransportFailure.LocalFile -> QueueFailure.LocalFile
             CaptureTransportFailure.InvalidResponse -> QueueFailure.InvalidResponse
         }
 

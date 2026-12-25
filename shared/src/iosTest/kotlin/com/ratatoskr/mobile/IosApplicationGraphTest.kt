@@ -11,6 +11,7 @@ import com.ratatoskr.mobile.library.LibraryUnavailability
 import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.MutableQueueClock
 import com.ratatoskr.mobile.queue.QueueClock
 import com.ratatoskr.mobile.queue.QueueState
@@ -23,6 +24,7 @@ import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.CaptureTransportFailure
 import com.ratatoskr.mobile.submission.PlatformCaptureApi
 import com.ratatoskr.mobile.submission.PlatformCaptureResult
+import com.ratatoskr.mobile.submission.noFiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -149,7 +151,7 @@ class IosApplicationGraphTest {
             val coordinator =
                 graph(
                     queue,
-                    CaptureSubmissionCoordinator(queue, api, UnauthorizedExecutor),
+                    CaptureSubmissionCoordinator(queue, api, UnauthorizedExecutor, noFiles(queue)),
                 )
 
             val result = coordinator.reconcile()
@@ -168,7 +170,7 @@ class IosApplicationGraphTest {
             val coordinator =
                 graph(
                     queue,
-                    CaptureSubmissionCoordinator(queue, api, SuccessExecutor),
+                    CaptureSubmissionCoordinator(queue, api, SuccessExecutor, noFiles(queue)),
                 )
             val job = launch { coordinator.reconcile() }
             val started = withTimeoutOrNull(1_000) { api.started.await() } != null
@@ -189,7 +191,7 @@ class IosApplicationGraphTest {
     ): Fixture {
         val queue = testQueue(clock = clock)
         val api = RecordingCaptureApi(responses)
-        val submission = CaptureSubmissionCoordinator(queue, api, SuccessExecutor)
+        val submission = CaptureSubmissionCoordinator(queue, api, SuccessExecutor, noFiles(queue))
         return Fixture(queue, api, graph(queue, submission))
     }
 
@@ -200,7 +202,7 @@ class IosApplicationGraphTest {
         queue = queue,
         submission = submission,
         owner = { OWNER },
-        canSubmit = { true },
+        kinds = { setOf(CaptureKind.Link) },
         operationRepository = EmptyOperationRepository,
         clock = QueueClock { NOW },
     )

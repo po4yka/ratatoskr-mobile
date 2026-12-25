@@ -53,6 +53,7 @@ jobs:
           ./tooling/tests/platform_library_contract_test.sh
           ./tooling/tests/github_contract_fixture_test.sh
           ./tooling/tests/app_link_shell_test.sh
+          ./tooling/tests/android_share_manifest_test.sh
           ./tooling/tests/privacy_source_gate_test.sh
           ./tooling/tests/store_assets_test.sh
           ./tooling/tests/release_build_test.sh
@@ -76,8 +77,8 @@ jobs:
           MobileStringsTest, AccessiblePaletteTest, MobileDiagnosticsTest,
           GithubContractCodecTest, PlatformGithubApiTest,
           GithubConfirmationStoreTest, GithubActionOutcomeStoreTest,
-          BlobTransferContractTest, ResumableUploadCoordinatorTest, ArtifactRetentionPolicyTest,
-          TransferSchedulingPolicyTest, LocalDataErasureCoordinatorTest,
+          KtorFileCaptureTransportTest, FileCaptureUploadTest, FileCaptureSubmissionTest,
+          ArtifactRetentionPolicyTest, LocalDataErasureCoordinatorTest,
           and Android build
         run: ./gradlew --no-daemon :shared:testAndroidHostTest :androidApp:assembleDebug
 
@@ -98,7 +99,7 @@ jobs:
           CaptureStatusNotificationTest, AndroidShareSmokeTest, LibraryDeepLinkIntentTest,
           LibraryUiTest, AndroidAppLinkIntentTest, LibrarySearchUiTest, AccessibilityUiTest,
           GithubDetailUiTest, AndroidStagedArtifactStoreTest,
-          FileUploadWorkerTest, AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
+          AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
         id: instrumentation
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -171,7 +172,7 @@ jobs:
       - name: >-
           ShareExtensionParserTests, AppGroupEnvelopeTests, AppGroupInboxImporterTests,
           IosKeychainCredentialStorageTests, IosSubmissionSchedulerTests,
-          IosFileUploadSchedulerTests, IosLocalDataErasureTests, IosLocalStorageSurfaceSmokeTests,
+          IosLocalDataErasureTests, IosLocalStorageSurfaceSmokeTests,
           IosSubmissionStatusFlowTests, IosNotificationPermissionTests, IosShareSmokeTests,
           and IosLibraryRoutingTests
         run: |

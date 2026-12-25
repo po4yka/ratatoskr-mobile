@@ -18,10 +18,59 @@ protocol ShareItemLoading: Sendable {
 enum ShareParseError: Error, Equatable, Sendable {
   case missingInput
   case unsupported
+  case unsupportedImage
+  case unsupportedTextFile
+  case empty
   case unreadable
   case oversized
   case ambiguous
   case timedOut
+}
+
+/// What the share sheet says about an item that Ratatoskr does not take. It never names the item.
+enum ShareRefusal {
+  static func message(for error: Error) -> String {
+    switch error {
+    case ShareParseError.unsupportedImage:
+      return "Images cannot be saved. Ratatoskr takes one link or one PDF file."
+    case ShareParseError.unsupportedTextFile:
+      return "Text files cannot be saved. Ratatoskr takes one link or one PDF file."
+    case ShareParseError.empty:
+      return "This file is empty, so there is nothing to save."
+    case ShareParseError.oversized:
+      return "This item is too large. A PDF can have at most 50 MiB."
+    case ShareParseError.ambiguous:
+      return "Share one link or one PDF file at a time."
+    case ShareParseError.unsupported, ShareParseError.missingInput:
+      return "This item cannot be saved. Ratatoskr takes one link or one PDF file."
+    case ShareEnvelopeError.notPDF:
+      return "This file says that it is a PDF, but its content is something else."
+    case ShareEnvelopeError.oversized:
+      return "There is no room for another file. Open Ratatoskr to finish the files that wait."
+    default:
+      return "This item could not be read. Nothing was saved."
+    }
+  }
+}
+
+/// What a shared item is, by its declared types.
+enum SharedFileKind: Equatable {
+  case pdf
+  case refused(ShareParseError)
+  /// Not a file, or one that the link parser refuses.
+  case other
+
+  init(conformsTo: (UTType) -> Bool) {
+    if conformsTo(.pdf) {
+      self = .pdf
+    } else if conformsTo(.image) {
+      self = .refused(.unsupportedImage)
+    } else if conformsTo(.fileURL), conformsTo(.text) {
+      self = .refused(.unsupportedTextFile)
+    } else {
+      self = .other
+    }
+  }
 }
 
 struct ShareFileParser: Sendable {
@@ -32,15 +81,12 @@ struct ShareFileParser: Sendable {
     guard candidate.sourceURL.isFileURL, !candidate.displayName.isEmpty else {
       return .failure(.unreadable)
     }
-    guard Self.supportedTypes.contains(candidate.mediaType) else { return .failure(.unsupported) }
+    guard candidate.mediaType == SharedPDF.mediaType else { return .failure(.unsupported) }
+    guard candidate.sizeBytes != 0 else { return .failure(.empty) }
     guard candidate.sizeBytes > 0 else { return .failure(.unreadable) }
-    guard candidate.sizeBytes <= 100 * 1_024 * 1_024 else { return .failure(.oversized) }
+    guard candidate.sizeBytes <= SharedPDF.maximumBytes else { return .failure(.oversized) }
     return .success(candidate)
   }
-
-  private static let supportedTypes: Set<String> = [
-    "application/pdf", "image/jpeg", "image/png", "text/plain",
-  ]
 }
 
 struct ShareExtensionParser: Sendable {
@@ -206,19 +252,14 @@ struct ItemProviderLoader: ShareItemLoading, @unchecked Sendable {
 struct ItemProviderFileStager: @unchecked Sendable {
   let provider: NSItemProvider
 
-  var supportsFile: Bool {
-    Self.binaryTypes.contains { provider.hasItemConformingToTypeIdentifier($0.type.identifier) }
-      || (provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
-        && provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier))
+  var kind: SharedFileKind {
+    SharedFileKind { provider.hasItemConformingToTypeIdentifier($0.identifier) }
   }
 
   func stage(rootURL: URL, artifactID: UUID) async throws -> ShareFileDescriptor {
-    let selected: (type: UTType, mediaType: String) =
-      Self.binaryTypes.first(where: {
-        provider.hasItemConformingToTypeIdentifier($0.type.identifier)
-      }) ?? (type: UTType.plainText, mediaType: "text/plain")
+    if case .refused(let error) = kind { throw error }
     return try await withCheckedThrowingContinuation { continuation in
-      provider.loadFileRepresentation(forTypeIdentifier: selected.type.identifier) { url, error in
+      provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { url, error in
         guard error == nil, let url else {
           continuation.resume(throwing: ShareParseError.unreadable)
           return
@@ -229,12 +270,10 @@ struct ItemProviderFileStager: @unchecked Sendable {
           let values = try url.resourceValues(forKeys: [.fileSizeKey])
           let candidate = ShareFileCandidate(
             sourceURL: url,
-            mediaType: selected.mediaType,
+            mediaType: SharedPDF.mediaType,
             displayName: url.lastPathComponent,
             sizeBytes: Int64(values.fileSize ?? -1))
-          guard case .success(let accepted) = ShareFileParser().parse([candidate]) else {
-            throw ShareParseError.unsupported
-          }
+          let accepted = try ShareFileParser().parse([candidate]).get()
           let descriptor = try AppGroupArtifactStore(rootURL: rootURL).stage(
             accepted, artifactID: artifactID)
           continuation.resume(returning: descriptor)
@@ -244,8 +283,4 @@ struct ItemProviderFileStager: @unchecked Sendable {
       }
     }
   }
-
-  private static let binaryTypes: [(type: UTType, mediaType: String)] = [
-    (.pdf, "application/pdf"), (.jpeg, "image/jpeg"), (.png, "image/png"),
-  ]
 }

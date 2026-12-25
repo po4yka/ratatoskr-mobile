@@ -54,7 +54,7 @@ fun ShareStagingSurface(
             is ShareStagingState.Ready -> {
                 BasicText(state.originalText)
                 state.file?.let { file ->
-                    BasicText("${file.mediaType} · ${file.byteSize} bytes will be uploaded when integration is available.")
+                    BasicText("PDF · ${file.byteSize} bytes. Ratatoskr uploads the whole file to your server.")
                 }
                 state.message?.let {
                     BasicText(it, style = TextStyle(color = Color(0xFF7A2500)))
@@ -127,7 +127,7 @@ private fun ShareIntakeRejection.safeMessage(): String =
         ShareIntakeRejection.UnsupportedAction ->
             "This share action is not supported. Use Share from the source app."
         ShareIntakeRejection.UnsupportedMimeType ->
-            "This content type is not supported. Share one URL as text."
+            "This content type is not supported. Share one URL as text, or one PDF file."
         ShareIntakeRejection.MissingText ->
             "Nothing was shared. Share one URL as text."
         ShareIntakeRejection.OversizedText ->
@@ -143,11 +143,17 @@ private fun ShareIntakeRejection.safeMessage(): String =
         ShareIntakeRejection.AmbiguousShare ->
             "Share either one file or one URL at a time."
         ShareIntakeRejection.OversizedFile ->
-            "This file exceeds the 100 MiB staging limit."
+            "This PDF is larger than 50 MiB, so it cannot be saved."
         ShareIntakeRejection.StorageCapacityExceeded ->
             "Local staging is full. Open Local storage to clean up before sharing another file."
+        ShareIntakeRejection.UnsupportedImage ->
+            "Images cannot be saved. Ratatoskr takes one link or one PDF file."
+        ShareIntakeRejection.UnsupportedTextFile ->
+            "Text files cannot be saved. Ratatoskr takes one link or one PDF file."
+        ShareIntakeRejection.EmptyFile ->
+            "This file is empty, so there is nothing to save."
         ShareIntakeRejection.UnsafeFile ->
-            "The shared file type does not match its content."
+            "This file says that it is a PDF, but its content is something else."
         ShareIntakeRejection.UnreadableFile ->
             "The shared file could not be copied safely."
     }

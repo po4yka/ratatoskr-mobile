@@ -283,7 +283,29 @@ class ShareStagingViewModelTest {
                 CapturePayload.FileReference("artifact-1", "synthetic.pdf", "application/pdf", 18),
                 record.request.payload,
             )
-            assertEquals(listOf("persist"), events)
+            assertEquals(listOf("persist", "schedule"), events)
+            assertEquals("Safely queued. Ratatoskr will submit it when online.", queued.message)
+        }
+
+    @Test
+    fun a_file_is_refused_with_its_own_sentence_when_the_server_takes_none() =
+        runTest {
+            val events = mutableListOf<String>()
+            val fixture =
+                fixture(
+                    events,
+                    intake = fileIntake(),
+                    submissionAccess = MutableStateFlow(ShareSubmissionAccess.CapabilityUnavailable),
+                )
+
+            fixture.store.dispatch(ShareStagingAction.Confirm)
+            advanceUntilIdle()
+            fixture.store.close()
+
+            val ready = assertIs<ShareStagingState.Ready>(fixture.store.state.value)
+            assertFalse(ready.canSubmit)
+            assertEquals("This Ratatoskr server does not take files, so this PDF cannot be saved.", ready.message)
+            assertTrue(events.isEmpty())
         }
 
     @Test

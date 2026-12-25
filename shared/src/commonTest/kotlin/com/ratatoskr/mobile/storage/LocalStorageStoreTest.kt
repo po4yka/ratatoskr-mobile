@@ -1,6 +1,5 @@
 package com.ratatoskr.mobile.storage
 
-import com.ratatoskr.mobile.transfer.FileTransferAvailability
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,7 +15,6 @@ class LocalStorageStoreTest {
 
             val ready = assertIs<LocalStorageState.Ready>(store.state.value)
             assertEquals(USAGE, ready.usage)
-            assertEquals(FileTransferAvailability.IntegrationPending, ready.fileTransferAvailability)
             assertEquals(8, ready.usage.artifactCount)
         }
 
@@ -73,13 +71,12 @@ class LocalStorageStoreTest {
         erase: suspend (Boolean) -> ClearDataResult = { ClearDataResult.Completed("erase-1") },
     ) = LocalStorageStore(
         initialUsage = USAGE,
-        availability = FileTransferAvailability.IntegrationPending,
         cleanup = { USAGE },
         erasure = erase,
         scope = this,
     )
 
     private companion object {
-        val USAGE = StorageUsage(360, 8, 60, 0, 70, 150, 512L * 1024L * 1024L, 64)
+        val USAGE = StorageUsage(360, 8, 60, 0, 150, 512L * 1024L * 1024L, 64)
     }
 }

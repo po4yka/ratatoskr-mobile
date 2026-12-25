@@ -32,7 +32,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * How the source entered the user's library.  **Closed on purpose.** An unknown value is rejected at parse rather than guessed at: the method determines retention, re-acquisition and provenance handling, and silently filing an unrecognized method under a default is how provenance rots. Adding a variant is an additive wire change that consumers adopt by upgrading.
  *
- * Values: OFFICIAL_API,SHARE_EXTENSION,BROWSER_EXTENSION,PUBLIC_RESOLUTION,DATA_EXPORT,LEGACY_IMPORT
+ * Values: OFFICIAL_API,SHARE_EXTENSION,BROWSER_EXTENSION,SENT_LINK,PUBLIC_RESOLUTION,DATA_EXPORT,LEGACY_IMPORT
  */
 @Serializable
 enum class AcquisitionMethod(val value: kotlin.String) {
@@ -45,6 +45,9 @@ enum class AcquisitionMethod(val value: kotlin.String) {
 
     @SerialName(value = "browser_extension")
     BROWSER_EXTENSION("browser_extension"),
+
+    @SerialName(value = "sent_link")
+    SENT_LINK("sent_link"),
 
     @SerialName(value = "public_resolution")
     PUBLIC_RESOLUTION("public_resolution"),

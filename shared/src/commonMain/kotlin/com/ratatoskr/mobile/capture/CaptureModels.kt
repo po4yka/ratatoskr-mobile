@@ -84,7 +84,7 @@ object CaptureCodec {
                     isOpaqueId(payload.stagedFileId) &&
                         payload.displayName.isNotBlank() &&
                         payload.displayName.length <= MAX_DISPLAY_NAME_LENGTH &&
-                        payload.mediaType.count { it == '/' } == 1 &&
+                        payload.mediaType == CaptureFile.MEDIA_TYPE &&
                         payload.byteSize in 1..limits.maxStagedFileBytes
             }
         return if (valid) null else QueueRejection.InvalidCapture
