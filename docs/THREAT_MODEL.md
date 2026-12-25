@@ -35,7 +35,8 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
   files, DNS, or TLS ownership.
 - **Untrusted reader content:** render document blocks, analysis text, provenance, snippets,
   names, and titles only through inert Compose text primitives; do not use WebView/HTML execution or infer
-  provider Saved authority.
+  provider Saved authority. The one address that opens is the source of an analysis: `http` or `https` only,
+  without a user part, after a tap, and outside the app.
 - **Invented content:** the shipped app holds no built-in library content. A feature without a public
   route has no screen, and a change appears only after Platform confirmed it.
 - **Library disclosure across accounts:** clear tags, collections, the open analysis, and the last

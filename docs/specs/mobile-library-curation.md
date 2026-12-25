@@ -65,7 +65,11 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/LibrarySearchS
   A block that Platform split across entries or pages is shown as one block.
 - The blocks are heading, paragraph, quote, list, code, table, message and Markdown. A Markdown block shows its
   source text. A block of an unknown kind shows its text, or says that this version of the app cannot show it.
-- All text is inert. Markup never runs, and an address is neither a link nor opened.
+- All text is inert. Markup never runs, and an address in the text is neither a link nor opened.
+- The source address is shown in full. When it is an `http` or `https` address, a button gives it to the system,
+  which opens it outside the app, normally in the browser. Nothing opens without that tap. Every other scheme
+  stays text, and so does an address with a user part, white space, a control character or a backslash.
+- When Android has no app for the address, the screen says so.
 - The document says from where the analysis did not see the text, and from where it saw the text again.
 - An answer for another analysis, a page that does not advance, or an id that is not a canonical UUID is refused.
 - The states are loading, content, not found, offline, unavailable, re-pairing required and failed. Offline
@@ -73,6 +77,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/LibrarySearchS
 - Going back returns to the screen that opened the analysis.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/AnalysisContentTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/SourceAddressTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/LibraryReaderStoreTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/library/LibraryUiTest.kt`.
 

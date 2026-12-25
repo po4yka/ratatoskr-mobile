@@ -54,6 +54,8 @@ enum class MobileStringKey {
     LibraryLoadMoreFailed,
     LibraryUntitled,
     ReaderSource,
+    ReaderSourceOpen,
+    ReaderSourceNotOpened,
     ReaderAnalyzedBy,
     ReaderAnalysis,
     ReaderUnknownAnalysis,
@@ -174,6 +176,8 @@ object MobileStrings {
             MobileStringKey.LibraryLoadMoreFailed -> "The next part could not be loaded"
             MobileStringKey.LibraryUntitled -> "Untitled"
             MobileStringKey.ReaderSource -> "Source"
+            MobileStringKey.ReaderSourceOpen -> "Open source in browser"
+            MobileStringKey.ReaderSourceNotOpened -> "No app could open this address"
             MobileStringKey.ReaderAnalyzedBy -> "Analyzed by"
             MobileStringKey.ReaderAnalysis -> "Analysis"
             MobileStringKey.ReaderUnknownAnalysis ->
@@ -290,6 +294,8 @@ object MobileStrings {
             MobileStringKey.LibraryLoadMoreFailed -> "Не удалось загрузить следующую часть"
             MobileStringKey.LibraryUntitled -> "Без названия"
             MobileStringKey.ReaderSource -> "Источник"
+            MobileStringKey.ReaderSourceOpen -> "Открыть источник в браузере"
+            MobileStringKey.ReaderSourceNotOpened -> "Ни одно приложение не смогло открыть этот адрес"
             MobileStringKey.ReaderAnalyzedBy -> "Анализ выполнен"
             MobileStringKey.ReaderAnalysis -> "Анализ"
             MobileStringKey.ReaderUnknownAnalysis -> "Эта версия приложения не может показать анализ. Документ ниже."

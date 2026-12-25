@@ -1,8 +1,11 @@
 package com.ratatoskr.mobile.library
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -91,6 +94,43 @@ class LibraryUiTest {
         shown("Cell")
         shown("The analysis did not see the text from here.")
         shown("This version of the app cannot show this block.")
+    }
+
+    @Test
+    fun reader_opens_a_web_source_only_after_a_tap_and_says_when_nothing_can_open_it() {
+        val opened = mutableListOf<String>()
+        var refuses by mutableStateOf(false)
+        val browser =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    require(!refuses)
+                    opened += uri
+                }
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { LibraryReaderSurface(reader()) }
+        }
+
+        shown("Open source in browser")
+        compose.runOnIdle { assertEquals(emptyList<String>(), opened) }
+        scrollTo("Open source in browser").performClick()
+        compose.runOnIdle { assertEquals(listOf("https://example.test/evidence"), opened) }
+        compose.onNodeWithText("No app could open this address").assertDoesNotExist()
+
+        compose.runOnIdle { refuses = true }
+        scrollTo("Open source in browser").performClick()
+        shown("No app could open this address")
+    }
+
+    @Test
+    fun reader_shows_a_source_with_another_scheme_as_text_only() {
+        val state = reader()
+        compose.setContent {
+            LibraryReaderSurface(state.copy(analysis = state.analysis.copy(sourceUrl = "intent://example.test/a")))
+        }
+
+        shown("Source: intent://example.test/a")
+        compose.onNodeWithText("Open source in browser").assertDoesNotExist()
     }
 
     @Test
