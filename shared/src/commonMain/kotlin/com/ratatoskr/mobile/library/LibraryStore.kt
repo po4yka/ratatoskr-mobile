@@ -8,7 +8,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 sealed interface LibraryRepositoryResult<out T> {
     data class Success<T>(
@@ -125,6 +127,10 @@ sealed interface LibraryListState {
     ) : LibraryListState
 }
 
+/**
+ * The recent analyses. Answers come on other threads than the questions, so an answer is compared with the end
+ * of the session in the same step that shows it.
+ */
 class LibraryListStore(
     private val repository: LibraryRepository,
     private val access: StateFlow<LibraryAccess>,
@@ -133,16 +139,23 @@ class LibraryListStore(
     private val mutableState = MutableStateFlow<LibraryListState>(LibraryListState.Idle)
     val state: StateFlow<LibraryListState> = mutableState.asStateFlow()
 
+    /** Grows when the list closes. An answer to a question from before that shows nothing. */
+    @Volatile private var generation = 0
+
     fun refresh() {
-        if (mutableState.value == LibraryListState.Loading) return
         when (val currentAccess = access.value) {
-            LibraryAccess.PairingRequired -> mutableState.value = LibraryListState.RePairingRequired
-            LibraryAccess.CapabilityUnavailable -> mutableState.value = LibraryListState.CapabilityUnavailable
+            LibraryAccess.PairingRequired -> close(LibraryListState.RePairingRequired)
+            LibraryAccess.CapabilityUnavailable -> close(LibraryListState.CapabilityUnavailable)
             is LibraryAccess.Available -> {
-                mutableState.value = LibraryListState.Loading
+                val requested = generation
+                val shown = mutableState.value
+                if (shown == LibraryListState.Loading) return
+                if (!mutableState.compareAndSet(shown, LibraryListState.Loading)) return refresh()
                 scope.launch {
-                    mutableState.value =
-                        when (val result = repository.recent()) {
+                    val result = repository.recent()
+                    mutableState.update { current ->
+                        if (requested != generation || current != LibraryListState.Loading) return@update current
+                        when (result) {
                             is LibraryRepositoryResult.Success -> {
                                 val items =
                                     result.value.items.map { item ->
@@ -167,6 +180,7 @@ class LibraryListStore(
                             is LibraryRepositoryResult.Unavailable ->
                                 if (result.retryable) LibraryListState.Offline else LibraryListState.Failed(canRetry = true)
                         }
+                    }
                 }
             }
         }
@@ -176,15 +190,18 @@ class LibraryListStore(
         analysisId: String,
         readState: ReadState,
     ) {
+        val requested = generation
         val current = mutableState.value as? LibraryListState.Content ?: return
         val currentAccess = access.value as? LibraryAccess.Available ?: return
         if (!currentAccess.canReplaceReadState || current.mutatingAnalysisId != null) return
         if (current.items.none { it.analysisId == analysisId }) return
-        mutableState.value = current.copy(mutatingAnalysisId = analysisId, mutationError = null)
+        val changing = current.copy(mutatingAnalysisId = analysisId, mutationError = null)
+        if (!mutableState.compareAndSet(current, changing)) return replaceReadState(analysisId, readState)
         scope.launch {
-            val confirmed = mutableState.value as? LibraryListState.Content ?: return@launch
-            mutableState.value =
-                when (val result = repository.replaceReadState(analysisId, readState)) {
+            val result = repository.replaceReadState(analysisId, readState)
+            mutableState.update { confirmed ->
+                if (requested != generation || confirmed !is LibraryListState.Content) return@update confirmed
+                when (result) {
                     is LibraryRepositoryResult.Success ->
                         confirmed.copy(
                             items =
@@ -196,7 +213,13 @@ class LibraryListStore(
                     LibraryRepositoryResult.Unauthorized -> LibraryListState.RePairingRequired
                     else -> confirmed.copy(mutatingAnalysisId = null, mutationError = result.mutationError())
                 }
+            }
         }
+    }
+
+    private fun close(state: LibraryListState) {
+        generation += 1
+        mutableState.value = state
     }
 }
 

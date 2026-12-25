@@ -8,6 +8,11 @@ no built-in content. Notes on an analysis, social posts and AI archives have no 
 screen for them. Every request under `/v1/library` needs a paired session and a current `library.search`
 capability; without them the screen says so and nothing is sent.
 
+An answer counts only for the question that is still open. When the pairing ends, when the query changes or when
+another analysis opens, an answer to an earlier question shows nothing, also when it comes at that same moment.
+
+Test: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/LibraryLateAnswerTest.kt`.
+
 ## Recent list
 
 - The list is `GET /v1/library/search` without a query, with a limit of 25. It needs a paired session and a

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface OrganizeCommand {
@@ -85,7 +86,7 @@ class LibraryOrganizeStore(
 
     /** Forgets the last outcome. A change that is under way still ends, and nothing starts beside it. */
     fun clear() {
-        mutableState.value = OrganizeState(running = mutableState.value.running)
+        mutableState.update { OrganizeState(running = it.running) }
     }
 }
 
