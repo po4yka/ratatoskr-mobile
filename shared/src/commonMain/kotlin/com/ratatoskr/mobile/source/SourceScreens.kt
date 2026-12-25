@@ -5,8 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation3.runtime.NavKey
-import com.ratatoskr.mobile.claude.ClaudeArchive
-import com.ratatoskr.mobile.claude.ClaudeView
+import com.ratatoskr.mobile.archive.AiArchive
+import com.ratatoskr.mobile.archive.ArchiveProvider
+import com.ratatoskr.mobile.archive.ArchiveView
 import com.ratatoskr.mobile.github.GithubCatalog
 import com.ratatoskr.mobile.github.GithubCatalogActions
 import com.ratatoskr.mobile.github.GithubCatalogSurface
@@ -38,7 +39,10 @@ class SourceApplicationGraph(
         SocialProvider.entries.associateWith {
             SocialArchive(it, requests, sessions.serviceAccess(scope, it.service), analysis, scope)
         }
-    val claude = ClaudeArchive(requests, sessions.serviceAccess(scope, "claude"), analysis, scope)
+    val archives =
+        ArchiveProvider.entries.associateWith {
+            AiArchive(it, requests, sessions.serviceAccess(scope, it.service), analysis, scope)
+        }
 }
 
 /** One way from the start screen into a service. [open] reads it again and gives its route. */
@@ -69,13 +73,15 @@ internal fun SourceApplicationGraph.starts(): List<SourceStart> =
                 )
             }
         }
-        if (claude.access.collectAsState().value == SourceAccess.Available) {
-            add(
-                SourceStart("Claude") {
-                    claude.refresh()
-                    ClaudeViewRoute(ClaudeView.Conversations)
-                },
-            )
+        archives.values.forEach { archive ->
+            if (archive.access.collectAsState().value == SourceAccess.Available) {
+                add(
+                    SourceStart(archive.provider.label) {
+                        archive.refresh()
+                        ArchiveViewRoute(archive.provider, ArchiveView.Conversations)
+                    },
+                )
+            }
         }
     }
 
@@ -107,7 +113,7 @@ internal fun SourceScreen(
     when (route) {
         GithubCatalogRoute -> GithubCatalogScreen(graph.github, onRoute)
         is GithubCatalogRepositoryRoute -> GithubRepositoryScreen(graph.github, route.id, onRoute, onOpenAnalysis)
-        is ClaudeRoute -> ClaudeScreen(route, graph.claude, onRoute, onOpenAnalysis)
+        is ArchiveRoute -> ArchiveScreen(route, graph.archives.getValue(route.provider), onRoute, onOpenAnalysis)
         is SocialArchiveRoute -> SocialArchiveScreen(graph.social.getValue(route.provider), onRoute)
         is SocialPostRoute ->
             SocialPostScreen(graph.social.getValue(route.provider), route.id, onRoute, onOpenAnalysis)

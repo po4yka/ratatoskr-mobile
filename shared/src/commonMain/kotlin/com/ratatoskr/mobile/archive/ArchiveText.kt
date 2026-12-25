@@ -1,12 +1,12 @@
-package com.ratatoskr.mobile.claude
+package com.ratatoskr.mobile.archive
 
-import com.ratatoskr.mobile.api.generated.model.ClaudeImport
-import com.ratatoskr.mobile.api.generated.model.ClaudeImportCompleteness
-import com.ratatoskr.mobile.api.generated.model.ClaudeMessage
-import com.ratatoskr.mobile.api.generated.model.ClaudeMessagePart
 import com.ratatoskr.mobile.source.SourceText
 import com.ratatoskr.mobile.source.shown
 import com.ratatoskr.mobile.source.wordsFor
+
+internal fun ArchiveProvider.name() = SourceText(label, label)
+
+internal val ArchiveProvider.archive get() = SourceText("The $label archive", "Архив $label")
 
 internal fun conversationTitle(title: String?): SourceText = title.orWords("Untitled conversation", "Разговор без названия")
 
@@ -19,29 +19,34 @@ internal fun String?.orWords(
     russian: String,
 ): SourceText = this?.let { SourceText(it, it) } ?: SourceText(english, russian)
 
-/** What the archive knows about a record at Claude. */
+/** What the archive knows about a record at its service. */
 internal fun upstreamText(state: String): SourceText = UPSTREAM.wordsFor(state)
 
 /** The same for a listing, where the usual state needs no words. */
-internal fun upstreamNote(state: String): SourceText? = upstreamText(state).takeUnless { state == "present" }
+internal fun upstreamNote(state: String?): SourceText? = state?.takeUnless { it == "present" }?.let(::upstreamText)
 
-internal fun ClaudeMessage.heading(): SourceText {
-    val who = ROLES.wordsFor(role)
+internal fun ArchiveMessage.heading(provider: ArchiveProvider): SourceText {
+    val who = if (role == "assistant") provider.name() else ROLES.wordsFor(role)
     val time = createdAt.shown(UNKNOWN_TIME)
     return SourceText("${who.english} · ${time.english}", "${who.russian} · ${time.russian}")
 }
 
 /** The name of a folded part, or null for what was said to the reader. */
-internal fun ClaudeMessagePart.foldedName(): SourceText? {
+internal fun ArchivePart.foldedName(): SourceText? {
     if (kind in SAID && format != "json") return null
     val what = KINDS.wordsFor(kind)
     return name?.let { SourceText("${what.english}: $it", "${what.russian}: $it") } ?: what
 }
 
-internal fun ClaudeImport.lines(): List<SourceText> =
+internal fun ArchiveImport.lines(provider: ArchiveProvider): List<SourceText> =
     buildList {
         add(IMPORT_STATES.wordsFor(state))
-        val way = ACQUISITIONS.wordsFor(acquisition)
+        val way =
+            if (acquisition == "consumer_export") {
+                SourceText("Export of ${provider.label}", "Выгрузка ${provider.label}")
+            } else {
+                SourceText(acquisition, acquisition)
+            }
         val arrived = receivedAt.shown(UNKNOWN_TIME)
         val ended = finishedAt?.shown()
         add(
@@ -52,10 +57,10 @@ internal fun ClaudeImport.lines(): List<SourceText> =
                     ended?.let { " · Завершено: ${it.russian}" }.orEmpty(),
             ),
         )
-        addAll(completeness?.lines() ?: listOf(SourceText("There is no report yet.", "Отчёта ещё нет.")))
+        addAll(report?.lines() ?: listOf(SourceText("There is no report yet.", "Отчёта ещё нет.")))
     }
 
-private fun ClaudeImportCompleteness.lines(): List<SourceText> =
+private fun ArchiveReport.lines(): List<SourceText> =
     buildList {
         add(COVERAGE.wordsFor(status))
         if (warnings.isNotEmpty()) {
@@ -95,7 +100,6 @@ private val UPSTREAM =
 private val ROLES =
     mapOf(
         "user" to SourceText("User", "Пользователь"),
-        "assistant" to SourceText("Claude", "Claude"),
         "system" to SourceText("System", "Система"),
         "tool" to SourceText("Tool", "Инструмент"),
         "internal" to SourceText("Internal", "Служебное"),
@@ -106,6 +110,7 @@ private val KINDS =
         "thinking" to SourceText("Thinking", "Размышления"),
         "tool_call" to SourceText("Tool call", "Вызов инструмента"),
         "tool_result" to SourceText("Tool result", "Результат инструмента"),
+        "context" to SourceText("Standing instructions", "Постоянные инструкции"),
         "image" to SourceText("Image", "Изображение"),
         "document" to SourceText("Document", "Документ"),
         "attachment" to SourceText("Attachment", "Вложение"),
@@ -138,4 +143,3 @@ private val COVERAGE =
                 "Неизвестно, какая часть выгрузки прочитана.",
             ),
     )
-private val ACQUISITIONS = mapOf("consumer_export" to SourceText("Export of Claude", "Выгрузка Claude"))

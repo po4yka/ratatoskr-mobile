@@ -1,38 +1,19 @@
-package com.ratatoskr.mobile.claude
+package com.ratatoskr.mobile.archive
 
-import com.ratatoskr.mobile.api.generated.model.ClaudeImport
-import com.ratatoskr.mobile.api.generated.model.ClaudeMessagePart
-import com.ratatoskr.mobile.library.SyntheticAuthorization
-import com.ratatoskr.mobile.source.SourceAccess
 import com.ratatoskr.mobile.source.SourceFailure
 import com.ratatoskr.mobile.source.SourcePage
-import com.ratatoskr.mobile.source.SourceReading
-import com.ratatoskr.mobile.source.SourceRequests
-import com.ratatoskr.mobile.source.SourceStore
-import com.ratatoskr.mobile.source.sourceAnalysisStore
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class ClaudeArchiveTest {
-    private val asked = mutableListOf<String>()
-    private val answers = mutableMapOf<String, String>()
-    private val refused = mutableSetOf<String>()
+class AiArchiveTest {
+    private val platform = ArchivePlatform(ArchiveProvider.Claude)
+    private val asked = platform.asked
+    private val answers = platform.answers
+    private val refused = platform.refused
 
     @Test
     fun the_archive_reads_the_routes_of_the_contract() =
-        test { archive ->
+        platform.test { archive ->
             answers["/v1/claude/conversations?project_id=$OTHER"] =
                 """{"items":[{$CONVERSATION}],"next_cursor":"next"}"""
             answers["/v1/claude/conversations?project_id=$OTHER&cursor=next"] = EMPTY
@@ -49,7 +30,7 @@ class ClaudeArchiveTest {
             answers["/v1/library/sources/ai_archive_conversation/$ID/analysis"] = ANALYSIS
             answers["/v1/library/sources/ai_archive_project/$ID/analysis"] = ANALYSIS
 
-            archive.conversations.show(ClaudeConversationFilter(OTHER))
+            archive.conversations.show(ArchiveConversationFilter(OTHER))
             archive.conversations.answered()
             archive.conversations.more()
             assertEquals(null, archive.conversations.answered().next)
@@ -103,10 +84,10 @@ class ClaudeArchiveTest {
 
     @Test
     fun a_long_text_grows_by_its_cursor() =
-        test { archive ->
+        platform.test { archive ->
             answers["/v1/claude/conversations/$ID/messages/$OTHER/parts/3?cursor=a"] = part(3, "two", "b")
             answers["/v1/claude/conversations/$ID/messages/$OTHER/parts/3?cursor=b"] = part(3, "three", null)
-            val text = archive.text(ClaudeTextAt.Part(ID, OTHER, 3), SourcePage(listOf("one"), "a"))
+            val text = archive.text(ArchiveTextAt.Part(ID, OTHER, 3), SourcePage(listOf("one"), "a"))
             assertEquals(listOf("one"), text.state.value.items)
 
             text.more()
@@ -120,10 +101,10 @@ class ClaudeArchiveTest {
 
     @Test
     fun a_text_that_changed_is_read_from_its_start() =
-        test { archive ->
+        platform.test { archive ->
             refused += "/v1/claude/projects/$ID?cursor=old"
             answers["/v1/claude/projects/$ID"] = projectDetail("New", "next")
-            val text = archive.text(ClaudeTextAt.Instructions(ID), SourcePage(listOf("Old"), "old"))
+            val text = archive.text(ArchiveTextAt.Instructions(ID), SourcePage(listOf("Old"), "old"))
 
             text.more()
             assertEquals(listOf("Old"), text.answered().items)
@@ -137,9 +118,9 @@ class ClaudeArchiveTest {
 
     @Test
     fun the_text_of_a_version_grows_too() =
-        test { archive ->
+        platform.test { archive ->
             answers["/v1/claude/artifacts/$ID/versions/$OTHER?cursor=a"] = """{$VERSION,"next_cursor":null,"text":"two"}"""
-            val text = archive.text(ClaudeTextAt.Version(ClaudeVersionAt(ID, OTHER)), SourcePage(listOf("one"), "a"))
+            val text = archive.text(ArchiveTextAt.Version(ClaudeVersionAt(ID, OTHER)), SourcePage(listOf("one"), "a"))
 
             text.more()
 
@@ -149,10 +130,13 @@ class ClaudeArchiveTest {
 
     @Test
     fun a_part_that_did_not_fit_its_message_is_read_alone() =
-        test { archive ->
+        platform.test { archive ->
             answers["/v1/claude/conversations/$ID/messages/$OTHER/parts/1"] = part(1, "second", null)
             answers["/v1/claude/conversations/$ID/messages/$OTHER/parts/2"] = part(2, "third", "more")
-            val parts = archive.parts(ID, Json.decodeFromString(MESSAGE))
+            answers["/v1/claude/conversations/$ID/messages"] = """{"items":[$MESSAGE],"next_cursor":null}"""
+            archive.messages.show(ID)
+            val message = checkNotNull(archive.messages.answered().record)
+            val parts = archive.parts(ID, message)
             assertEquals("1", parts.state.value.next)
 
             parts.more()
@@ -170,7 +154,7 @@ class ClaudeArchiveTest {
             kind: String,
             format: String = "plain",
             name: String? = null,
-        ) = ClaudeMessagePart(format = format, index = 0, kind = kind, name = name, nextCursor = null, text = "")
+        ) = ArchivePart(format = format, index = 0, kind = kind, name = name, nextCursor = null, text = "")
             .foldedName()
             ?.english
 
@@ -183,58 +167,38 @@ class ClaudeArchiveTest {
     }
 
     @Test
-    fun an_import_says_how_much_was_read_and_shows_no_count_of_zero() {
-        fun lines(completeness: String) =
-            Json
-                .decodeFromString<ClaudeImport>(
-                    """{"acquisition":"consumer_export","archive_id":"$ID","completeness":$completeness,"finished_at":"$TIME",""" +
-                        """"import_id":"$ID","received_at":"$TIME","size_bytes":1900,"state":"partial"}""",
-                ).lines()
-                .map { it.english }
+    fun an_import_says_how_much_was_read_and_shows_no_count_of_zero() =
+        platform.test { archive ->
+            suspend fun lines(completeness: String): List<String> {
+                answers["/v1/claude/imports"] =
+                    """{"items":[{"acquisition":"consumer_export","archive_id":"$ID","completeness":$completeness,""" +
+                    """"finished_at":"$TIME","import_id":"$ID","received_at":"$TIME","size_bytes":1900,"state":"partial"}],""" +
+                    """"next_cursor":null}"""
+                archive.imports.open(Unit)
+                val import = checkNotNull(archive.imports.answered().record)
+                return import.lines(archive.provider).map { it.english }
+            }
 
-        val facts = "Export of Claude · 1900 bytes · Arrived 2026-08-29 10:15 UTC · Ended 2026-08-29 10:15 UTC"
-        assertEquals(listOf("Partly imported", facts, "There is no report yet."), lines("null"))
-        assertEquals(
-            listOf(
-                "Partly imported",
-                facts,
-                "Not everything of the export was understood.",
-                "Warnings: parts unconfirmed.",
-                "Files of the export that are not proven to have arrived: part-2.zip.",
-                "The import found: conversations: 2, unconfirmed parts: 1",
-            ),
-            lines(
-                """{"counts":{"conversations":2,"missing_uploads":0,"unconfirmed_parts":1},"status":"structurally_partial",""" +
-                    """"unconfirmed_part_names":["part-2.zip"],"warnings":["parts_unconfirmed"]}""",
-            ),
-        )
-        assertEquals(
-            listOf("Partly imported", facts, "new_status"),
-            lines("""{"counts":{},"status":"new_status","unconfirmed_part_names":[],"warnings":[]}"""),
-        )
-    }
-
-    private suspend fun <K : Any, T> SourceStore<K, T>.answered() = state.first { !it.loading }
-
-    private suspend fun <T> SourceReading<T>.answered() = state.first { !it.loading }
-
-    private fun test(block: suspend TestScope.(ClaudeArchive) -> Unit) =
-        runTest(UnconfinedTestDispatcher()) {
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        val route = request.url.encodedPathAndQuery
-                        asked += route
-                        when (route) {
-                            in refused -> respond("{}", HttpStatusCode.BadRequest)
-                            in answers -> respond(answers.getValue(route))
-                            else -> respond("{}", HttpStatusCode.NotFound)
-                        }
-                    },
-                )
-            val requests = SourceRequests(client, SyntheticAuthorization)
-            val access = MutableStateFlow(SourceAccess.Available)
-            block(ClaudeArchive(requests, access, sourceAnalysisStore(requests, access, backgroundScope), backgroundScope))
+            val facts = "Export of Claude · 1900 bytes · Arrived 2026-08-29 10:15 UTC · Ended 2026-08-29 10:15 UTC"
+            assertEquals(listOf("Partly imported", facts, "There is no report yet."), lines("null"))
+            assertEquals(
+                listOf(
+                    "Partly imported",
+                    facts,
+                    "Not everything of the export was understood.",
+                    "Warnings: parts unconfirmed.",
+                    "Files of the export that are not proven to have arrived: part-2.zip.",
+                    "The import found: conversations: 2, unconfirmed parts: 1",
+                ),
+                lines(
+                    """{"counts":{"conversations":2,"missing_uploads":0,"unconfirmed_parts":1},"status":"structurally_partial",""" +
+                        """"unconfirmed_part_names":["part-2.zip"],"warnings":["parts_unconfirmed"]}""",
+                ),
+            )
+            assertEquals(
+                listOf("Partly imported", facts, "new_status"),
+                lines("""{"counts":{},"status":"new_status","unconfirmed_part_names":[],"warnings":[]}"""),
+            )
         }
 
     private fun part(

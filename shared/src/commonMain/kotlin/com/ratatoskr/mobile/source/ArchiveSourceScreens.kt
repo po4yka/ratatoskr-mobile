@@ -7,65 +7,74 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.ratatoskr.mobile.claude.ClaudeArchive
-import com.ratatoskr.mobile.claude.ClaudeArchiveSurface
-import com.ratatoskr.mobile.claude.ClaudeArtifactActions
-import com.ratatoskr.mobile.claude.ClaudeArtifactFilter
-import com.ratatoskr.mobile.claude.ClaudeArtifactList
-import com.ratatoskr.mobile.claude.ClaudeArtifactSurface
-import com.ratatoskr.mobile.claude.ClaudeConversationActions
-import com.ratatoskr.mobile.claude.ClaudeConversationFilter
-import com.ratatoskr.mobile.claude.ClaudeConversationList
-import com.ratatoskr.mobile.claude.ClaudeConversationSurface
-import com.ratatoskr.mobile.claude.ClaudeImportList
-import com.ratatoskr.mobile.claude.ClaudeProjectList
-import com.ratatoskr.mobile.claude.ClaudeProjectSurface
-import com.ratatoskr.mobile.claude.ClaudeVersionAt
-import com.ratatoskr.mobile.claude.ClaudeView
+import com.ratatoskr.mobile.archive.AiArchive
+import com.ratatoskr.mobile.archive.ArchiveConversationActions
+import com.ratatoskr.mobile.archive.ArchiveConversationFilter
+import com.ratatoskr.mobile.archive.ArchiveConversationList
+import com.ratatoskr.mobile.archive.ArchiveConversationSurface
+import com.ratatoskr.mobile.archive.ArchiveImportList
+import com.ratatoskr.mobile.archive.ArchiveProjectList
+import com.ratatoskr.mobile.archive.ArchiveProjectSurface
+import com.ratatoskr.mobile.archive.ArchiveProvider
+import com.ratatoskr.mobile.archive.ArchiveSurface
+import com.ratatoskr.mobile.archive.ArchiveView
+import com.ratatoskr.mobile.archive.ClaudeArtifactActions
+import com.ratatoskr.mobile.archive.ClaudeArtifactFilter
+import com.ratatoskr.mobile.archive.ClaudeArtifactList
+import com.ratatoskr.mobile.archive.ClaudeArtifactSurface
+import com.ratatoskr.mobile.archive.ClaudeVersionAt
 
-sealed interface ClaudeRoute : SourceRoute
+sealed interface ArchiveRoute : SourceRoute {
+    val provider: ArchiveProvider
+}
 
-data class ClaudeViewRoute(
-    val view: ClaudeView,
-) : ClaudeRoute
+data class ArchiveViewRoute(
+    override val provider: ArchiveProvider,
+    val view: ArchiveView,
+) : ArchiveRoute
 
-data class ClaudeConversationRoute(
+data class ArchiveConversationRoute(
+    override val provider: ArchiveProvider,
     val id: String,
-) : ClaudeRoute
+) : ArchiveRoute
 
-data class ClaudeProjectRoute(
+data class ArchiveProjectRoute(
+    override val provider: ArchiveProvider,
     val id: String,
-) : ClaudeRoute
+) : ArchiveRoute
 
 data class ClaudeArtifactRoute(
     val id: String,
-) : ClaudeRoute
+) : ArchiveRoute {
+    override val provider get() = ArchiveProvider.Claude
+}
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
-internal fun ClaudeScreen(
-    route: ClaudeRoute,
-    archive: ClaudeArchive,
+internal fun ArchiveScreen(
+    route: ArchiveRoute,
+    archive: AiArchive,
     onRoute: (SourceRoute?) -> Unit,
     onOpenAnalysis: (String) -> Unit,
 ) {
     when (route) {
-        is ClaudeViewRoute ->
-            ClaudeArchiveSurface(
+        is ArchiveViewRoute ->
+            ArchiveSurface(
+                provider = archive.provider,
                 view = route.view,
                 onBack = { onRoute(null) },
                 onRefresh = archive::refresh,
-                onView = { onRoute(ClaudeViewRoute(it)) },
+                onView = { onRoute(ArchiveViewRoute(archive.provider, it)) },
             ) {
                 when (route.view) {
-                    ClaudeView.Conversations -> ConversationsView(archive, onRoute)
-                    ClaudeView.Projects -> ProjectsView(archive, onRoute)
-                    ClaudeView.Artifacts -> ArtifactsView(archive, onRoute)
-                    ClaudeView.Imports -> ImportsView(archive)
+                    ArchiveView.Conversations -> ConversationsView(archive, onRoute)
+                    ArchiveView.Projects -> ProjectsView(archive, onRoute)
+                    ArchiveView.Artifacts -> ArtifactsView(archive, onRoute)
+                    ArchiveView.Imports -> ImportsView(archive)
                 }
             }
-        is ClaudeConversationRoute -> ConversationScreen(archive, route.id, onRoute, onOpenAnalysis)
-        is ClaudeProjectRoute -> ProjectScreen(archive, route.id, onRoute, onOpenAnalysis)
+        is ArchiveConversationRoute -> ConversationScreen(archive, route.id, onRoute, onOpenAnalysis)
+        is ArchiveProjectRoute -> ProjectScreen(archive, route.id, onRoute, onOpenAnalysis)
         is ClaudeArtifactRoute -> ArtifactScreen(archive, route.id, onRoute)
     }
 }
@@ -73,13 +82,14 @@ internal fun ClaudeScreen(
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ConversationsView(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     onRoute: (SourceRoute?) -> Unit,
 ) {
     val conversations by archive.conversations.state.collectAsState()
     val projects by archive.projectChoices.state.collectAsState()
-    LaunchedEffect(archive) { archive.conversations.show(conversations.key ?: ClaudeConversationFilter()) }
-    ClaudeConversationList(
+    LaunchedEffect(archive) { archive.conversations.show(conversations.key ?: ArchiveConversationFilter()) }
+    ArchiveConversationList(
+        provider = archive.provider,
         conversations = conversations,
         projects = projects,
         onShowProjects = { archive.projectChoices.show(Unit) },
@@ -88,7 +98,7 @@ private fun ConversationsView(
         onMore = archive.conversations::more,
         onOpen = {
             archive.openConversation(it)
-            onRoute(ClaudeConversationRoute(it))
+            onRoute(ArchiveConversationRoute(archive.provider, it))
         },
     )
 }
@@ -96,21 +106,21 @@ private fun ConversationsView(
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ProjectsView(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     onRoute: (SourceRoute?) -> Unit,
 ) {
     val projects by archive.projects.state.collectAsState()
     LaunchedEffect(archive) { archive.projects.show(Unit) }
-    ClaudeProjectList(projects, archive.projects::more) {
+    ArchiveProjectList(archive.provider, projects, archive.projects::more) {
         archive.openProject(it)
-        onRoute(ClaudeProjectRoute(it))
+        onRoute(ArchiveProjectRoute(archive.provider, it))
     }
 }
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ArtifactsView(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     onRoute: (SourceRoute?) -> Unit,
 ) {
     val artifacts by archive.artifacts.state.collectAsState()
@@ -128,10 +138,10 @@ private fun ArtifactsView(
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
-private fun ImportsView(archive: ClaudeArchive) {
+private fun ImportsView(archive: AiArchive) {
     val imports by archive.imports.state.collectAsState()
     LaunchedEffect(archive) { archive.imports.show(Unit) }
-    ClaudeImportList(imports, archive.imports::more)
+    ArchiveImportList(archive.provider, imports, archive.imports::more)
 }
 
 /** The state of the record before stays until the one with this key is open. */
@@ -140,7 +150,7 @@ internal fun <K, T> SourceState<K, T>.of(key: K): SourceState<K, T> = if (this.k
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ConversationScreen(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     id: String,
     onRoute: (SourceRoute?) -> Unit,
     onOpenAnalysis: (String) -> Unit,
@@ -154,25 +164,26 @@ private fun ConversationScreen(
     }
     val shown = conversation.of(id)
     LaunchedEffect(shown.record) { shown.record?.let(archive::showAnalysis) }
-    ClaudeConversationSurface(
+    ArchiveConversationSurface(
+        provider = archive.provider,
         state = shown,
         messages = messages.of(id),
         analysis = analysis.of(SourceReference(SourceFamily.Conversation, id)),
         texts = archive,
         actions =
-            ClaudeConversationActions(
-                onBack = { onRoute(ClaudeViewRoute(ClaudeView.Conversations)) },
+            ArchiveConversationActions(
+                onBack = { onRoute(ArchiveViewRoute(archive.provider, ArchiveView.Conversations)) },
                 onRetry = archive.conversation::more,
                 onMoreMessages = archive.messages::more,
                 onRetryAnalysis = archive.analysis::more,
                 onOpenAnalysis = onOpenAnalysis,
                 onProject = {
                     archive.openProject(it)
-                    onRoute(ClaudeProjectRoute(it))
+                    onRoute(ArchiveProjectRoute(archive.provider, it))
                 },
                 onArtifacts = {
                     archive.artifacts.open(ClaudeArtifactFilter(it))
-                    onRoute(ClaudeViewRoute(ClaudeView.Artifacts))
+                    onRoute(ArchiveViewRoute(archive.provider, ArchiveView.Artifacts))
                 },
             ),
     )
@@ -181,7 +192,7 @@ private fun ConversationScreen(
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ProjectScreen(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     id: String,
     onRoute: (SourceRoute?) -> Unit,
     onOpenAnalysis: (String) -> Unit,
@@ -191,17 +202,18 @@ private fun ProjectScreen(
     LaunchedEffect(archive, id) { archive.project.show(id) }
     val shown = project.of(id)
     LaunchedEffect(shown.record) { shown.record?.let(archive::showAnalysis) }
-    ClaudeProjectSurface(
+    ArchiveProjectSurface(
+        provider = archive.provider,
         state = shown,
         analysis = analysis.of(SourceReference(SourceFamily.Project, id)),
         texts = archive,
-        onBack = { onRoute(ClaudeViewRoute(ClaudeView.Projects)) },
+        onBack = { onRoute(ArchiveViewRoute(archive.provider, ArchiveView.Projects)) },
         onRetry = archive.project::more,
         onRetryAnalysis = archive.analysis::more,
         onOpenAnalysis = onOpenAnalysis,
         onConversations = {
-            archive.conversations.open(ClaudeConversationFilter(it))
-            onRoute(ClaudeViewRoute(ClaudeView.Conversations))
+            archive.conversations.open(ArchiveConversationFilter(it))
+            onRoute(ArchiveViewRoute(archive.provider, ArchiveView.Conversations))
         },
     )
 }
@@ -209,7 +221,7 @@ private fun ProjectScreen(
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun ArtifactScreen(
-    archive: ClaudeArchive,
+    archive: AiArchive,
     id: String,
     onRoute: (SourceRoute?) -> Unit,
 ) {
@@ -231,18 +243,18 @@ private fun ArtifactScreen(
         texts = archive,
         actions =
             ClaudeArtifactActions(
-                onBack = { onRoute(ClaudeViewRoute(ClaudeView.Artifacts)) },
+                onBack = { onRoute(ArchiveViewRoute(archive.provider, ArchiveView.Artifacts)) },
                 onRetry = archive.artifact::more,
                 onMoreVersions = archive.versions::more,
                 onVersion = { chosen = it },
                 onRetryVersion = archive.version::more,
                 onConversation = {
                     archive.openConversation(it)
-                    onRoute(ClaudeConversationRoute(it))
+                    onRoute(ArchiveConversationRoute(archive.provider, it))
                 },
                 onProject = {
                     archive.openProject(it)
-                    onRoute(ClaudeProjectRoute(it))
+                    onRoute(ArchiveProjectRoute(archive.provider, it))
                 },
             ),
     )
