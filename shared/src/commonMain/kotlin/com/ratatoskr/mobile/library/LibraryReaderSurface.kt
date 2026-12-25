@@ -72,7 +72,7 @@ fun LibraryReaderSurface(
         item { LibraryAction(libraryString(MobileStringKey.Back), onClick = actions.onBack) }
         when (state) {
             LibraryReaderState.Idle -> Unit
-            LibraryReaderState.Loading -> item { AccessibleStatus(libraryString(MobileStringKey.LibraryLoading)) }
+            is LibraryReaderState.Loading -> item { AccessibleStatus(libraryString(MobileStringKey.LibraryLoading)) }
             is LibraryReaderState.Unavailable -> item { LibraryUnavailable(state.reason, actions.onRetry) }
             is LibraryReaderState.Content -> {
                 item { AnalysisSection(state.analysis) }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -94,6 +95,24 @@ class LibraryLateAnswerTest {
 
             assertEquals(LibraryReaderState.Unavailable(LibraryUnavailability.RePairingRequired), store.state.value)
             assertEquals(listOf("analysis"), api.calls)
+        }
+
+    @Test
+    fun an_analysis_does_not_show_when_another_one_opens_meanwhile() =
+        runTest {
+            val api = ScriptedLibraryContentApi()
+            val store = reader(api, backgroundScope)
+            val read = analysis()
+            api.answer("analysis") {
+                api.answer("analysis") { CompletableDeferred<Nothing>().await() }
+                val result = InterruptingMap(read.result) { store.load("00000000-0000-4000-8000-000000000099") }
+                PlatformLibraryResult.Success(read.copy(result = result))
+            }
+
+            store.load(LIBRARY_ANALYSIS)
+            runCurrent()
+
+            assertIs<LibraryReaderState.Loading>(store.state.value)
         }
 
     @Test
