@@ -111,13 +111,13 @@ class KtorPlatformOperationsApi(
         UUID_REGEX.matches(operationId) &&
             statusChangedAt >= acceptedAt &&
             (terminatedAt != null) == status.isTerminal() &&
-            progressPercent?.let { it in 1..100 } != false
+            progressPercent?.let { it in 0..100 } != false
 
     private fun OperationView.isValid(): Boolean {
         val terminal = status.isTerminal()
         if (statusChangedAt < acceptedAt || (terminatedAt != null) != terminal) return false
         if (terminatedAt?.let { it < acceptedAt } == true) return false
-        if (progressPercent?.let { it !in 1..100 } == true) return false
+        if (progressPercent?.let { it !in 0..100 } == true) return false
         val errors = errors.orEmpty()
         val warnings = warnings.orEmpty()
         if (status == OperationStatus.FAILED && errors.isEmpty()) return false

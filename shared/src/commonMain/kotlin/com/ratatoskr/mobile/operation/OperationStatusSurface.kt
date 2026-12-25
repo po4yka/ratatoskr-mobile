@@ -107,7 +107,7 @@ private fun OperationRows(
         ) {
             BasicText(operation.kind)
             BasicText(operation.status.label())
-            operation.stage?.let { BasicText(it) }
+            operation.stage?.let { BasicText(it.replace('_', ' ')) }
             operation.progressPercent?.let { BasicText("$it%") }
             BasicText(operation.statusChangedAt.toString())
         }
@@ -132,7 +132,7 @@ fun OperationDetailSurface(
                 val operation = state.operation
                 AccessibleStatus(operation.status.label())
                 operation.progressPercent?.let { BasicText("$it%") }
-                operation.stage?.let { BasicText(it) }
+                operation.stage?.let { BasicText(it.replace('_', ' ')) }
                 BasicText("${operation.warningCount} ${countLabel(operation.warningCount, "warning")}")
                 AccessibleStatus(
                     "${operation.errorCount} ${countLabel(operation.errorCount, "error")}",

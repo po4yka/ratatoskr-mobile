@@ -109,6 +109,20 @@ class PlatformOperationsApiTest {
             }
         }
 
+    @Test
+    fun work_that_begins_at_zero_percent_is_an_answer() =
+        runTest {
+            val running = terminal("running").replace(TERMINATED, "").replace("\"kind\"", "\"progress_percent\":0,\"kind\"")
+            val read =
+                assertIs<PlatformOperationsResult.Success<OperationView>>(api(HttpStatusCode.OK, running).read(AUTHORIZATION, OPERATION_1))
+            val list = api(HttpStatusCode.OK, LIST_FIXTURE.replace("\"progress_percent\":40", "\"progress_percent\":0")).list(AUTHORIZATION)
+
+            assertEquals(0, read.value.progressPercent)
+            assertIs<PlatformOperationsResult.Success<OperationList>>(list)
+            val refused = api(HttpStatusCode.OK, running.replace("percent\":0", "percent\":101")).read(AUTHORIZATION, OPERATION_1)
+            assertEquals(PlatformOperationsResult.Unavailable(retryable = false), refused)
+        }
+
     private fun api(
         status: HttpStatusCode,
         body: String = "{}",
@@ -134,6 +148,7 @@ class PlatformOperationsApiTest {
         """{"accepted_at":"2026-08-29T00:00:00Z","cancellable":false,"correlation_id":"operation:$OPERATION_1",$extra"kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"$status","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}"""
 
     private companion object {
+        const val TERMINATED = ""","terminated_at":"2026-08-29T00:01:00Z""""
         const val OPERATION_1 = "0198f4b0-8f9a-7000-8000-000000000001"
         const val OPERATION_2 = "0198f4b0-8f9a-7000-8000-000000000002"
         val AUTHORIZATION = Authorization("https://platform.example.test", "access-token")

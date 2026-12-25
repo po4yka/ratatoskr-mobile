@@ -214,6 +214,16 @@ class OperationDetailStore(
         mutableState.update { if (it is OperationDetailState.Content) content(it.operation) else it }
     }
 
+    /** The newest of both. A stage changes also without the status, and nothing but the results after the end. */
+    private fun OperationPresentation.after(shown: OperationPresentation?): OperationPresentation =
+        when {
+            shown == null -> this
+            shown.status.isTerminal() ->
+                if (status == shown.status) copy(stage = shown.stage, progressPercent = shown.progressPercent) else shown
+            statusChangedAt < shown.statusChangedAt -> shown
+            else -> this
+        }
+
     private fun content(operation: OperationPresentation) =
         OperationDetailState.Content(
             operation,
@@ -241,10 +251,8 @@ class OperationDetailStore(
                             consecutiveFailures = 0
                             val candidate = result.value.presentation()
                             mutableState.update { current ->
-                                val older =
-                                    current is OperationDetailState.Content &&
-                                        candidate.statusChangedAt < current.operation.statusChangedAt
-                                if (asked !== reading || older) current else content(candidate)
+                                val shown = (current as? OperationDetailState.Content)?.operation
+                                if (asked !== reading) current else content(candidate.after(shown))
                             }
                             val visibleOperation =
                                 (mutableState.value as? OperationDetailState.Content)?.operation

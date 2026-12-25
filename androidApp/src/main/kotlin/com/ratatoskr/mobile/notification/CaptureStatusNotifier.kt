@@ -3,10 +3,17 @@ package com.ratatoskr.mobile.notification
 import android.app.Notification
 import android.content.Intent
 
-fun interface CaptureStatusNotifier {
+interface CaptureStatusNotifier {
     fun accepted(operationId: String)
 
-    fun terminal(operationId: String) = accepted(operationId)
+    /** [started] says that the acceptance of this run is the notification before. */
+    fun progress(
+        operationId: String,
+        text: String,
+        started: Boolean,
+    )
+
+    fun terminal(operationId: String)
 }
 
 data class StatusNotificationPlan(

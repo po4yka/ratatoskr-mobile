@@ -14,17 +14,28 @@ import com.ratatoskr.mobile.MainActivity
 class AndroidCaptureStatusNotifier(
     private val context: Context,
     private val permission: NotificationPermission,
+    private val isShown: (Int) -> Boolean,
     private val sink: NativeNotificationSink,
 ) : CaptureStatusNotifier {
     internal fun plan(
         operationId: String,
         terminal: Boolean,
+        progress: String? = null,
     ): StatusNotificationPlan? {
         val validated = MainActivity.validatedOperationId(operationId) ?: return null
         return StatusNotificationPlan(
             notificationId = validated.hashCode(),
-            title = if (terminal) "Ratatoskr capture finished" else "Ratatoskr capture accepted",
-            text = if (terminal) "Open Ratatoskr to review the result." else "Processing will continue in Ratatoskr.",
+            title =
+                when {
+                    terminal -> "Ratatoskr capture finished"
+                    progress != null -> "Ratatoskr capture in progress"
+                    else -> "Ratatoskr capture accepted"
+                },
+            text =
+                when {
+                    terminal -> "Open Ratatoskr to review the result."
+                    else -> progress ?: "Processing will continue in Ratatoskr."
+                },
             detailIntent =
                 Intent(context, MainActivity::class.java)
                     .setAction(MainActivity.ACTION_VIEW_OPERATION)
@@ -33,16 +44,25 @@ class AndroidCaptureStatusNotifier(
         )
     }
 
-    override fun accepted(operationId: String) = post(operationId, terminal = false)
+    override fun accepted(operationId: String) = post(plan(operationId, terminal = false))
 
-    override fun terminal(operationId: String) = post(operationId, terminal = true)
+    /** Changes the notification that is there without a sound. One that the person removed does not come back. */
+    override fun progress(
+        operationId: String,
+        text: String,
+        started: Boolean,
+    ) {
+        val plan = plan(operationId, terminal = false, progress = text) ?: return
+        if (started || isShown(plan.notificationId)) post(plan, quiet = true)
+    }
+
+    override fun terminal(operationId: String) = post(plan(operationId, terminal = true))
 
     private fun post(
-        operationId: String,
-        terminal: Boolean,
+        plan: StatusNotificationPlan?,
+        quiet: Boolean = false,
     ) {
-        if (!permission.canPost()) return
-        val plan = plan(operationId, terminal) ?: return
+        if (plan == null || !permission.canPost()) return
         ensureChannel()
         val contentIntent =
             PendingIntent.getActivity(
@@ -59,6 +79,7 @@ class AndroidCaptureStatusNotifier(
                 .setContentText(plan.text)
                 .setContentIntent(contentIntent)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(quiet)
                 .build()
         sink.post(plan.notificationId, notification)
     }
@@ -90,6 +111,7 @@ fun createAndroidCaptureStatusNotifier(context: Context): CaptureStatusNotifier 
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                     appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             },
+        isShown = { id -> manager.activeNotifications.any { it.id == id } },
         sink = NativeNotificationSink(manager::notify),
     )
 }
