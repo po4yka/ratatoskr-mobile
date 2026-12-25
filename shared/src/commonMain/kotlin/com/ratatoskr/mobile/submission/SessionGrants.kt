@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.submission
 
 import com.ratatoskr.mobile.capture.CaptureOwner
+import com.ratatoskr.mobile.identity.CapabilityState
 import com.ratatoskr.mobile.identity.DeviceIdentityState
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.SessionGrant
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.mapNotNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -29,10 +31,19 @@ suspend fun CaptureQueue.resumeWith(
         },
 )
 
-/** The device id, once for each pairing, as soon as Platform takes a capture from it. */
+/**
+ * The device id, when Platform starts to take captures from it: after a pairing, when it takes another
+ * kind, and when it answers again. A session that is renewed or capabilities that are read again change
+ * nothing.
+ */
 fun DeviceSessionManager.readyToSubmit(): Flow<String> =
-    combine(state, capabilities) { identity, _ ->
-        (identity as? DeviceIdentityState.Paired)?.deviceId?.takeIf { submittableKinds().isNotEmpty() }
-    }.filterNotNull().distinctUntilChanged()
+    combine(state, capabilities) { identity, capabilities ->
+        val kinds = submittableKinds()
+        when {
+            identity is DeviceIdentityState.Paired && kinds.isNotEmpty() -> identity.deviceId to kinds
+            capabilities is CapabilityState.Stale -> null to kinds
+            else -> null
+        }
+    }.filterNotNull().distinctUntilChanged().mapNotNull { (deviceId, _) -> deviceId }
 
 private val RETRY_AFTER_REFRESH = 15.minutes

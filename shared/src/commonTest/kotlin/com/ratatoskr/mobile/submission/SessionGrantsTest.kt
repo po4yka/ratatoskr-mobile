@@ -3,6 +3,7 @@ package com.ratatoskr.mobile.submission
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.FakePlatformIdentityApi
+import com.ratatoskr.mobile.identity.IdentityFailure
 import com.ratatoskr.mobile.identity.IdentityResult
 import com.ratatoskr.mobile.identity.MemoryCredentialStorage
 import com.ratatoskr.mobile.identity.capabilityDocument
@@ -115,6 +116,48 @@ class SessionGrantsTest {
 
             sessions.pair(credentials.origin, "code", null)
             assertEquals(listOf(credentials.deviceId, "device-new"), runs)
+        }
+
+    @Test
+    fun the_run_starts_again_when_the_server_answers_again() =
+        runTest(UnconfinedTestDispatcher()) {
+            val offered = IdentityResult.Success(capabilityDocument(names = arrayOf("content.submit")))
+            val api =
+                FakePlatformIdentityApi().apply {
+                    capabilityResults += offered
+                    capabilityResults += IdentityResult.Failure(IdentityFailure.Unavailable(retryable = true))
+                    capabilityResults += offered
+                }
+            val sessions = sessions(api, MemoryCredentialStorage(credentials), testQueue())
+            var runs = 0
+            backgroundScope.launch { sessions.readyToSubmit().collect { runs += 1 } }
+
+            sessions.restore()
+            sessions.refreshCapabilities()
+            assertEquals(1, runs)
+            sessions.refreshCapabilities()
+            assertEquals(2, runs)
+        }
+
+    @Test
+    fun the_run_starts_when_the_server_takes_another_kind() =
+        runTest(UnconfinedTestDispatcher()) {
+            val api =
+                FakePlatformIdentityApi().apply {
+                    capabilityResults += IdentityResult.Success(capabilityDocument(names = arrayOf("content.submit")))
+                    capabilityResults +=
+                        IdentityResult.Success(
+                            capabilityDocument(names = arrayOf("content.submit", "content.submit_file")),
+                        )
+                }
+            val sessions = sessions(api, MemoryCredentialStorage(credentials), testQueue())
+            var runs = 0
+            backgroundScope.launch { sessions.readyToSubmit().collect { runs += 1 } }
+
+            sessions.restore()
+            sessions.refreshCapabilities()
+
+            assertEquals(2, runs)
         }
 
     private fun sessions(

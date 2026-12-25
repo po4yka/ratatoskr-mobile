@@ -478,7 +478,8 @@ not deployment of `assetlinks.json`, AASA, DNS, or TLS for that host.
 The implemented URL flow uses unique WorkManager work with connected-network constraints and a
 content-free request. The worker drains bounded durable queue work, schedules the next persisted
 eligibility time, and returns OS success on auth-required state to avoid a retry storm. The same
-work sends a staged PDF in chunks and continues it from the stored checkpoint.
+work sends a staged PDF in chunks and continues it from the stored checkpoint. A request that comes
+during a run waits for its end, because replacing the unique work would cancel an upload.
 
 ### iOS
 

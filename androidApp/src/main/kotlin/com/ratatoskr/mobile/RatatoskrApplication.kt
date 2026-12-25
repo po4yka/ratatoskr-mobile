@@ -65,8 +65,10 @@ import com.ratatoskr.mobile.submission.QueueDrainOutcome
 import com.ratatoskr.mobile.submission.QueueDrainer
 import com.ratatoskr.mobile.submission.QueueDrainerProvider
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
+import com.ratatoskr.mobile.submission.SubmissionRuns
 import com.ratatoskr.mobile.submission.WorkManagerSubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.readyToSubmit
 import com.ratatoskr.mobile.submission.resumeWith
 import com.ratatoskr.mobile.submission.submittableKinds
 import com.ratatoskr.mobile.transfer.FileStagedArtifactSource
@@ -169,7 +171,7 @@ class AndroidApplicationContainer(
             CaptureKind.File -> fileAccess
         }
     }
-    val scheduler = WorkManagerSubmissionScheduler(application)
+    val scheduler = SubmissionRuns(WorkManagerSubmissionScheduler(application))
     val artifactStore =
         AndroidStagedArtifactStore(
             root = java.io.File(application.noBackupFilesDir, "ratatoskr-staging"),
@@ -274,42 +276,55 @@ class AndroidApplicationContainer(
             authorizedRequests = DeviceAuthorizedRequestExecutor(sessions),
         )
     val queueDrainer =
-        QueueDrainer {
-            val paired =
-                sessions.state.value as? DeviceIdentityState.Paired
-                    ?: return@QueueDrainer QueueDrainOutcome.AuthRequired
-            val kinds = sessions.submittableKinds()
-            if (kinds.isEmpty()) return@QueueDrainer QueueDrainOutcome.Idle
-            val owner = CaptureOwner(paired.origin, paired.userId)
-            val run = submission.drain(owner, kinds)
-            if (run.stoppedBy == SubmissionDrainResult.AuthRequired) {
-                submission.nextWakeAt(owner, kinds, run)?.let(scheduler::schedule)
-                return@QueueDrainer QueueDrainOutcome.AuthRequired
-            }
-            queue.pendingOperationRefreshes(owner, MAX_OPERATION_REFRESHES_PER_RUN).forEach { record ->
-                val operationId = record.operationId ?: return@forEach
-                if (record.projection == null) notifier.accepted(operationId)
-                when (val refreshed = operationRepository.read(operationId)) {
-                    is OperationRepositoryResult.Success -> {
-                        queue.applySnapshot(record.localId, refreshed.value)
-                        if (refreshed.value.status.isTerminal()) notifier.terminal(operationId)
-                    }
-                    OperationRepositoryResult.Unauthorized -> {
-                        submission.nextWakeAt(owner, kinds, run)?.let(scheduler::schedule)
-                        return@QueueDrainer QueueDrainOutcome.AuthRequired
-                    }
-                    OperationRepositoryResult.NotFoundOrNotOwned,
-                    is OperationRepositoryResult.Unavailable,
-                    -> Unit
+        QueueDrainer { scheduler.run { nextAt -> drain(nextAt) } }
+
+    private suspend fun drain(nextAt: (Instant?) -> Unit): QueueDrainOutcome {
+        val paired =
+            sessions.state.value as? DeviceIdentityState.Paired
+                ?: return QueueDrainOutcome.AuthRequired.also {
+                    if (sessions.state.value.isUnsettled()) nextAt(clock.now() + OPERATION_REFRESH_INTERVAL)
                 }
-            }
-            val hasTrackedOperations = queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
-            scheduler.schedule(
-                submission.nextWakeAt(owner, kinds, run)
-                    ?: if (hasTrackedOperations) clock.now() + OPERATION_REFRESH_INTERVAL else null,
-            )
-            if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
+        val kinds = sessions.submittableKinds()
+        val owner = CaptureOwner(paired.origin, paired.userId)
+        if (kinds.isEmpty()) {
+            if (hasWork(owner)) nextAt(clock.now() + OPERATION_REFRESH_INTERVAL)
+            return QueueDrainOutcome.Idle
         }
+        val run = submission.drain(owner, kinds)
+        if (run.stoppedBy == SubmissionDrainResult.AuthRequired) {
+            nextAt(submission.nextWakeAt(owner, kinds, run))
+            return QueueDrainOutcome.AuthRequired
+        }
+        queue.pendingOperationRefreshes(owner, MAX_OPERATION_REFRESHES_PER_RUN).forEach { record ->
+            val operationId = record.operationId ?: return@forEach
+            if (record.projection == null) notifier.accepted(operationId)
+            when (val refreshed = operationRepository.read(operationId)) {
+                is OperationRepositoryResult.Success -> {
+                    queue.applySnapshot(record.localId, refreshed.value)
+                    if (refreshed.value.status.isTerminal()) notifier.terminal(operationId)
+                }
+                OperationRepositoryResult.Unauthorized -> {
+                    nextAt(submission.nextWakeAt(owner, kinds, run))
+                    return QueueDrainOutcome.AuthRequired
+                }
+                OperationRepositoryResult.NotFoundOrNotOwned,
+                is OperationRepositoryResult.Unavailable,
+                -> Unit
+            }
+        }
+        val hasTrackedOperations = queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
+        nextAt(
+            submission.nextWakeAt(owner, kinds, run)
+                ?: if (hasTrackedOperations) clock.now() + OPERATION_REFRESH_INTERVAL else null,
+        )
+        return if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
+    }
+
+    private suspend fun hasWork(owner: CaptureOwner): Boolean =
+        queue.nextWakeAt(owner) != null || queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
+
+    /** The session is being read or renewed, so it can be there a moment later. */
+    private fun DeviceIdentityState.isUnsettled(): Boolean = this == DeviceIdentityState.Restoring || this == DeviceIdentityState.Refreshing
 
     fun start() {
         appScope.launch { sessions.restore() }
@@ -318,11 +333,7 @@ class AndroidApplicationContainer(
                 notificationStore.updatePaired(identity is DeviceIdentityState.Paired)
             }
         }
-        appScope.launch {
-            combine(linkAccess, fileAccess) { link, file ->
-                link == ShareSubmissionAccess.Available || file == ShareSubmissionAccess.Available
-            }.collectLatest { available -> if (available) scheduler.schedule(null) }
-        }
+        appScope.launch { sessions.readyToSubmit().collect { scheduler.schedule(clock.now()) } }
     }
 
     fun createShareStore(

@@ -150,8 +150,13 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueReso
 - The next wake is the earliest eligible time or lease expiry of the owner's records, but not before an open
   claim ends. An unfinished operation asks for a wake 15 minutes later. iOS takes the earlier of the two. Android uses the
   operation wake only when no submission waits.
+- A run starts when Platform begins to take captures: after a pairing, when it takes another kind, and when it
+  answers again. A renewed session or capabilities that are read again start none.
 - iOS starts a run as soon as the person confirms a capture while the app is in front. The background request stays, in
   case that run does not finish.
+- On Android a new request does not stop the run that is active. It waits for the end of the run, and the earliest
+  time that was asked for counts. A run that finds the session or the capabilities not ready asks for another one 15
+  minutes later, if there is work for it.
 - A lost or duplicated native schedule is harmless: the next app activation reads the queue again.
 
 ## iOS handoff identity
