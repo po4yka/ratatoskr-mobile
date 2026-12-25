@@ -69,6 +69,7 @@ import com.ratatoskr.mobile.submission.SubmissionRuns
 import com.ratatoskr.mobile.submission.WorkManagerSubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
 import com.ratatoskr.mobile.submission.hasWork
+import com.ratatoskr.mobile.submission.isUnsettled
 import com.ratatoskr.mobile.submission.kindsForRun
 import com.ratatoskr.mobile.submission.readyToSubmit
 import com.ratatoskr.mobile.submission.resumeWith
@@ -320,9 +321,6 @@ class AndroidApplicationContainer(
         )
         return if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
     }
-
-    /** The session is being read or renewed, so it can be there a moment later. */
-    private fun DeviceIdentityState.isUnsettled(): Boolean = this == DeviceIdentityState.Restoring || this == DeviceIdentityState.Refreshing
 
     fun start() {
         appScope.launch { sessions.restore() }

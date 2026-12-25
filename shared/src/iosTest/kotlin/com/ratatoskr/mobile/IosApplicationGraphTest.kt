@@ -152,6 +152,20 @@ class IosApplicationGraphTest {
         }
 
     @Test
+    fun a_run_during_a_renewal_of_the_session_asks_for_another_one() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+
+            assertEquals(null, graph(queue, submission, owner = null).reconcile().nextWakeAt)
+            assertEquals(
+                NOW + 15.minutes,
+                graph(queue, submission, owner = null, isUnsettled = true).reconcile().nextWakeAt,
+            )
+        }
+
+    @Test
     fun uncertain_restart_reuses_request_and_key() =
         runTest {
             val clock = MutableQueueClock(NOW)
@@ -232,10 +246,13 @@ class IosApplicationGraphTest {
         queue: com.ratatoskr.mobile.queue.CaptureQueue,
         submission: CaptureSubmissionCoordinator,
         kinds: Set<CaptureKind> = setOf(CaptureKind.Link),
+        owner: CaptureOwner? = OWNER,
+        isUnsettled: Boolean = false,
     ) = IosQueueDrainCoordinator(
         queue = queue,
         submission = submission,
-        owner = { OWNER },
+        owner = { owner },
+        isUnsettled = { isUnsettled },
         kinds = { kinds },
         operationRepository = EmptyOperationRepository,
         clock = QueueClock { NOW },

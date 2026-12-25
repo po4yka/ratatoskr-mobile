@@ -66,6 +66,7 @@ import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.captureAccess
 import com.ratatoskr.mobile.submission.hasWork
+import com.ratatoskr.mobile.submission.isUnsettled
 import com.ratatoskr.mobile.submission.kindsForRun
 import com.ratatoskr.mobile.submission.readyToSubmit
 import com.ratatoskr.mobile.submission.resumeWith
@@ -107,12 +108,17 @@ internal class IosQueueDrainCoordinator(
     private val queue: CaptureQueue,
     private val submission: CaptureSubmissionCoordinator,
     private val owner: () -> CaptureOwner?,
+    private val isUnsettled: () -> Boolean,
     private val kinds: suspend (CaptureOwner) -> Set<CaptureKind>?,
     private val operationRepository: OperationStatusRepository,
     private val clock: QueueClock,
 ) {
     suspend fun reconcile(): IosReconcileResult {
-        val currentOwner = owner() ?: return IosReconcileResult(IosDrainOutcome.AuthRequired, null)
+        val currentOwner =
+            owner() ?: return IosReconcileResult(
+                IosDrainOutcome.AuthRequired,
+                if (isUnsettled()) clock.now() + OPERATION_REFRESH_INTERVAL else null,
+            )
         val currentKinds = kinds(currentOwner) ?: return IosReconcileResult(IosDrainOutcome.AuthRequired, null)
         if (currentKinds.isEmpty()) {
             val wake = if (queue.hasWork(currentOwner)) clock.now() + OPERATION_REFRESH_INTERVAL else null
@@ -313,6 +319,7 @@ class IosApplicationController(
             queue = queue,
             submission = submission,
             owner = ::currentOwner,
+            isUnsettled = { sessions.state.value.isUnsettled() },
             kinds = { sessions.kindsForRun(queue, it) },
             operationRepository = operationRepository,
             clock = clock,
