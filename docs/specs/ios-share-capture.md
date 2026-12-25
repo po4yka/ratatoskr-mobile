@@ -85,21 +85,30 @@ Tests: `iosApp/RatatoskrTests/IosShareSmokeTests.swift`,
 
 - Background execution only wakes the app. The queue decides what runs, and a cancelled, expired or repeated
   task never changes a capture's identity or order.
-- `com.ratatoskr.mobile.submission.refresh` is an app refresh task. If iOS starts it before the stored wake
-  time, it sends no request and schedules itself again.
+- While the app is on the screen, one timer waits for the time that the queue names and then starts a run. That is
+  the next retry, or 15 minutes later while an operation is open. The app does not poll. The timer stops when the app
+  leaves the screen, and no two runs go on side by side. A run that fails is not repeated before the next activation
+  or the next capture.
+- `com.ratatoskr.mobile.submission.refresh` is an app refresh task, and `fetch` is the only background mode of the app.
+  iOS decides when it starts, and the user can turn it off. If iOS starts it before the stored wake time, it sends no
+  request and schedules itself again.
+- An earlier wake time that is still to come stays. One that has passed gives way to the new time.
+- After a task that failed or that iOS ended early, the next one is requested for 15 minutes later.
+- A request that iOS refuses leaves the diagnostic event `BackgroundRunRefused` without any content: `Rejected` when the
+  build lacks the permission, else `Unavailable`. The queue and the stored time stay, and the next activation asks again.
 - When iOS ends the task early, the work is cancelled, and the record becomes claimable after its lease.
 - Each activation of the app also reconciles the queue and repairs a lost schedule.
 - The stored wake state holds only a time.
 - The same task sends links and files. When iOS ends it early, the next run continues the upload from the stored
   checkpoint.
-- Known gap: `Info.plist` lists only the refresh task in `BGTaskSchedulerPermittedIdentifiers` and declares
-  no `UIBackgroundModes`. Until that changes, rely only on the work done while the app is active.
-- Known defect: a later wake time never replaces a stored earlier one, even when the earlier one has passed. The
-  next refresh task is then requested only at the next activation.
+- Not verified: no run in the background was seen on a real iPhone. The Simulator refuses such requests, and the tests
+  use a fake of the system.
 - Proven revocation cancels background tasks and notifications, erases the Keychain item and all app and App
   Group data, and leaves the app unpaired. It does not retry authorization in a loop.
 
-Tests: `iosApp/RatatoskrTests/IosSubmissionSchedulerTests.swift`.
+Tests: `iosApp/RatatoskrTests/IosSubmissionSchedulerTests.swift`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/ForegroundSubmissionRunsTest.kt`,
+`tooling/tests/ios_share_entitlements_test.sh`.
 
 ## Status in the app
 

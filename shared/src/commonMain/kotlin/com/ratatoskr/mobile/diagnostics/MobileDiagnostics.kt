@@ -9,6 +9,7 @@ enum class MobileDiagnosticEvent {
     LinkRejected,
     NotificationStateChanged,
     OperationRefreshFailed,
+    BackgroundRunRefused,
 }
 
 enum class MobileDiagnosticOutcome {

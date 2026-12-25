@@ -68,16 +68,19 @@ protocol IosWakeStateStore: AnyObject {
 
 final class IosSubmissionScheduler: @unchecked Sendable {
   static let identifier = "com.ratatoskr.mobile.submission.refresh"
+  private static let retryAfterFailure: TimeInterval = 15 * 60
 
   init(
     boundary: IosBackgroundTaskBoundary,
     store: IosWakeStateStore,
     now: @escaping () -> Date = Date.init,
+    onRefused: @escaping @Sendable (Error) -> Void = { _ in },
     drain: @escaping () async throws -> Int64?
   ) {
     self.boundary = boundary
     self.store = store
     self.now = now
+    self.onRefused = onRefused
     self.drain = drain
   }
 
@@ -106,20 +109,26 @@ final class IosSubmissionScheduler: @unchecked Sendable {
       return
     }
     let requested = Date(timeIntervalSince1970: Double(nextWakeEpochMilliseconds) / 1_000)
-    if let existing = store.nextWake, existing <= requested { return }
+    // A time that has passed is used up: iOS takes one request for one launch.
+    if let existing = store.nextWake, existing > now(), existing <= requested { return }
     boundary.cancel(identifier: Self.identifier)
+    store.nextWake = requested
+    submit(earliest: requested)
+  }
+
+  /// The stored time stays after a refusal, and the next activation asks again.
+  private func submit(earliest: Date) {
     do {
-      try boundary.submit(identifier: Self.identifier, earliest: requested)
-      store.nextWake = requested
+      try boundary.submit(identifier: Self.identifier, earliest: earliest)
     } catch {
-      store.nextWake = requested
+      onRefused(error)
     }
   }
 
   func sceneActivated() {
     lock.withLock {
       guard let persisted = store.nextWake else { return }
-      try? boundary.submit(identifier: Self.identifier, earliest: persisted)
+      submit(earliest: persisted)
     }
   }
 
@@ -135,17 +144,28 @@ final class IosSubmissionScheduler: @unchecked Sendable {
   private let boundary: IosBackgroundTaskBoundary
   private let store: IosWakeStateStore
   private let now: () -> Date
+  private let onRefused: @Sendable (Error) -> Void
   private let drain: () async throws -> Int64?
   private let lock = NSLock()
   private var started = false
   private var activeTask: Task<Void, Never>?
+
+  /// Without a new request the queue would wait for the next activation. After an erasure there is
+  /// no stored time.
+  private func scheduleAfterFailure() {
+    lock.withLock {
+      guard store.nextWake != nil else { return }
+      let retry = now().addingTimeInterval(Self.retryAfterFailure)
+      scheduleLocked(nextWakeEpochMilliseconds: Int64(retry.timeIntervalSince1970 * 1_000))
+    }
+  }
 
   private func handle(_ execution: IosBackgroundExecution) {
     let earlyWake = lock.withLock { store.nextWake }.flatMap { persisted in
       persisted > now() ? persisted : nil
     }
     if let earlyWake {
-      try? boundary.submit(identifier: Self.identifier, earliest: earlyWake)
+      submit(earliest: earlyWake)
       execution.complete(success: true)
       return
     }
@@ -159,6 +179,7 @@ final class IosSubmissionScheduler: @unchecked Sendable {
         schedule(nextWakeEpochMilliseconds: next)
         execution.complete(success: true)
       } catch {
+        scheduleAfterFailure()
         execution.complete(success: false)
       }
     }

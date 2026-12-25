@@ -60,7 +60,7 @@ import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.DeviceAuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.FileCaptureSubmission
-import com.ratatoskr.mobile.submission.ForegroundSubmissionScheduler
+import com.ratatoskr.mobile.submission.ForegroundSubmissionRuns
 import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.captureAccess
@@ -177,7 +177,7 @@ internal class IosQueueDrainCoordinator(
 class IosApplicationController(
     queuePath: String,
     keychainAccessGroup: String,
-    private val scheduleNativeWake: (Long?) -> Unit,
+    scheduleNativeWake: (Long?) -> Unit,
     onProvenRevocation: () -> Boolean,
     localArtifactRoots: List<String>,
     eraseLocalData: () -> Boolean,
@@ -243,10 +243,11 @@ class IosApplicationController(
             scope = scope,
         )
     private val scheduler =
-        ForegroundSubmissionScheduler(
+        ForegroundSubmissionRuns(
             background = { instant -> scheduleNativeWake(instant?.toEpochMilliseconds()) },
-            inFront = { sceneActive },
-            startRun = { beginReconcile(onComplete = {}, onFailure = {}) },
+            clock = clock,
+            scope = scope,
+            drain = { coordinator.reconcile().nextWakeAt },
         )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)
     internal val library =
@@ -354,6 +355,14 @@ class IosApplicationController(
         }
     }
 
+    /** [isPermitted] is false when the build lacks something, and true when iOS or the user has it off. */
+    fun reportBackgroundRefusal(isPermitted: Boolean) {
+        diagnostics.record(
+            MobileDiagnosticEvent.BackgroundRunRefused,
+            if (isPermitted) MobileDiagnosticOutcome.Unavailable else MobileDiagnosticOutcome.Rejected,
+        )
+    }
+
     /** The person sees it before the next handoff, and it names nothing of the item. */
     fun reportUnreadableHandoff() {
         shareRejection.value = ShareIntakeRejection.UnreadableHandoff
@@ -447,12 +456,7 @@ class IosApplicationController(
             )
     }
 
-    suspend fun reconcile(): Long? {
-        val result = coordinator.reconcile()
-        val wake = result.nextWakeAt?.toEpochMilliseconds()
-        scheduleNativeWake(wake)
-        return wake
-    }
+    suspend fun reconcile(): Long? = scheduler.run()?.toEpochMilliseconds()
 
     fun beginReconcile(
         onComplete: (Long?) -> Unit,
@@ -472,7 +476,7 @@ class IosApplicationController(
     fun setSceneActive(active: Boolean) {
         sceneActive = active
         activeDetailStore?.setVisible(active)
-        if (active) scope.launch { reconcile() }
+        scheduler.setInFront(active)
     }
 
     internal fun createOperationDetailStore(operationId: String) =

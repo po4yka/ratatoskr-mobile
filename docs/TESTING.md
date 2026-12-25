@@ -79,11 +79,12 @@ refresh rotation/revocation, and queue-derived wake time. Hosted XCTest adds:
 
 - `ShareExtensionParserTests` and `AppGroupEnvelopeTests` for item-provider and atomic publish;
 - `AppGroupInboxImporterTests` for one-at-a-time claims and restart recovery;
-- `IosSubmissionSchedulerTests` for BackgroundTasks coalescing, early wake, expiration and repair;
+- `IosSubmissionSchedulerTests` for BackgroundTasks coalescing, early wake, a passed time, refusal,
+  expiration and repair;
 - `IosKeychainCredentialStorageTests` for explicit-group isolation and device-only policy;
 - `IosShareSmokeTests` for parser, handoff, real Room queue reopen, and stable identity.
 
-`ios_share_entitlements_test.sh` checks exact configured groups and the reviewed background task.
+`ios_share_entitlements_test.sh` checks exact configured groups and the reviewed background task and mode.
 The build gate also inspects Xcode's effective simulator `.xcent` files for the app and embedded
 extension. CI retains `ios-share-test-results`. These are synthetic simulator results only, not
 live Platform, physical-device budget/background delivery, release-signing, file-upload, provider,

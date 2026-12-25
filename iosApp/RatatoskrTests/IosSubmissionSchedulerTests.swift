@@ -32,6 +32,62 @@ final class IosSubmissionSchedulerTests: XCTestCase {
     XCTAssertEqual(fixture.boundary.submissions.count, 1)
   }
 
+  func testLaterTimeReplacesPassedOne() {
+    let fixture = makeFixture()
+    fixture.store.nextWake = now.addingTimeInterval(-60)
+    let wake = now.addingTimeInterval(300)
+
+    fixture.scheduler.schedule(nextWakeEpochMilliseconds: wake.epochMilliseconds)
+
+    XCTAssertEqual(fixture.store.nextWake, wake)
+    XCTAssertEqual(fixture.boundary.submissions.map(\.earliest), [wake])
+  }
+
+  func testBackgroundRunAsksForNextOne() async {
+    let next = now.addingTimeInterval(300)
+    let fixture = makeFixture { next.epochMilliseconds }
+    fixture.scheduler.start()
+    fixture.scheduler.schedule(nextWakeEpochMilliseconds: now.epochMilliseconds)
+    guard let launch = fixture.boundary.launch else { return XCTFail("background handler missing") }
+    let execution = FakeExecution()
+
+    launch(execution)
+    await execution.waitForCompletion()
+
+    XCTAssertEqual(fixture.boundary.submissions.map(\.earliest), [now, next])
+  }
+
+  func testRefusedRequestIsReportedAndKept() {
+    let fixture = makeFixture()
+    fixture.boundary.refusal = Refusal()
+    let wake = now.addingTimeInterval(90)
+
+    fixture.scheduler.schedule(nextWakeEpochMilliseconds: wake.epochMilliseconds)
+    XCTAssertEqual(fixture.refusals.count, 1)
+    XCTAssertEqual(fixture.store.nextWake, wake)
+
+    fixture.boundary.refusal = nil
+    fixture.scheduler.sceneActivated()
+    XCTAssertEqual(fixture.boundary.submissions.map(\.earliest), [wake])
+    XCTAssertEqual(fixture.refusals.count, 1)
+  }
+
+  func testErasureLeavesNoRequestBehindStoppedRun() async {
+    let fixture = makeFixture { try await Task.never() }
+    fixture.scheduler.start()
+    fixture.scheduler.schedule(nextWakeEpochMilliseconds: now.epochMilliseconds)
+    guard let launch = fixture.boundary.launch else { return XCTFail("background handler missing") }
+    let execution = FakeExecution()
+    launch(execution)
+    await fixture.drain.waitUntilCalled()
+
+    fixture.scheduler.cancelAll()
+    await execution.waitForCompletion()
+
+    XCTAssertNil(fixture.store.nextWake)
+    XCTAssertEqual(fixture.boundary.submissions.count, 1)
+  }
+
   func testEarlyWakeSubmitsNothing() async {
     let fixture = makeFixture()
     fixture.scheduler.start()
@@ -61,6 +117,8 @@ final class IosSubmissionSchedulerTests: XCTestCase {
 
     XCTAssertTrue(fixture.drain.wasCancelled)
     XCTAssertEqual(execution.success, false)
+    XCTAssertEqual(
+      fixture.boundary.submissions.map(\.earliest), [now, now.addingTimeInterval(15 * 60)])
   }
 
   func testRevocationCompletesWithoutRescheduleStorm() async {
@@ -93,13 +151,16 @@ final class IosSubmissionSchedulerTests: XCTestCase {
     let boundary = FakeBoundary()
     let store = MemoryWakeStore()
     let drain = DrainSpy(result: result)
+    let refusals = RefusalLog()
     let scheduler = IosSubmissionScheduler(
       boundary: boundary,
       store: store,
       now: { self.now },
+      onRefused: { _ in refusals.count += 1 },
       drain: drain.call
     )
-    return Fixture(scheduler: scheduler, boundary: boundary, store: store, drain: drain)
+    return Fixture(
+      scheduler: scheduler, boundary: boundary, store: store, drain: drain, refusals: refusals)
   }
 }
 
@@ -108,6 +169,13 @@ private struct Fixture {
   let boundary: FakeBoundary
   let store: MemoryWakeStore
   let drain: DrainSpy
+  let refusals: RefusalLog
+}
+
+private struct Refusal: Error {}
+
+private final class RefusalLog: @unchecked Sendable {
+  var count = 0
 }
 
 private final class FakeBoundary: IosBackgroundTaskBoundary {
@@ -118,6 +186,7 @@ private final class FakeBoundary: IosBackgroundTaskBoundary {
   var registeredIdentifier: String?
   var launch: ((IosBackgroundExecution) -> Void)?
   var submissions: [Submission] = []
+  var refusal: Refusal?
 
   func register(identifier: String, launch: @escaping (IosBackgroundExecution) -> Void) {
     registeredIdentifier = identifier
@@ -125,6 +194,7 @@ private final class FakeBoundary: IosBackgroundTaskBoundary {
   }
 
   func submit(identifier: String, earliest: Date?) throws {
+    if let refusal { throw refusal }
     submissions.append(Submission(identifier: identifier, earliest: earliest))
   }
 

@@ -75,11 +75,15 @@ class AndroidShareSmokeTest {
             compose.onNodeWithText("Confirm capture").performClick()
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose
-                    .onAllNodesWithText("Safely queued. Ratatoskr will submit it when online.")
-                    .fetchSemanticsNodes()
+                    .onAllNodesWithText(
+                        "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+                    ).fetchSemanticsNodes()
                     .isNotEmpty()
             }
-            compose.onNodeWithText("Safely queued. Ratatoskr will submit it when online.").assertIsDisplayed()
+            compose
+                .onNodeWithText(
+                    "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+                ).assertIsDisplayed()
 
             val owner = CaptureOwner(ORIGIN, ACCOUNT_ID)
             val queued =
@@ -159,8 +163,9 @@ class AndroidShareSmokeTest {
             compose.onNodeWithText("Confirm capture").performClick()
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose
-                    .onAllNodesWithText("Safely queued. Ratatoskr will submit it when online.")
-                    .fetchSemanticsNodes()
+                    .onAllNodesWithText(
+                        "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+                    ).fetchSemanticsNodes()
                     .isNotEmpty()
             }
 

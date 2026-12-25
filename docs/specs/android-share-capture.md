@@ -50,8 +50,8 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/share/AndroidStag
 - Confirmation commits one queue record with the source `android_share_target`, the current owner and a
   stable idempotency key. Only after the commit does the screen report it as queued and ask for background
   work.
-- A URL or a file then shows "Safely queued. Ratatoskr will submit it when online." The record survives the end of
-  the activity or the process.
+- A URL or a file then shows "Safely queued. Ratatoskr sends it while it is open, or in the background when the system
+  lets it." The record survives the end of the activity or the process.
 - If the commit fails, the screen says "The capture could not be queued safely." and nothing is scheduled.
 - Cancel creates no record and deletes only the staged file of this share.
 
