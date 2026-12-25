@@ -482,7 +482,7 @@ work sends a staged PDF in chunks and continues it from the stored checkpoint.
 
 ### iOS
 
-The refresh task and each activation run the same queue drain. Share Extension does not own ongoing network work.
+The refresh task, each activation and a capture that is confirmed in the app run the same queue drain. Share Extension does not own ongoing network work.
 
 ### Common rules
 

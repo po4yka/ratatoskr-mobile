@@ -61,9 +61,9 @@ import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.DeviceAuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.FileCaptureSubmission
+import com.ratatoskr.mobile.submission.ForegroundSubmissionScheduler
 import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
-import com.ratatoskr.mobile.submission.SubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
 import com.ratatoskr.mobile.submission.readyToSubmit
 import com.ratatoskr.mobile.submission.resumeWith
@@ -236,7 +236,12 @@ class IosApplicationController(
             subscriptions = IntegrationPendingCompletionSubscriptionPort,
             scope = scope,
         )
-    private val scheduler = SubmissionScheduler { instant -> scheduleNativeWake(instant?.toEpochMilliseconds()) }
+    private val scheduler =
+        ForegroundSubmissionScheduler(
+            background = { instant -> scheduleNativeWake(instant?.toEpochMilliseconds()) },
+            inFront = { sceneActive },
+            startRun = { beginReconcile(onComplete = {}, onFailure = {}) },
+        )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)
     private val libraryAccess =
         combine(sessions.state, sessions.capabilities) { identity, capabilities ->
