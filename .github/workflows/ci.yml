@@ -28,7 +28,7 @@ jobs:
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "25"
 
       - name: Cache Gradle dependencies from pinned inputs
@@ -136,7 +136,7 @@ jobs:
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "25"
 
       - name: Cache Gradle and Kotlin/Native dependencies from pinned inputs
