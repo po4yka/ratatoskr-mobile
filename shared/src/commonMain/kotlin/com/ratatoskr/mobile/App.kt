@@ -160,9 +160,11 @@ fun RatatoskrApp(
                             )
                         } else {
                             val operations by store.state.collectAsState()
+                            val unsent by store.unsent.collectAsState()
                             LaunchedEffect(store) { store.refresh() }
                             OperationListSurface(
                                 state = operations,
+                                unsent = unsent,
                                 onRefresh = store::refresh,
                                 onOpen = { route = OperationDetailRoute(it) },
                             )

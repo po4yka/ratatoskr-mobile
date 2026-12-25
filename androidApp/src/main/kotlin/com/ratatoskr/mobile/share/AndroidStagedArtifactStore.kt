@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ratatoskr.mobile.capture.CaptureFile
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -54,6 +56,7 @@ data class AndroidStagedArtifact(
 enum class AndroidStagingFailure {
     UnsupportedType,
     TypeMismatch,
+    Empty,
     Oversized,
     CapacityExceeded,
     Unreadable,
@@ -78,7 +81,7 @@ class AndroidStagedArtifactStore(
 ) {
     @Synchronized
     fun stage(candidate: AndroidFileCandidate): AndroidStagingResult {
-        if (candidate.mediaType !in SUPPORTED_TYPES) {
+        if (candidate.mediaType != CaptureFile.MEDIA_TYPE) {
             return AndroidStagingResult.Rejected(AndroidStagingFailure.UnsupportedType)
         }
         val metadata =
@@ -88,7 +91,8 @@ class AndroidStagedArtifactStore(
         if (metadata.mediaType?.lowercase() != candidate.mediaType) {
             return AndroidStagingResult.Rejected(AndroidStagingFailure.TypeMismatch)
         }
-        if (metadata.sizeBytes?.let { it <= 0 || it > MAX_FILE_BYTES } == true) {
+        if (metadata.sizeBytes == 0L) return AndroidStagingResult.Rejected(AndroidStagingFailure.Empty)
+        if (metadata.sizeBytes?.let { it < 0 || it > CaptureFile.MAX_BYTES } == true) {
             return AndroidStagingResult.Rejected(AndroidStagingFailure.Oversized)
         }
         val artifactId = idFactory()
@@ -124,7 +128,7 @@ class AndroidStagedArtifactStore(
         if (published.exists()) return AndroidStagingResult.Rejected(AndroidStagingFailure.Unreadable)
         var copied = 0L
         val digest = MessageDigest.getInstance("SHA-256")
-        val evidence = ArrayList<Byte>(16)
+        val head = ByteArrayOutputStream(CaptureFile.SIGNATURE_WINDOW_BYTES)
         try {
             source.open(candidate.uri).use { input ->
                 FileOutputStream(partial).use { output ->
@@ -134,13 +138,13 @@ class AndroidStagedArtifactStore(
                         if (read < 0) break
                         if (read == 0) continue
                         copied += read
-                        if (copied > MAX_FILE_BYTES) {
+                        if (copied > CaptureFile.MAX_BYTES) {
                             return AndroidStagingResult.Rejected(AndroidStagingFailure.Oversized)
                         }
                         if (existingBytes + copied > MAX_STAGED_BYTES) {
                             return AndroidStagingResult.Rejected(AndroidStagingFailure.CapacityExceeded)
                         }
-                        repeat(minOf(read, 16 - evidence.size)) { evidence += buffer[it] }
+                        head.write(buffer, 0, minOf(read, CaptureFile.SIGNATURE_WINDOW_BYTES - head.size()))
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
                         afterBytesCopied(copied)
@@ -148,10 +152,11 @@ class AndroidStagedArtifactStore(
                     output.fd.sync()
                 }
             }
-            if (copied <= 0 || metadata.sizeBytes?.let { it != copied } == true) {
+            if (copied == 0L) return AndroidStagingResult.Rejected(AndroidStagingFailure.Empty)
+            if (metadata.sizeBytes?.let { it != copied } == true) {
                 return AndroidStagingResult.Rejected(AndroidStagingFailure.Unreadable)
             }
-            if (!matchesEvidence(candidate.mediaType, evidence.toByteArray())) {
+            if (!CaptureFile.hasSignature(head.toByteArray())) {
                 return AndroidStagingResult.Rejected(AndroidStagingFailure.TypeMismatch)
             }
             if (!partial.renameTo(published)) {
@@ -175,6 +180,12 @@ class AndroidStagedArtifactStore(
 
     fun publishedFiles(): List<File> = root.listFiles()?.filterNot { it.name.endsWith(".partial") } ?: emptyList()
 
+    /** Where the copy of this identifier is, whether or not it is still there. */
+    fun file(artifactId: String): File {
+        require(artifactId.matches(OPAQUE_ID)) { "Not a staged file identifier" }
+        return File(root, artifactId)
+    }
+
     fun deleteUnreferenced(artifactId: String): Boolean {
         if (!artifactId.matches(OPAQUE_ID)) return false
         val file = File(root, artifactId)
@@ -194,25 +205,9 @@ class AndroidStagedArtifactStore(
             .ifEmpty { "shared-file" }
             .take(255)
 
-    private fun matchesEvidence(
-        mediaType: String,
-        bytes: ByteArray,
-    ): Boolean =
-        when (mediaType) {
-            "application/pdf" -> bytes.startsWith("%PDF-".encodeToByteArray())
-            "image/jpeg" -> bytes.size >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
-            "image/png" -> bytes.startsWith(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
-            "text/plain" -> bytes.none { it == 0.toByte() }
-            else -> false
-        }
-
-    private fun ByteArray.startsWith(prefix: ByteArray): Boolean = size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
-
     private companion object {
-        const val MAX_FILE_BYTES = 100L * 1024L * 1024L
         const val MAX_STAGED_BYTES = 512L * 1024L * 1024L
         const val MAX_ARTIFACT_COUNT = 64
         val OPAQUE_ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
-        val SUPPORTED_TYPES = setOf("application/pdf", "image/jpeg", "image/png", "text/plain")
     }
 }

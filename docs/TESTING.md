@@ -7,8 +7,8 @@ Required suites:
 - iOS Share Extension item-provider/file/App Group handoff, extension timeout/memory, app launch, background URLSession, Keychain, universal links.
 - Hostile/oversized/unsupported files, low disk, hash mismatch, duplicate shares, offline/auth revoke/server retry/partial results.
 - Staged-file retention/cleanup and no-content logs/notifications.
-- Resumable receiver reconciliation, exact chunk bounds, receipt-versus-acceptance, retention
-  admission, native scheduler constraints, and marker-last complete erasure.
+- Resumable receiver reconciliation, exact chunk bounds, chunks-versus-acceptance, retention
+  admission, and marker-last complete erasure.
 - Social saved-authority semantics, GitHub modes with external-write confirmation, and TLS, endpoint and
   instance-profile handling.
 - Performance and memory for large shares, and screenshot or UI regression, where they are useful.

@@ -237,7 +237,7 @@ class AccessibilityUiTest {
         compose.setContent {
             if (showStorage) {
                 LocalStorageSurface(
-                    state = LocalStorageState.ConfirmClear(StorageUsage(16, 1, 16, 0, 0, 0, 1024, 8)),
+                    state = LocalStorageState.ConfirmClear(StorageUsage(16, 1, 16, 0, 0, 1024, 8)),
                     dispatch = {},
                     onBack = {},
                 )

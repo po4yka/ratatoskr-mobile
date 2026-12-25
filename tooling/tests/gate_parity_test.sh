@@ -40,6 +40,7 @@ required_commands=(
     './tooling/tests/contract_drift_test.sh'
     './tooling/tests/platform_library_contract_test.sh'
     './tooling/tests/app_link_shell_test.sh'
+    './tooling/tests/android_share_manifest_test.sh'
     './tooling/tests/privacy_source_gate_test.sh'
     './tooling/tests/instrumentation_failures_test.sh'
     ':androidApp:assembleDebug'
@@ -127,16 +128,14 @@ done
 
 file_lifecycle_gate_markers=(
     './tooling/tests/blob_transfer_contract_drift_test.sh'
-    'BlobTransferContractTest'
-    'ResumableUploadCoordinatorTest'
+    'KtorFileCaptureTransportTest'
+    'FileCaptureUploadTest'
+    'FileCaptureSubmissionTest'
     'ArtifactRetentionPolicyTest'
-    'TransferSchedulingPolicyTest'
     'LocalDataErasureCoordinatorTest'
     'AndroidStagedArtifactStoreTest'
-    'FileUploadWorkerTest'
     'AndroidLocalDataErasureInstrumentedTest'
     'LocalStorageUiTest'
-    'IosFileUploadSchedulerTests'
     'IosLocalDataErasureTests'
     'IosLocalStorageSurfaceSmokeTests'
 )

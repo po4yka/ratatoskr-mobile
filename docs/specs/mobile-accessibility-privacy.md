@@ -26,7 +26,7 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/accessibility/Acc
 
 ## English and Russian
 
-- The text for search, the reader, tags, collections, link routes and notifications comes from one catalog in which every entry has an English
+- The text for search, the reader, tags, collections, captures that are not sent yet, link routes and notifications comes from one catalog in which every entry has an English
   and a Russian value. The app uses Russian when the first system language is Russian, and English otherwise.
 - Both languages keep the difference between unavailable, offline, permission denied, integration pending,
   completed, partial, failed and destructive actions. Neither is cut in the tested phone layout.

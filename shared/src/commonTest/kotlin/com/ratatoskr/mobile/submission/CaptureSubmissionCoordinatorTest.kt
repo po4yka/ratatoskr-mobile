@@ -7,6 +7,7 @@ import com.ratatoskr.mobile.identity.IdentityFailure
 import com.ratatoskr.mobile.identity.IdentityResult
 import com.ratatoskr.mobile.identity.MemoryCredentialStorage
 import com.ratatoskr.mobile.identity.deviceCredentials
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.MutableQueueClock
 import com.ratatoskr.mobile.queue.OWNER_A
 import com.ratatoskr.mobile.queue.QueueState
@@ -26,7 +27,7 @@ class CaptureSubmissionCoordinatorTest {
             val fixture = fixture(listOf(PlatformCaptureResult.Accepted(OPERATION_ID)))
             val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.Accepted, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.Accepted, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             val accepted = assertNotNull(fixture.queue.inspect(stored.localId))
             assertEquals(QueueState.Accepted, accepted.state)
             assertEquals(OPERATION_ID, accepted.operationId)
@@ -47,9 +48,9 @@ class CaptureSubmissionCoordinatorTest {
                 )
             fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             clock.current += 1.minutes
-            assertEquals(SubmissionDrainResult.Accepted, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.Accepted, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
 
             assertEquals(listOf(IDEMPOTENCY_KEY, IDEMPOTENCY_KEY), fixture.api.keys)
             assertEquals(listOf(URL, URL), fixture.api.urls)
@@ -61,7 +62,7 @@ class CaptureSubmissionCoordinatorTest {
             val fixture = fixture(listOf(PlatformCaptureResult.Retryable(CaptureTransportFailure.Connectivity)))
             val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             val waiting = assertNotNull(fixture.queue.inspect(stored.localId))
             assertEquals(QueueState.RetryWait, waiting.state)
             assertEquals(1, waiting.attemptCount)
@@ -73,7 +74,7 @@ class CaptureSubmissionCoordinatorTest {
             val fixture = fixture(listOf(PlatformCaptureResult.Permanent(CaptureTransportFailure.Validation)))
             val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.PermanentFailure, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.PermanentFailure, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             assertEquals(QueueState.PermanentFailure, fixture.queue.inspect(stored.localId)?.state)
         }
 
@@ -83,7 +84,7 @@ class CaptureSubmissionCoordinatorTest {
             val fixture = fixture(emptyList(), authorized = UnauthorizedExecutor)
             val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.AuthRequired, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.AuthRequired, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             val paused = assertNotNull(fixture.queue.inspect(stored.localId))
             assertEquals(QueueState.AuthRequired, paused.state)
             assertEquals(0, paused.attemptCount)
@@ -106,7 +107,7 @@ class CaptureSubmissionCoordinatorTest {
                 )
             val stored = fixture.queue.enqueue(captureRequest(owner = OWNER_A), IDEMPOTENCY_KEY).success()
 
-            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A))
+            assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             assertEquals(QueueState.RetryWait, fixture.queue.inspect(stored.localId)?.state)
         }
 
@@ -117,7 +118,7 @@ class CaptureSubmissionCoordinatorTest {
     ): Fixture {
         val queue = testQueue(clock = clock)
         val api = RecordingCaptureApi(results.toMutableList())
-        return Fixture(queue, api, CaptureSubmissionCoordinator(queue, api, authorized))
+        return Fixture(queue, api, CaptureSubmissionCoordinator(queue, api, authorized, noFiles(queue)))
     }
 
     private data class Fixture(

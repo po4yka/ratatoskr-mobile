@@ -93,7 +93,15 @@ class AndroidShareIntentParserTest {
         )
         assertEquals(
             AndroidFileIntakeResult.Rejected(ShareIntakeRejection.UnsupportedMimeType),
-            parser.parseFile(Intent(accepted).setType("text/html")),
+            parser.parseFile(Intent(accepted).setType("application/zip")),
+        )
+        assertEquals(
+            AndroidFileIntakeResult.Rejected(ShareIntakeRejection.UnsupportedImage),
+            parser.parseFile(Intent(accepted).setType("image/jpeg")),
+        )
+        assertEquals(
+            AndroidFileIntakeResult.Rejected(ShareIntakeRejection.UnsupportedTextFile),
+            parser.parseFile(Intent(accepted).setType("text/plain")),
         )
     }
 

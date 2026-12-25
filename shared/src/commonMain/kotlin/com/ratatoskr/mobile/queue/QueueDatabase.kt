@@ -17,7 +17,6 @@ import androidx.room3.withWriteTransaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.transfer.UploadCheckpoint
-import com.ratatoskr.mobile.transfer.generated.TransferBlobRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -81,13 +80,6 @@ data class UploadTransferEntity(
     val transferJson: String,
 )
 
-@kotlinx.serialization.Serializable
-private data class PersistedUploadTransfer(
-    val checkpoint: UploadCheckpoint,
-    val receipt: TransferBlobRef?,
-    val stagedArtifactReclaimable: Boolean,
-)
-
 @Dao
 interface QueueDao {
     @Query("SELECT * FROM capture_queue")
@@ -147,20 +139,11 @@ private class RoomQueueTransaction(
     override suspend fun records(): List<QueueRecord> {
         val transfers =
             dao.transfers().associate { entity ->
-                entity.captureLocalId to queueJson.decodeFromString<PersistedUploadTransfer>(entity.transferJson)
+                entity.captureLocalId to queueJson.decodeFromString<UploadCheckpoint>(entity.transferJson)
             }
         return dao.records().map { entity ->
             val record = queueJson.decodeFromString<QueueRecord>(entity.recordJson)
-            val transfer = transfers[record.localId]
-            if (transfer == null) {
-                record
-            } else {
-                record.copy(
-                    uploadCheckpoint = transfer.checkpoint,
-                    uploadReceipt = transfer.receipt,
-                    stagedArtifactReclaimable = transfer.stagedArtifactReclaimable,
-                )
-            }
+            record.copy(uploadCheckpoint = transfers[record.localId])
         }
     }
 
@@ -196,11 +179,7 @@ private class RoomQueueTransaction(
                 resumptionToken = checkpoint.resumptionToken,
                 transferJson =
                     queueJson.encodeToString(
-                        PersistedUploadTransfer(
-                            checkpoint = checkpoint,
-                            receipt = record.uploadReceipt,
-                            stagedArtifactReclaimable = record.stagedArtifactReclaimable,
-                        ),
+                        checkpoint,
                     ),
             ),
         )

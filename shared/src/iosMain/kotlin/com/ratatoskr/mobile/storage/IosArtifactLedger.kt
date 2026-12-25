@@ -2,8 +2,6 @@ package com.ratatoskr.mobile.storage
 
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.queue.CaptureQueue
-import com.ratatoskr.mobile.queue.QueueRecord
-import com.ratatoskr.mobile.queue.QueueState
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
@@ -36,15 +34,22 @@ class IosArtifactLedger(
                 ArtifactInventoryItem(
                     artifactId = name,
                     sizeBytes = size.coerceAtLeast(0L),
-                    state = record?.retentionState() ?: ArtifactRetentionState.Orphan,
+                    state = record.artifactRetentionState(),
                     createdAt = record?.request?.createdAt ?: kotlin.time.Instant.DISTANT_PAST,
-                    terminalAt = record?.projection?.terminatedAt,
+                    terminalAt = record?.failedAt,
                     referenced = record != null && !record.stagedArtifactReclaimable,
                     withinOwnedRoot = true,
                     symbolicLink = attributes[NSFileType] == NSFileTypeSymbolicLink,
                 )
             }
         }
+    }
+
+    /** Where the copy is. A copy that is nowhere gets the path that it should have. */
+    fun path(artifactId: String): String {
+        require(artifactId.matches(OPAQUE_ID)) { "Not a staged file identifier" }
+        val candidates = roots.map { "$it/$artifactId" }
+        return candidates.firstOrNull(manager::fileExistsAtPath) ?: candidates.first()
     }
 
     override suspend fun delete(artifactId: String): ArtifactDeleteResult {
@@ -57,16 +62,6 @@ class IosArtifactLedger(
         val deleted = existing.all { manager.removeItemAtPath(it, null) }
         return if (deleted) ArtifactDeleteResult.Deleted else ArtifactDeleteResult.Failed
     }
-
-    private fun QueueRecord.retentionState(): ArtifactRetentionState =
-        when {
-            uploadReceipt != null && operationId == null -> ArtifactRetentionState.ReceiptPending
-            uploadCheckpoint != null -> ArtifactRetentionState.Uploading
-            state == QueueState.Cancelled -> ArtifactRetentionState.Cancelled
-            state == QueueState.PermanentFailure || state == QueueState.ResolutionConflict -> ArtifactRetentionState.TerminalFailure
-            state == QueueState.Accepted || state == QueueState.Tracking || state == QueueState.Completed -> ArtifactRetentionState.Accepted
-            else -> ArtifactRetentionState.Queued
-        }
 
     private companion object {
         val OPAQUE_ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")

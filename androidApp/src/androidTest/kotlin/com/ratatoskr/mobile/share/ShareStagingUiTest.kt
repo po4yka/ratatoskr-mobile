@@ -72,7 +72,7 @@ class ShareStagingUiTest {
     }
 
     @Test
-    fun file_preview_shows_upload_impact_and_integration_pending() {
+    fun file_preview_says_that_the_whole_file_is_uploaded() {
         val file = ShareIntake.File("artifact-1", "synthetic.pdf", "application/pdf", 18, "a".repeat(64))
         compose.setContent {
             ShareStagingSurface(
@@ -80,7 +80,7 @@ class ShareStagingUiTest {
                     originalText = file.displayName,
                     url = null,
                     canSubmit = true,
-                    message = "File submission is integration pending; the queued file stays local.",
+                    message = null,
                     file = file,
                 ),
                 dispatch = {},
@@ -89,6 +89,6 @@ class ShareStagingUiTest {
 
         compose.onNodeWithText("synthetic.pdf").assertIsDisplayed()
         compose.onNodeWithText("18 bytes", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("integration pending", substring = true, ignoreCase = true).assertIsDisplayed()
+        compose.onNodeWithText("uploads the whole file to your server", substring = true).assertIsDisplayed()
     }
 }

@@ -22,6 +22,7 @@ fun interface CurrentCaptureOwner {
 enum class ShareSubmissionAccess {
     Available,
     PairingRequired,
+    ServerNotReached,
     CapabilityUnavailable,
 }
 
@@ -140,22 +141,14 @@ class ShareStagingStore(
                     onFailure()
                 }
                 is QueueResult.Success -> {
-                    val isFile = initialIntake is ShareIntake.File
                     mutableState.value =
                         ShareStagingState.Queued(
                             localId = result.value.localId,
-                            message =
-                                if (isFile) {
-                                    "Safely queued locally. File submission is integration pending."
-                                } else {
-                                    "Safely queued. Ratatoskr will submit it when online."
-                                },
+                            message = "Safely queued. Ratatoskr will submit it when online.",
                         )
                     onCommitted(result.value)
-                    if (!isFile) {
-                        // The capture is already durable, so a scheduling failure is retried by the next worker pass.
-                        runCatching { scheduler.schedule(result.value.nextEligibleAt) }.onFailure { }
-                    }
+                    // The capture is already durable, so a scheduling failure is retried by the next worker pass.
+                    runCatching { scheduler.schedule(result.value.nextEligibleAt) }.onFailure { }
                 }
             }
         }
@@ -168,7 +161,7 @@ class ShareStagingStore(
                     originalText = originalText,
                     url = url,
                     canSubmit = access == ShareSubmissionAccess.Available,
-                    message = access.message(),
+                    message = access.message("URL capture is unavailable for this Platform session."),
                 )
             is ShareIntake.UnsupportedText ->
                 ShareStagingState.Ready(
@@ -182,21 +175,17 @@ class ShareStagingStore(
                     originalText = displayName,
                     url = null,
                     canSubmit = access == ShareSubmissionAccess.Available,
-                    message =
-                        if (access == ShareSubmissionAccess.Available) {
-                            "File submission is integration pending; the queued file stays local."
-                        } else {
-                            access.message()
-                        },
+                    message = access.message("This Ratatoskr server does not take files, so this PDF cannot be saved."),
                     file = this,
                 )
         }
 
-    private fun ShareSubmissionAccess.message(): String? =
+    private fun ShareSubmissionAccess.message(unavailable: String): String? =
         when (this) {
             ShareSubmissionAccess.Available -> null
             ShareSubmissionAccess.PairingRequired -> "Pair this device before submitting."
-            ShareSubmissionAccess.CapabilityUnavailable ->
-                "URL capture is unavailable for this Platform session."
+            ShareSubmissionAccess.ServerNotReached ->
+                "Ratatoskr has not reached your server yet. Try again when it answers."
+            ShareSubmissionAccess.CapabilityUnavailable -> unavailable
         }
 }

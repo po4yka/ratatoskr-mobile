@@ -41,8 +41,8 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
   route has no screen, and a change appears only after Platform confirmed it.
 - **Library disclosure across accounts:** clear tags, collections, the open analysis, and the last
   search when the pairing ends.
-- **Android intent injection:** export only the documented `ACTION_SEND` surface for `text/plain`, PDF,
-  JPEG and PNG; bound payload bytes; accept exactly one HTTP(S) URL or one granted file; route internal status intents explicitly and
+- **Android intent injection:** export only the documented `ACTION_SEND` surface for `text/plain` and
+  PDF; bound payload bytes; accept exactly one HTTP(S) URL or one granted file; route internal status intents explicitly and
   validate the canonical operation UUID before any authenticated fetch.
 - **Duplicate/external write surprise:** idempotency plus explicit mode/confirmation and truthful partial results.
 - **Stale/replayed GitHub consent:** bind one pending track/star confirmation to immutable target,

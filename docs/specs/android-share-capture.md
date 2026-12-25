@@ -5,8 +5,7 @@ sees it as the Ratatoskr entry in the Android share sheet.
 
 ## What is accepted
 
-- The app registers `ACTION_SEND` for `text/plain`, `application/pdf`, `image/jpeg` and `image/png`. It
-  reads only the intent that was just delivered.
+- The app registers `ACTION_SEND` for `text/plain` and `application/pdf`. It reads only the intent that was just delivered.
 - One share holds at most one HTTP(S) URL or one file.
 - Shared text comes from `EXTRA_TEXT` and is at most 100,000 bytes. It must contain exactly one absolute
   HTTP(S) URL to be submittable. Trailing punctuation is not part of the URL.
@@ -14,7 +13,8 @@ sees it as the Ratatoskr entry in the Android share sheet.
   never treated as content from the server. A title that the source app sends in its own field is not read.
 - Text without a URL is shown with "Platform does not currently accept plain text captures." It cannot be
   submitted, and no queue record is created.
-- A file arrives as a `content://` URI with a read grant. PDF, JPEG, PNG and plain-text files are accepted.
+- A file arrives as a `content://` URI with a read grant. Only a PDF is accepted. Another app can still start
+  this one by name with an image or a text file; each is refused with its own sentence.
 - These are refused with a safe message and no queue record: an unsupported action or type, missing
   content, text or a file over its limit, a scheme other than HTTP(S), several URLs or files, a URL
   together with a file, a missing or unreadable grant, and a file whose bytes do not match its type.
@@ -27,9 +27,9 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/share/AndroidShar
 - The file is copied into the app's private no-backup storage before the review screen opens. After the
   copy, successful or not, the app gives the read grant back.
 - The copy goes to a `.partial` file and is renamed only when it is complete.
-- The type that the provider reports must equal the declared type, and the first bytes must match: `%PDF-`
-  for PDF, the JPEG and PNG signatures, and no NUL byte in the first 16 bytes for plain text.
-- A file is at most 100 MiB. Staging holds at most 512 MiB and 64 files. Beyond that the share is refused.
+- The type that the provider reports must equal the declared type, and `%PDF-` must lie
+  in the first 1024 bytes.
+- A file is 1 byte to 52,428,800 bytes. An empty file and one that is too large get different sentences. Staging holds at most 512 MiB and 64 files. Beyond that the share is refused.
 - Symbolic links in the staging folder are refused.
 - The staged file gets an opaque id, its exact size and a SHA-256 digest. The display name loses its path
   and control characters, is cut to 255 characters, and falls back to `shared-file`.
@@ -41,16 +41,16 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/share/AndroidStag
 - The review screen shows the URL or the file with its name, type and size, the original text, the current
   state and its reason, and the actions to confirm and to cancel. Notes, tags and collections are not
   offered, because the pinned Platform contract has no field for them.
-- Confirmation needs a paired device and a current `content.submit` capability. This holds for files too.
-  Otherwise the screen says "Pair this device before submitting." or "URL capture is unavailable for this
-  Platform session."
+- Confirmation needs a paired device and a current capability: `content.submit` for a URL,
+  `content.submit_file` for a file. Otherwise the screen offers no confirmation and gives the reason: "Pair this
+  device before submitting.", "URL capture is unavailable for this Platform session.", or "This Ratatoskr server
+  does not take files, so this PDF cannot be saved." While the capabilities are not known, it says that the
+  server was not reached.
 - Confirmation commits one queue record with the source `android_share_target`, the current owner and a
   stable idempotency key. Only after the commit does the screen report it as queued and ask for background
   work.
-- A URL then shows "Safely queued. Ratatoskr will submit it when online." The record survives the end of
+- A URL or a file then shows "Safely queued. Ratatoskr will submit it when online." The record survives the end of
   the activity or the process.
-- A file shows "Safely queued locally. File submission is integration pending." Queuing a file does not
-  schedule a submission, and the app never claims that Platform accepted it.
 - If the commit fails, the screen says "The capture could not be queued safely." and nothing is scheduled.
 - Cancel creates no record and deletes only the staged file of this share.
 
@@ -68,13 +68,10 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/share/ShareStagin
   retried by the worker or by the shared code.
 - When refresh and device recovery prove that the device was revoked, the app cancels its work and erases
   all local data. It does not retry authorization in a loop. See `device-identity.md`.
-- File upload has its own job, `ratatoskr-file-upload:<key>`. It needs a network, a battery that is not low
-  and storage that is not low, keeps an existing job, and does nothing if local data was erased after it
-  was created. No production code schedules it while file submission is integration pending. See
-  `mobile-file-transfer-lifecycle.md`.
+- The same job sends links and files. When WorkManager stops it, the next run continues the upload from the
+  stored checkpoint. See `mobile-file-transfer-lifecycle.md`.
 
-Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionWorkerTest.kt`,
-`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/transfer/FileUploadWorkerTest.kt`.
+Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionWorkerTest.kt`.
 
 ## Notifications
 

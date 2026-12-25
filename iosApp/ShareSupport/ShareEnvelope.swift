@@ -7,6 +7,18 @@ enum ShareIntake: Equatable, Sendable {
   case text(originalText: String)
 }
 
+/// The one kind of file that Platform takes as a capture. The app checks the same limits again.
+enum SharedPDF {
+  static let mediaType = "application/pdf"
+  static let maximumBytes: Int64 = 52_428_800
+  static let signatureWindowBytes = 1_024
+
+  /// The signature may follow other bytes, but it must lie within the first 1024 bytes.
+  static func hasSignature(_ head: Data) -> Bool {
+    head.prefix(signatureWindowBytes).range(of: Data("%PDF-".utf8)) != nil
+  }
+}
+
 struct ShareFileCandidate: Equatable, Sendable {
   let sourceURL: URL
   let mediaType: String
@@ -68,6 +80,7 @@ struct ShareEnvelope: Codable, Equatable, Sendable {
 
 enum ShareEnvelopeError: Error, Equatable {
   case invalid
+  case notPDF
   case oversized
   case unavailable
 }
@@ -200,8 +213,8 @@ struct AppGroupEnvelopeStore: Sendable {
     case .file:
       guard envelope.url == nil, let file = envelope.file else { throw ShareEnvelopeError.invalid }
       guard
-        file.sizeBytes > 0, file.sizeBytes <= 100 * 1_024 * 1_024,
-        Self.supportedFileTypes.contains(file.mediaType),
+        file.sizeBytes > 0, file.sizeBytes <= SharedPDF.maximumBytes,
+        file.mediaType == SharedPDF.mediaType,
         file.sha256Hex.count == 64,
         file.sha256Hex.allSatisfy({ $0.isHexDigit && !$0.isUppercase }),
         !file.displayName.isEmpty, file.displayName.utf8.count <= 255
@@ -211,20 +224,16 @@ struct AppGroupEnvelopeStore: Sendable {
 
   private static let maximumInputBytes = 100_000
   private static let maximumEnvelopeBytes = 128 * 1024
-  private static let supportedFileTypes: Set<String> = [
-    "application/pdf", "image/jpeg", "image/png", "text/plain",
-  ]
 }
 
 struct AppGroupArtifactStore: Sendable {
   let rootURL: URL
 
   func stage(_ candidate: ShareFileCandidate, artifactID: UUID) throws -> ShareFileDescriptor {
-    let maximumBytes: Int64 = 100 * 1_024 * 1_024
     guard
       candidate.sourceURL.isFileURL,
-      candidate.sizeBytes > 0, candidate.sizeBytes <= maximumBytes,
-      Self.supportedTypes.contains(candidate.mediaType)
+      candidate.sizeBytes > 0, candidate.sizeBytes <= SharedPDF.maximumBytes,
+      candidate.mediaType == SharedPDF.mediaType
     else { throw ShareEnvelopeError.invalid }
     do {
       let values = try candidate.sourceURL.resourceValues(
@@ -286,21 +295,21 @@ struct AppGroupArtifactStore: Sendable {
       }
       var digest = SHA256()
       var copied: Int64 = 0
-      var evidence = Data()
+      var head = Data()
       while let chunk = try input.read(upToCount: 64 * 1_024), !chunk.isEmpty {
         copied += Int64(chunk.count)
-        guard copied <= maximumBytes else { throw ShareEnvelopeError.oversized }
+        guard copied <= SharedPDF.maximumBytes else { throw ShareEnvelopeError.oversized }
         guard existingBytes + copied <= Self.maximumStagedBytes else {
           throw ShareEnvelopeError.oversized
         }
-        if evidence.count < 16 { evidence.append(chunk.prefix(16 - evidence.count)) }
+        if head.count < SharedPDF.signatureWindowBytes {
+          head.append(chunk.prefix(SharedPDF.signatureWindowBytes - head.count))
+        }
         digest.update(data: chunk)
         try output.write(contentsOf: chunk)
       }
       guard copied == candidate.sizeBytes else { throw ShareEnvelopeError.invalid }
-      guard Self.matchesEvidence(candidate.mediaType, evidence) else {
-        throw ShareEnvelopeError.invalid
-      }
+      guard SharedPDF.hasSignature(head) else { throw ShareEnvelopeError.notPDF }
       try output.synchronize()
       try output.close()
       try FileManager.default.moveItem(at: temporary, to: published)
@@ -334,13 +343,15 @@ struct AppGroupArtifactStore: Sendable {
       let input = try FileHandle(forReadingFrom: url)
       defer { try? input.close() }
       var digest = SHA256()
-      var evidence = Data()
+      var head = Data()
       while let chunk = try input.read(upToCount: 64 * 1_024), !chunk.isEmpty {
-        if evidence.count < 16 { evidence.append(chunk.prefix(16 - evidence.count)) }
+        if head.count < SharedPDF.signatureWindowBytes {
+          head.append(chunk.prefix(SharedPDF.signatureWindowBytes - head.count))
+        }
         digest.update(data: chunk)
       }
       let hex = digest.finalize().map { String(format: "%02x", $0) }.joined()
-      return hex == descriptor.sha256Hex && Self.matchesEvidence(descriptor.mediaType, evidence)
+      return hex == descriptor.sha256Hex && SharedPDF.hasSignature(head)
     } catch {
       return false
     }
@@ -353,20 +364,6 @@ struct AppGroupArtifactStore: Sendable {
     return String((name.isEmpty ? "shared-file" : name).prefix(255))
   }
 
-  private static func matchesEvidence(_ mediaType: String, _ bytes: Data) -> Bool {
-    switch mediaType {
-    case "application/pdf": return bytes.starts(with: Data("%PDF-".utf8))
-    case "image/jpeg": return bytes.starts(with: Data([0xff, 0xd8, 0xff]))
-    case "image/png":
-      return bytes.starts(with: Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-    case "text/plain": return !bytes.contains(0)
-    default: return false
-    }
-  }
-
-  private static let supportedTypes: Set<String> = [
-    "application/pdf", "image/jpeg", "image/png", "text/plain",
-  ]
   private static let maximumStagedBytes: Int64 = 512 * 1_024 * 1_024
   private static let maximumArtifactCount = 64
 }

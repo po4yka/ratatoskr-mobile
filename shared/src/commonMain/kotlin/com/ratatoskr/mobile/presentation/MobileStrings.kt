@@ -35,6 +35,17 @@ enum class MobileStringKey {
     NotificationsPairDevice,
     RepositoryOpening,
     Back,
+    UnsentTitle,
+    UnsentWaiting,
+    UnsentSending,
+    UnsentRetrying,
+    UnsentServerStorageFull,
+    UnsentPairingRequired,
+    UnsentTooLarge,
+    UnsentUnsupportedFile,
+    UnsentLocalFile,
+    UnsentRefused,
+    UnsentGaveUp,
     OperationOpenAnalysis,
     OperationCancelAction,
     OperationCancelExplanation,
@@ -155,6 +166,18 @@ object MobileStrings {
             MobileStringKey.NotificationsPairDevice -> "Pair this device to configure notifications."
             MobileStringKey.RepositoryOpening -> "Opening repository…"
             MobileStringKey.Back -> "Back"
+            MobileStringKey.UnsentTitle -> "Not sent yet"
+            MobileStringKey.UnsentWaiting -> "Waits on this device."
+            MobileStringKey.UnsentSending -> "Is being sent."
+            MobileStringKey.UnsentRetrying -> "Could not be sent. Ratatoskr tries again."
+            MobileStringKey.UnsentServerStorageFull ->
+                "Your server has no room for this file now. Ratatoskr tries again later."
+            MobileStringKey.UnsentPairingRequired -> "Pair this device to send it."
+            MobileStringKey.UnsentTooLarge -> "Your server refused it: the file is too large."
+            MobileStringKey.UnsentUnsupportedFile -> "Your server refused it: only a PDF file can be saved."
+            MobileStringKey.UnsentLocalFile -> "The copy on this device is missing or changed. Share the file again."
+            MobileStringKey.UnsentRefused -> "Your server refused it."
+            MobileStringKey.UnsentGaveUp -> "Could not be sent after many attempts. Share it again."
             MobileStringKey.OperationOpenAnalysis -> "Open the analysis"
             MobileStringKey.OperationCancelAction -> "Stop the operation"
             MobileStringKey.OperationCancelExplanation ->
@@ -272,6 +295,19 @@ object MobileStrings {
             MobileStringKey.NotificationsPairDevice -> "Подключите устройство, чтобы настроить уведомления."
             MobileStringKey.RepositoryOpening -> "Репозиторий открывается…"
             MobileStringKey.Back -> "Назад"
+            MobileStringKey.UnsentTitle -> "Ещё не отправлено"
+            MobileStringKey.UnsentWaiting -> "Ждёт на этом устройстве."
+            MobileStringKey.UnsentSending -> "Отправляется."
+            MobileStringKey.UnsentRetrying -> "Не удалось отправить. Ratatoskr повторит попытку."
+            MobileStringKey.UnsentServerStorageFull ->
+                "На сервере сейчас нет места для этого файла. Ratatoskr повторит попытку позже."
+            MobileStringKey.UnsentPairingRequired -> "Подключите устройство, чтобы отправить."
+            MobileStringKey.UnsentTooLarge -> "Сервер отказал: файл слишком большой."
+            MobileStringKey.UnsentUnsupportedFile -> "Сервер отказал: сохранить можно только файл PDF."
+            MobileStringKey.UnsentLocalFile ->
+                "Копия на этом устройстве пропала или изменилась. Поделитесь файлом ещё раз."
+            MobileStringKey.UnsentRefused -> "Сервер отказал."
+            MobileStringKey.UnsentGaveUp -> "Не удалось отправить после многих попыток. Поделитесь ещё раз."
             MobileStringKey.OperationOpenAnalysis -> "Открыть анализ"
             MobileStringKey.OperationCancelAction -> "Остановить операцию"
             MobileStringKey.OperationCancelExplanation ->

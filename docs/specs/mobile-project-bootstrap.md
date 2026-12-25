@@ -64,4 +64,3 @@ The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no pr
 
 - An emulator, a simulator and the test receiver are named as such. Their reports are never described as proof for
   the live Platform, a physical device, guaranteed background execution, a provider, signing or a store.
-- Live file upload stays marked as integration pending while Platform has no public receipt route.

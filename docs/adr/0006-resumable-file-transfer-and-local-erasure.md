@@ -7,16 +7,15 @@
 
 Ratatoskr must retain an explicitly shared file across process death, upload it without loading the
 whole file, obey mobile background limits, and remove every account-scoped local copy after proven
-device revocation or confirmed clear-data. The pinned Platform OpenAPI does not yet publish the
-authorized receipt-session binding. The canonical `ratatoskr-contracts` transfer schemas describe
-the digest-first receiver protocol, but they do not authorize the mobile app to call an internal
-receiver directly.
+device revocation or confirmed clear-data. The pinned Platform OpenAPI publishes
+the file capture routes. Their bodies are the canonical `ratatoskr-contracts` transfer schemas, which
+describe the digest-first receiver protocol.
 
 ## Decision
 
-Shared KMP owns generated transfer DTOs, declaration/chunk arithmetic, resumable state, queue and
-receipt transactions, retention/scheduling decisions, erasure coordination, usage UDF, and shared
-Compose presentation. A receiver receipt is not Platform acceptance: staged bytes remain referenced
+Shared KMP owns generated transfer DTOs, declaration/chunk arithmetic, resumable state, queue
+transactions, the upload itself, retention decisions, erasure coordination, usage UDF, and shared
+Compose presentation. A stored chunk is not Platform acceptance: staged bytes remain referenced
 until the capture operation is durably bound.
 
 Native code owns external file authority, protected staging, streamed hashing/copying, filesystem
@@ -25,14 +24,14 @@ startup erase barriers. Android copies one grant-bounded `content://` item to `n
 The iOS extension only parses, publishes to its protected App Group, and completes; the main app
 imports into private Application Support before queue commit.
 
-Limits are 100 MiB per file and 512 MiB/64 artifacts. Temporary/orphan files become eligible after
-24 hours and terminal failures after seven days. Referenced, queued, uploading, uncertain, or
-receipt-pending bytes are never capacity eviction candidates; admission fails instead.
+Only a PDF is taken. Limits are 52,428,800 bytes per file, as in the Platform contract, and 512 MiB/64 artifacts. Temporary/orphan files become eligible after
+24 hours and terminal failures after seven days. Referenced, queued, uploading, or uncertain
+bytes are never capacity eviction candidates; admission fails instead.
 
-Android file work requires connected, battery-not-low, and storage-not-low constraints and carries
-only an opaque queue key plus erase generation. iOS uses `BGProcessingTaskRequest`, network,
-external power above 32 MiB, Low Power Mode deferral, checkpoint-preserving expiration, and
-foreground repair. Durable Room state remains authoritative.
+A file is sent by the same background work as a link, WorkManager on Android and the refresh task on
+iOS, and in the foreground. A separate job with battery, storage or power constraints would only delay
+a file of at most 50 MiB, and the stored checkpoint already lets a run that the system stops continue.
+Durable Room state remains authoritative.
 
 Proven revocation and confirmed clear-data atomically write an erase marker/generation, cancel work
 and notifications, clear secure credentials, close and remove Room/WAL/SHM, remove only registered
@@ -41,9 +40,8 @@ Startup resumes a marker before opening queue or identity stores. Local sign-out
 credential-only. A completed wipe leaves the current process fail-closed with its queue handle
 closed and a restart-required message; only a fresh process may open empty stores and pair again.
 
-Production file submission is `IntegrationPending` and sends no bytes until a workspace change pins
-a public Platform capability and authorized receipt binding. Contract-fixture receiver tests prove
-the protocol, not a live service.
+A file is offered and sent only while the capability document has `content.submit_file`. Tests with a
+synthetic server prove the protocol, not a live service.
 
 ## Consequences
 

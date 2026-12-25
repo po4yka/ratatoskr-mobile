@@ -53,6 +53,22 @@ class OperationStatusUiTest {
     }
 
     @Test
+    fun captures_without_an_operation_are_listed_with_their_reason() {
+        compose.setContent {
+            OperationListSurface(
+                state = OperationListState.Empty,
+                unsent = listOf(UnsentCapture("local-1", "paper.pdf", UnsentReason.ServerStorageFull)),
+                onRefresh = {},
+                onOpen = {},
+            )
+        }
+
+        compose.onNodeWithText("Not sent yet").assertIsDisplayed()
+        compose.onNodeWithText("paper.pdf").assertIsDisplayed()
+        compose.onNodeWithText("no room", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun offline_list_retains_stale_context() {
         var state: OperationListState by
             mutableStateOf(OperationListState.Content(listOf(operation("stale", OperationStatus.RUNNING))))

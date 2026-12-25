@@ -13,10 +13,10 @@ paired session has a fresh `content.submit` capability. The worker consumes auth
 Keystore-backed storage and derives payload, idempotency, retry time, and operation binding from the
 queue. The Activity is not a source of background truth.
 
-File adapters accept one reviewed MIME type, copy and hash while external authority is valid, and
-hand only an opaque staged ID to shared KMP. The shared coordinator uses the pinned digest-first
-contract through `BlobReceiptTransport`; production is `IntegrationPending` and never guesses an
-internal endpoint. WorkManager/BGProcessing carry wake metadata only and re-read durable queue state.
+File adapters accept one PDF, copy and hash while external authority is valid, and
+hand only an opaque staged ID to shared KMP. The shared upload uses the public
+`/v1/captures/files` routes while `content.submit_file` is current. The WorkManager job and the iOS refresh task carry
+wake metadata only and re-read durable queue state.
 
 Generic notifications contain no capture content. Their immutable explicit intent contains only a
 validated operation UUID and routes into shared operation detail; the authenticated Platform read

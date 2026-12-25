@@ -18,16 +18,14 @@ class ArtifactRetentionPolicyTest {
                 item("failed-old", 40, ArtifactRetentionState.TerminalFailure, terminalAt = NOW - 8.days),
                 item("orphan-old", 50, ArtifactRetentionState.Orphan, createdAt = NOW - 25.hours),
                 item("queued", 60, ArtifactRetentionState.Queued, referenced = true),
-                item("receipt", 70, ArtifactRetentionState.ReceiptPending, referenced = true),
                 item("accepted-referenced", 80, ArtifactRetentionState.Accepted, referenced = true),
             )
 
         val decision = ArtifactRetentionPolicy().cleanup(inventory, NOW)
 
         assertEquals(setOf("accepted", "cancelled", "temp-old", "failed-old", "orphan-old"), decision.deleteArtifactIds)
-        assertEquals(360, decision.usage.totalBytes)
+        assertEquals(290, decision.usage.totalBytes)
         assertEquals(60, decision.usage.queuedBytes)
-        assertEquals(70, decision.usage.receiptPendingBytes)
         assertEquals(150, decision.usage.reclaimableBytes)
     }
 

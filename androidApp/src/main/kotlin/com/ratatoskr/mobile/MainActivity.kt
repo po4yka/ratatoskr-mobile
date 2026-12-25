@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
                             is AndroidStagingResult.Rejected ->
                                 Rejected(
                                     when (staged.failure) {
+                                        AndroidStagingFailure.Empty -> ShareIntakeRejection.EmptyFile
                                         AndroidStagingFailure.Oversized -> ShareIntakeRejection.OversizedFile
                                         AndroidStagingFailure.CapacityExceeded ->
                                             ShareIntakeRejection.StorageCapacityExceeded

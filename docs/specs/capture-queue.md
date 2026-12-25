@@ -19,8 +19,8 @@ surfaces write to it, and the submission and status workers read from it. Only t
 | Text note | not empty, at most 102,400 bytes |
 | Staged file id | 1 to 128 letters, digits, `-`, `_` or `.`; starts with a letter or digit; no `..` |
 | File display name | not blank, at most 255 characters |
-| File media type | contains exactly one `/` |
-| File size | 1 byte to 100 MiB |
+| File media type | `application/pdf` |
+| File size | 1 byte to 52,428,800 bytes |
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/capture/CaptureModelsTest.kt`.
 
@@ -57,6 +57,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueIdem
 - A source lane is one owner plus one source. Only the oldest unfinished record of a lane can be claimed,
   so a later record never passes its predecessor. An `Accepted` or `Tracking` record is still unfinished:
   the next capture in the lane waits until the operation ends.
+- A claim names the kinds of capture that Platform takes now. A record of another kind is passed over, so a file
+  without its capability does not block the links of its lane.
 - A lane that waits does not block another lane.
 - Among the ready lane heads the queue takes the earliest next eligible time, then the earliest creation
   time, then the lowest local id.
@@ -70,9 +72,9 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueOrde
 
 ## Failures and retries
 
-- `Connectivity`, `ServerUnavailable` and `RateLimited` are retried.
+- `Connectivity`, `ServerUnavailable`, `ServerStorageFull` and `RateLimited` are retried.
 - `Authentication` moves the record to `AuthRequired` and does not count as an attempt.
-- `Validation`, `Policy`, `Size`, `LocalFile` and `InvalidResponse` are permanent.
+- `Validation`, `Policy`, `Size`, `UnsupportedFile`, `LocalFile` and `InvalidResponse` are permanent.
 - The attempt count and the next eligible time are stored in the same transaction as the failure.
 - The delay ceiling starts at 30 seconds and doubles up to 6 hours. The delay is a random point between
   half the ceiling and the ceiling.
@@ -89,7 +91,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTes
 
 - Every automatic submission starts with a claim. It ends with a recorded acceptance or a classified
   failure before other work in the lane can start.
-- The request is `POST /v1/captures` with the stored URL and the stored key in the `Idempotency-Key`
+- The request for a link is `POST /v1/captures` with the stored URL and the stored key in the `Idempotency-Key`
   header. After an uncertain result the next attempt sends the same body and the same key. The app never
   creates a replacement capture.
 - A `401` causes one session refresh and one more request.
@@ -105,10 +107,9 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTes
 | no answer | `Connectivity` |
 | anything else | `InvalidResponse` |
 
-- A drain runs only for a paired session with a current `content.submit` capability. It makes at most 8
+- A file goes through the upload in `mobile-file-transfer-lifecycle.md`, which has its own table of answers.
+- A drain runs only for a paired session, and only for the kinds that have a current capability. It makes at most 8
   submissions and 8 operation refreshes, and stops submitting after the first retryable failure.
-- Known defect: the drain also claims staged-file records. They have no URL, so it records `Validation`
-  and they end as `PermanentFailure`.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionCoordinatorTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/PlatformCaptureApiTest.kt`.
@@ -153,12 +154,11 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueReso
 
 ## Staged files
 
-- A file record binds at most one upload checkpoint and one verified receipt to its existing identity.
-  An interruption, a new upload session or a restart never creates a replacement capture and never lets a
-  later record pass the file.
-- A checkpoint must match the record's local id, key, size and media type, and a receipt must match the
-  digest, media type and length of the checkpoint. Otherwise the result is `TransferIdentityMismatch`.
-- The local bytes become reclaimable only when the record has both a receipt and an operation id.
+- A file record binds at most one upload checkpoint to its existing identity. An interruption, a new upload
+  session or a restart never creates a replacement capture.
+- Only the holder of the claim can store a checkpoint, and storing it renews the lease. The checkpoint must match
+  the record's local id, key, size and media type. Otherwise the result is `TransferIdentityMismatch`.
+- The local bytes become reclaimable when the record has an operation id or has failed for good.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/StagedFileQueueTest.kt`.
 

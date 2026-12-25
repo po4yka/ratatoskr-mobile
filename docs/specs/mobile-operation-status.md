@@ -15,6 +15,18 @@ notifications about completion. The screens are shared by Android and iOS.
 - When a refresh finds no connection, the screen shows "Offline" and keeps the rows of the last good answer
   under "Last known status". They are never presented as current.
 
+## Captures that are not sent yet
+
+- Above the list, "Not sent yet" shows the captures of the paired account that have no operation: the URL or the
+  file name, and one sentence about their state, in English or Russian.
+- The sentences tell apart: waiting, being sent, retrying, no room on the server, pairing required, too large,
+  not a PDF, a missing or changed local copy, refused, and given up after the last attempt.
+- A capture that failed for good leaves this section 7 days after the failure.
+- The section is read from the queue on this device, so it is also there without a connection.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/UnsentCapturesTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusUiTest.kt`.
+
 ## Operation detail
 
 - The detail comes from `GET /v1/operations/{id}`. It shows the status, the stage, the progress, and the

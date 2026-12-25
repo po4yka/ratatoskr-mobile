@@ -110,7 +110,10 @@ sealed interface OperationDetailState {
 class OperationListStore(
     private val repository: OperationStatusRepository,
     private val scope: CoroutineScope,
+    private val loadUnsent: suspend () -> List<UnsentCapture> = { emptyList() },
 ) {
+    private val mutableUnsent = MutableStateFlow<List<UnsentCapture>>(emptyList())
+    val unsent: StateFlow<List<UnsentCapture>> = mutableUnsent.asStateFlow()
     private val mutableState = MutableStateFlow<OperationListState>(OperationListState.Idle)
     val state: StateFlow<OperationListState> = mutableState.asStateFlow()
 
@@ -118,6 +121,7 @@ class OperationListStore(
         if (mutableState.value == OperationListState.Loading) return
         mutableState.value = OperationListState.Loading
         scope.launch {
+            mutableUnsent.value = loadUnsent()
             mutableState.value =
                 when (val result = repository.list()) {
                     is OperationRepositoryResult.Success -> {

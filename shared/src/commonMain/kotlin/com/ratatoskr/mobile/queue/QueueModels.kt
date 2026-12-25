@@ -3,10 +3,11 @@ package com.ratatoskr.mobile.queue
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureCodec
+import com.ratatoskr.mobile.capture.CaptureFile
 import com.ratatoskr.mobile.capture.CaptureOwner
+import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.capture.CaptureRequest
 import com.ratatoskr.mobile.transfer.UploadCheckpoint
-import com.ratatoskr.mobile.transfer.generated.TransferBlobRef
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -40,6 +41,8 @@ enum class QueueFailure {
     Policy,
     Size,
     LocalFile,
+    UnsupportedFile,
+    ServerStorageFull,
     InvalidResponse,
 }
 
@@ -120,10 +123,24 @@ data class QueueRecord(
     val operationId: String? = null,
     val conflictingOperationId: String? = null,
     val projection: OperationProjection? = null,
+    val failedAt: Instant? = null,
     @Transient val uploadCheckpoint: UploadCheckpoint? = null,
-    @Transient val uploadReceipt: TransferBlobRef? = null,
-    @Transient val stagedArtifactReclaimable: Boolean = false,
-)
+) {
+    /**
+     * An accepted operation has the whole file. A capture that failed for good keeps it for the
+     * retention time, which starts at [failedAt].
+     */
+    val stagedArtifactReclaimable: Boolean
+        get() =
+            request.payload is CapturePayload.FileReference &&
+                (operationId != null || state == QueueState.PermanentFailure || state == QueueState.Cancelled)
+}
+
+/** What a capture sends. Platform offers the two on their own, so the queue can take one without the other. */
+enum class CaptureKind {
+    Link,
+    File,
+}
 
 data class QueueClaim(
     val record: QueueRecord,
@@ -135,7 +152,7 @@ data class QueueLimits(
     val maxInlinePayloadBytes: Int = 10 * 1024 * 1024,
     val maxTextBytes: Int = 100 * 1024,
     val maxUrlLength: Int = 2048,
-    val maxStagedFileBytes: Long = 100L * 1024L * 1024L,
+    val maxStagedFileBytes: Long = CaptureFile.MAX_BYTES,
     val maxAttempts: Int = 12,
 )
 
@@ -183,6 +200,7 @@ class BackoffPolicy(
                 QueueFailure.Connectivity,
                 QueueFailure.ServerUnavailable,
                 QueueFailure.RateLimited,
+                QueueFailure.ServerStorageFull,
             )
     }
 }
@@ -299,16 +317,25 @@ class CaptureQueue(
             persistence.transaction { records().toList() }
         }
 
+    /**
+     * Keeps what the server has of the file, and renews the claim. An upload may take longer than one
+     * lease, and nothing else may send the same capture while it runs.
+     */
     suspend fun recordUploadCheckpoint(
         localId: String,
+        claimToken: String,
         checkpoint: UploadCheckpoint,
+        leaseDuration: Duration,
     ): QueueResult<QueueRecord> =
         mutex.withLock {
             persistence.transaction {
                 val current =
                     records().firstOrNull { it.localId == localId }
                         ?: return@transaction QueueResult.Failure(QueueRejection.NotFound)
-                val file = current.request.payload as? com.ratatoskr.mobile.capture.CapturePayload.FileReference
+                if (current.state != QueueState.InFlight || current.claimToken != claimToken) {
+                    return@transaction QueueResult.Failure(QueueRejection.StaleClaim)
+                }
+                val file = current.request.payload as? CapturePayload.FileReference
                 if (
                     file == null ||
                     checkpoint.captureLocalId != current.localId ||
@@ -318,35 +345,10 @@ class CaptureQueue(
                 ) {
                     return@transaction QueueResult.Failure(QueueRejection.TransferIdentityMismatch)
                 }
-                val updated = current.copy(uploadCheckpoint = checkpoint)
-                update(updated)
-                QueueResult.Success(updated)
-            }
-        }
-
-    suspend fun recordUploadReceipt(
-        localId: String,
-        receipt: TransferBlobRef,
-    ): QueueResult<QueueRecord> =
-        mutex.withLock {
-            persistence.transaction {
-                val current =
-                    records().firstOrNull { it.localId == localId }
-                        ?: return@transaction QueueResult.Failure(QueueRejection.NotFound)
-                val declaration =
-                    current.uploadCheckpoint?.declaration
-                        ?: return@transaction QueueResult.Failure(QueueRejection.TransferIdentityMismatch)
-                if (
-                    receipt.digest != declaration.digest ||
-                    receipt.mediaType != declaration.mediaType ||
-                    receipt.lengthBytes != declaration.declaredSizeBytes
-                ) {
-                    return@transaction QueueResult.Failure(QueueRejection.TransferIdentityMismatch)
-                }
                 val updated =
                     current.copy(
-                        uploadReceipt = receipt,
-                        stagedArtifactReclaimable = current.operationId != null,
+                        uploadCheckpoint = checkpoint,
+                        leaseExpiresAt = clock.now() + leaseDuration,
                     )
                 update(updated)
                 QueueResult.Success(updated)
@@ -385,16 +387,35 @@ class CaptureQueue(
             }
         }
 
-    suspend fun nextWakeAt(owner: CaptureOwner): Instant? =
+    /** The captures of this account that no operation has yet, the oldest first. */
+    suspend fun unsent(owner: CaptureOwner): List<QueueRecord> =
         mutex.withLock {
             persistence.transaction {
-                records().ownerLaneHeads(owner).mapNotNull { it.submissionWakeAt() }.minOrNull()
+                records()
+                    .filter { it.request.owner == owner && it.operationId == null && it.state != QueueState.Cancelled }
+                    .sortedWith(compareBy<QueueRecord> { it.request.createdAt }.thenBy { it.localId })
+            }
+        }
+
+    /** [kinds] is what Platform takes now. Another capture waits, so it asks for no wake. */
+    suspend fun nextWakeAt(
+        owner: CaptureOwner,
+        kinds: Set<CaptureKind> = CaptureKind.entries.toSet(),
+    ): Instant? =
+        mutex.withLock {
+            persistence.transaction {
+                records()
+                    .filter { it.request.kind in kinds }
+                    .ownerLaneHeads(owner)
+                    .mapNotNull { it.submissionWakeAt() }
+                    .minOrNull()
             }
         }
 
     suspend fun claimReady(
         owner: CaptureOwner,
         leaseDuration: Duration,
+        kinds: Set<CaptureKind> = CaptureKind.entries.toSet(),
     ): QueueClaim? =
         mutex.withLock {
             if (leaseDuration <= Duration.ZERO) return@withLock null
@@ -411,6 +432,8 @@ class CaptureQueue(
                 val laneHeads =
                     ownerRecords
                         .filterNot { it.state.isTerminalQueueState() }
+                        // A capture that Platform cannot take now does not hold back the ones behind it.
+                        .filter { it.request.kind in kinds }
                         .groupBy { it.request.source }
                         .values
                         .mapNotNull { lane -> lane.minByOrNull { it.sourceSequence } }
@@ -479,6 +502,7 @@ class CaptureQueue(
                         claimToken = null,
                         leaseExpiresAt = null,
                         failure = failure,
+                        failedAt = clock.now().takeIf { state == QueueState.PermanentFailure },
                     )
                 update(updated)
                 QueueResult.Success(updated)
@@ -503,7 +527,6 @@ class CaptureQueue(
                                 leaseExpiresAt = null,
                                 failure = null,
                                 operationId = operationId,
-                                stagedArtifactReclaimable = current.uploadReceipt != null,
                             )
                         operationId -> return@transaction QueueResult.Success(current)
                         else ->
@@ -596,9 +619,12 @@ private fun OperationStatus.isTerminalOperationStatus(): Boolean =
         this == OperationStatus.FAILED ||
         this == OperationStatus.CANCELLED
 
+val CaptureRequest.kind: CaptureKind
+    get() = if (payload is CapturePayload.FileReference) CaptureKind.File else CaptureKind.Link
+
 private fun CaptureRequest.inlinePayloadBytes(): Int =
     when (val value = payload) {
-        is com.ratatoskr.mobile.capture.CapturePayload.Url -> value.value.encodeToByteArray().size
-        is com.ratatoskr.mobile.capture.CapturePayload.TextNote -> value.text.encodeToByteArray().size
-        is com.ratatoskr.mobile.capture.CapturePayload.FileReference -> 0
+        is CapturePayload.Url -> value.value.encodeToByteArray().size
+        is CapturePayload.TextNote -> value.text.encodeToByteArray().size
+        is CapturePayload.FileReference -> 0
     }

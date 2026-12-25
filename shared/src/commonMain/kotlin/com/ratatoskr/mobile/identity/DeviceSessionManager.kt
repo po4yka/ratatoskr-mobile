@@ -74,6 +74,7 @@ enum class MobileCapability(
     val wireName: String,
 ) {
     ContentSubmit("content.submit"),
+    ContentSubmitFile("content.submit_file"),
     VaultSnapshots("vault.snapshots"),
     SocialX("social.x"),
     SocialInstagram("social.instagram"),

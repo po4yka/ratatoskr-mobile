@@ -6,14 +6,14 @@
 > [Project status](#project-status) for what the evidence does not prove. The Android and iOS
 > applications host a shared Compose Multiplatform client. Generated public Platform types back the implemented
 > device-pairing, rotating-session, revocation, and capability-discovery client, plus shared
-> capture models, durable queue persistence, and operation projection. Android URL/file sharing has
+> capture models, durable queue persistence, and operation projection. Android URL/PDF sharing has
 > bounded native `ACTION_SEND` intake, shared Compose staging/status UI, WorkManager wakeups, and
-> privacy-safe operation notifications. iOS URL/text/file sharing has a minimal native Share
+> privacy-safe operation notifications. iOS URL/text/PDF sharing has a minimal native Share
 > Extension, atomic protected App Group handoff, shared Compose confirmation/status, and Room queue
 > submission. The library shows live data only: recent analyses, search, the analysis with its
 > document, favorite, read state, tags and collections. A GitHub repository link opens the live
-> Platform preview with explicitly confirmed metadata/track/star actions. Generated resumable-file behavior and bounded native staging exist, while live
-> file delivery remains visibly integration-pending until Platform publishes a receipt binding.
+> Platform preview with explicitly confirmed metadata/track/star actions. A shared PDF is staged privately and
+> uploaded in resumable chunks to the public file capture routes of Platform.
 > Full-text library search, exact App/Universal Link routing, EN/RU labels, accessible shared
 > controls, and content-free diagnostics are implemented. Completion notifications remain
 > integration-pending because the public contract exposes no subscribe path.
@@ -93,18 +93,16 @@ The app may provide lightweight client metadata, but server-side services remain
 
 ## Android Share Target
 
-The Android app registers `ACTION_SEND` for four MIME types:
+The Android app registers `ACTION_SEND` for two MIME types:
 
 ```text
 text/plain
 application/pdf
-image/jpeg
-image/png
 ```
 
 The implemented Share Target:
 
-1. accepts exactly one bounded `http`/`https` URL or one granted `content://` file, and rejects
+1. accepts exactly one bounded `http`/`https` URL or one granted `content://` PDF, and rejects
    unsupported or ambiguous payloads;
 2. preserves the original shared text for preview without treating it as server content;
 3. presents shared Compose confirmation and persists the capture before scheduling network work;
@@ -112,13 +110,14 @@ The implemented Share Target:
 5. persists the Platform operation ID and shows bounded-polling list/detail status;
 6. routes generic notifications to a validated operation UUID without private content.
 
-A shared file is copied into protected app-owned staging before confirmation, but its delivery stays
-integration-pending. Text without a URL is preview-only. Notes and tags are not offered, because the
+A shared file is copied into protected app-owned staging before confirmation. After it the app uploads the PDF
+in chunks and continues after a lost connection. It is offered only when the server has the
+`content.submit_file` capability. An image and a text file are refused with a sentence. Text without a URL is preview-only. Notes and tags are not offered, because the
 pinned submission contract does not have them, and `ACTION_SEND_MULTIPLE` is not registered.
 
 ## iOS Share Extension
 
-The implemented iOS Share Extension receives one bounded URL, text or file representation and writes a
+The implemented iOS Share Extension receives one bounded URL, text or PDF representation and writes a
 compact capture envelope into the shared app container. A file is copied into the App Group first.
 
 The extension:
@@ -126,7 +125,7 @@ The extension:
 - extracts URLs, text and files through supported item providers;
 - does no network work;
 - saves the request durably before completing;
-- leaves notes, collections and uploads to later contract-backed items;
+- leaves the upload to the main app, and notes and collections to later contract-backed items;
 - makes unavailable or unsupported item representations explicit;
 - never depends on provider cookies from the source app.
 
@@ -172,9 +171,8 @@ Rules:
 - user content is never silently discarded;
 - cancellation is explicit;
 - temporary file copies have clear retention;
-- one explicitly shared PDF, JPEG, PNG, or plain-text file is streamed into protected app-owned
-  staging with bounded retention; resumable delivery remains visibly integration-pending until the
-  public Platform receipt binding exists;
+- one explicitly shared PDF is streamed into protected app-owned staging with bounded
+  retention, and its upload is resumable;
 - app restarts and device reboots do not duplicate accepted operations.
 
 ## Source-specific flows
@@ -318,6 +316,7 @@ A capability set may include:
 
 ```text
 content.submit
+content.submit_file
 github service: repository_preview + repository_actions
 vault.snapshots
 social.x
@@ -404,7 +403,7 @@ capability discovery, bounded capture/queue models, Room KMP persistence, Androi
 offline submission, iOS Share Extension handoff, operation status, generic notifications, live
 recent/read-state library access, strict content routing, the live reader with
 favorite, tags and collections, the GitHub repository preview and confirmed Platform actions, protected file staging,
-resumable contract behavior, bounded retention, native scheduling, replay-safe local erasure,
+resumable PDF upload, bounded retention, native scheduling, replay-safe local erasure,
 ranked library search, exact configured HTTPS routing, truthful notification availability, EN/RU
 labels, accessible shared primitives, content-free diagnostics, and lint/test/build CI exist. Evidence
 covers deterministic transport and queue tests, Android Emulator Keystore/Room/share smoke,
@@ -412,4 +411,4 @@ app-hosted iOS Simulator Keychain, shared tests, and application builds; it does
 Platform pairing/submission/GitHub actions, a physical-device run,
 signing/provisioning, provider integration, Vault completion, deployed App/Universal Link
 association files, APNs/FCM delivery, physical-device queue protection/background/accessibility,
-or a live public file receipt binding.
+or a live file upload.

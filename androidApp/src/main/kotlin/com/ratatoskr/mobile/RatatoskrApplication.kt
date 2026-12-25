@@ -36,6 +36,8 @@ import com.ratatoskr.mobile.operation.OperationDetailStore
 import com.ratatoskr.mobile.operation.OperationListStore
 import com.ratatoskr.mobile.operation.OperationPollingDelay
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
+import com.ratatoskr.mobile.operation.unsentCaptures
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.CaptureQueue
 import com.ratatoskr.mobile.queue.QueueClock
 import com.ratatoskr.mobile.queue.QueueJitter
@@ -57,15 +59,17 @@ import com.ratatoskr.mobile.storage.ClearDataResult
 import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.DeviceAuthorizedRequestExecutor
+import com.ratatoskr.mobile.submission.FileCaptureSubmission
 import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.QueueDrainOutcome
 import com.ratatoskr.mobile.submission.QueueDrainer
 import com.ratatoskr.mobile.submission.QueueDrainerProvider
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.WorkManagerSubmissionScheduler
-import com.ratatoskr.mobile.transfer.FileUploadDrainOutcome
-import com.ratatoskr.mobile.transfer.FileUploadDrainerProvider
-import com.ratatoskr.mobile.transfer.FileUploadWorkScheduler
+import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.submittableKinds
+import com.ratatoskr.mobile.transfer.FileStagedArtifactSource
+import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
@@ -86,17 +90,12 @@ import kotlin.time.Instant
 
 class RatatoskrApplication :
     Application(),
-    QueueDrainerProvider,
-    FileUploadDrainerProvider {
+    QueueDrainerProvider {
     lateinit var container: AndroidApplicationContainer
         private set
 
     override val queueDrainer: QueueDrainer
         get() = container.queueDrainer
-
-    override fun currentEraseGeneration(): String = container.eraseGeneration.current()
-
-    override suspend fun drainFileUpload(opaqueOwnerWorkKey: String): FileUploadDrainOutcome = container.drainFileUpload(opaqueOwnerWorkKey)
 
     override fun onCreate() {
         super.onCreate()
@@ -160,22 +159,14 @@ class AndroidApplicationContainer(
             onProvenRevocation = { eraser.begin("proven_remote_revocation") },
         )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)
-    private val productionShareSubmissionAccess =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            when {
-                identity !is DeviceIdentityState.Paired -> ShareSubmissionAccess.PairingRequired
-                capabilities is CapabilityState.Ready &&
-                    MobileCapability.ContentSubmit.wireName in capabilities.snapshot.names ->
-                    ShareSubmissionAccess.Available
-                else -> ShareSubmissionAccess.CapabilityUnavailable
-            }
-        }.stateIn(
-            scope = appScope,
-            started = SharingStarted.Eagerly,
-            initialValue = ShareSubmissionAccess.PairingRequired,
-        )
-    internal var shareSubmissionAccess: StateFlow<ShareSubmissionAccess> =
-        productionShareSubmissionAccess
+    private val linkAccess = sessions.captureAccess(CaptureKind.Link, appScope)
+    private val fileAccess = sessions.captureAccess(CaptureKind.File, appScope)
+    internal var shareSubmissionAccess: (CaptureKind) -> StateFlow<ShareSubmissionAccess> = { kind ->
+        when (kind) {
+            CaptureKind.Link -> linkAccess
+            CaptureKind.File -> fileAccess
+        }
+    }
     val scheduler = WorkManagerSubmissionScheduler(application)
     val artifactStore =
         AndroidStagedArtifactStore(
@@ -188,7 +179,6 @@ class AndroidApplicationContainer(
     val localStorageStore =
         LocalStorageStore(
             initialUsage = ArtifactRetentionPolicy().usage(runBlocking { artifactLedger.inventory() }),
-            availability = com.ratatoskr.mobile.transfer.FileTransferAvailability.IntegrationPending,
             cleanup = { cleanup.cleanup(clock.now()).usage },
             erasure = { confirmed ->
                 if (!confirmed) {
@@ -212,21 +202,21 @@ class AndroidApplicationContainer(
             scope = appScope,
         )
 
-    suspend fun drainFileUpload(opaqueOwnerWorkKey: String): FileUploadDrainOutcome {
-        val record = queue.inspect(opaqueOwnerWorkKey) ?: return FileUploadDrainOutcome.Complete
-        return if (record.uploadReceipt != null) {
-            FileUploadDrainOutcome.Complete
-        } else {
-            FileUploadDrainOutcome.IntegrationPending
-        }
-    }
-
     private val notifier = createAndroidCaptureStatusNotifier(application)
     private val submission =
         CaptureSubmissionCoordinator(
             queue = queue,
             api = KtorPlatformCaptureApi(client, now = { clock.now() }),
             authorizedRequests = authorizedRequests,
+            files =
+                FileCaptureSubmission(
+                    queue = queue,
+                    transport = {
+                        KtorFileCaptureTransport(client, it.origin, authorizedRequests, now = { clock.now() })
+                    },
+                    artifact = { FileStagedArtifactSource(artifactStore.file(it.stagedFileId), it.mediaType) },
+                    deleteArtifact = { artifactStore.deleteUnreferenced(it) },
+                ),
         )
     private val libraryAccess =
         combine(sessions.state, sessions.capabilities) { identity, capabilities ->
@@ -286,13 +276,12 @@ class AndroidApplicationContainer(
             val paired =
                 sessions.state.value as? DeviceIdentityState.Paired
                     ?: return@QueueDrainer QueueDrainOutcome.AuthRequired
-            if (!sessions.isCapabilityAvailable(MobileCapability.ContentSubmit)) {
-                return@QueueDrainer QueueDrainOutcome.Idle
-            }
+            val kinds = sessions.submittableKinds()
+            if (kinds.isEmpty()) return@QueueDrainer QueueDrainOutcome.Idle
             val owner = CaptureOwner(paired.origin, paired.userId)
             var outcome = QueueDrainOutcome.Idle
             for (index in 0 until MAX_SUBMISSIONS_PER_RUN) {
-                when (submission.drainOne(owner)) {
+                when (submission.drainOne(owner, kinds)) {
                     SubmissionDrainResult.Accepted -> outcome = QueueDrainOutcome.MoreWork
                     SubmissionDrainResult.PermanentFailure -> outcome = QueueDrainOutcome.MoreWork
                     SubmissionDrainResult.NoWork -> break
@@ -317,7 +306,7 @@ class AndroidApplicationContainer(
             }
             val hasTrackedOperations = queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
             scheduler.schedule(
-                queue.nextWakeAt(owner)
+                queue.nextWakeAt(owner, kinds)
                     ?: if (hasTrackedOperations) clock.now() + OPERATION_REFRESH_INTERVAL else null,
             )
             outcome
@@ -331,9 +320,9 @@ class AndroidApplicationContainer(
             }
         }
         appScope.launch {
-            productionShareSubmissionAccess.collectLatest { access ->
-                if (access == ShareSubmissionAccess.Available) scheduler.schedule(null)
-            }
+            combine(linkAccess, fileAccess) { link, file ->
+                link == ShareSubmissionAccess.Available || file == ShareSubmissionAccess.Available
+            }.collectLatest { available -> if (available) scheduler.schedule(null) }
         }
     }
 
@@ -343,22 +332,24 @@ class AndroidApplicationContainer(
     ) = ShareStagingStore(
         initialIntake = intake,
         owner =
-            CurrentCaptureOwner {
-                (sessions.state.value as? DeviceIdentityState.Paired)?.let {
-                    CaptureOwner(it.origin, it.userId)
-                }
-            },
+            CurrentCaptureOwner(::currentOwner),
         queue = queue,
         scheduler = scheduler,
         clock = clock,
         scope = scope,
-        submissionAccess = shareSubmissionAccess,
+        submissionAccess = shareSubmissionAccess(if (intake is ShareIntake.File) CaptureKind.File else CaptureKind.Link),
         onCancelled = {
             (intake as? ShareIntake.File)?.let { artifactStore.deleteUnreferenced(it.stagedFileId) }
         },
     )
 
-    fun createOperationListStore(scope: CoroutineScope) = OperationListStore(operationRepository, scope)
+    fun createOperationListStore(scope: CoroutineScope) =
+        OperationListStore(operationRepository, scope) {
+            currentOwner()?.let { queue.unsent(it).unsentCaptures(clock.now()) }.orEmpty()
+        }
+
+    private fun currentOwner(): CaptureOwner? =
+        (sessions.state.value as? DeviceIdentityState.Paired)?.let { CaptureOwner(it.origin, it.userId) }
 
     fun createOperationDetailStore(
         operationId: String,
@@ -385,17 +376,13 @@ private class LiveAndroidEraseBoundary(
 
     override fun cancelWorkAndNotifications() {
         workManager.cancelAllWorkByTag(WorkManagerSubmissionScheduler.UNIQUE_WORK_NAME).result.get()
-        workManager.cancelAllWorkByTag(FileUploadWorkScheduler.FILE_UPLOAD_TAG).result.get()
         notifications.cancelAll()
     }
 
     override fun residueCount(): Int {
         val work =
-            listOf(
-                WorkManagerSubmissionScheduler.UNIQUE_WORK_NAME,
-                FileUploadWorkScheduler.FILE_UPLOAD_TAG,
-            ).sumOf { tag ->
-                workManager.getWorkInfosByTag(tag).get().count { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
+            workManager.getWorkInfosByTag(WorkManagerSubmissionScheduler.UNIQUE_WORK_NAME).get().count {
+                it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING
             }
         return work + notifications.activeNotifications.size
     }

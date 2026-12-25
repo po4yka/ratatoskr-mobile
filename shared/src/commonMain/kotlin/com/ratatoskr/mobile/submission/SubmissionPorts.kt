@@ -30,6 +30,10 @@ enum class CaptureTransportFailure {
     RateLimited,
     Validation,
     Policy,
+    TooLarge,
+    UnsupportedFile,
+    StorageFull,
+    LocalFile,
     InvalidResponse,
 }
 
