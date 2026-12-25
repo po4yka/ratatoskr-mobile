@@ -95,14 +95,15 @@ or App Store evidence.
 The generated contract/transport suite verifies the exact recent and read-state resources,
 bounded query/body encoding, redirect refusal, authorization, and unavailable/uncertain outcomes.
 Common Android/JVM and iOS Simulator suites cover capability-gated list order, pessimistic
-read-state replacement, fixture favorite/note/collection/tag semantics, provenance/warnings,
-social Saved-authority limits, AI archive completeness, and the exact custom-scheme route table.
+changes of read state, favorite, tags and collections, the versions of an analysis, the kinds of a
+document block and their paging, and the exact route table.
 
-API 35 `LibraryUiTest` instrumentation checks shared Compose list/read state, fixture labels and
-mutations, inert hostile text, and loading/empty/offline/reauth/integration-pending states.
+API 35 `LibraryUiTest` instrumentation checks shared Compose list/read state, the reader with
+every kind of block, what the user keeps, deletion with confirmation, inert hostile text, and
+loading/empty/offline/reauth/not-found states.
 `LibraryDeepLinkIntentTest` and hosted `IosLibraryRoutingTests` check cold/warm native handoff and
 that invalid external links preserve the current destination. All content is synthetic. This is
-not live Platform full-content/curation, deployed link association, provider, or physical-device
+not a live Platform, deployed link association, provider, or physical-device
 evidence.
 
 ## Search, links, notifications, accessibility, and privacy gate
@@ -131,18 +132,17 @@ do not prove a live Knowledge/Platform deployment, deployed `assetlinks.json` or
 control, APNs/FCM subscription or delivery, a physical-device accessibility pass, release signing,
 or store publication.
 
-## GitHub catalog and action gate
+## GitHub repository and action gate
 
 The pinned GitHub schema/fixture checker and mutation suite reject upstream drift. Common tests
 cover strict preview/action decoding, current non-stale service-capability projection,
-authenticated `/v1/gh` transport, stable fixture browse/search with zero list calls, one-shot
+authenticated `/v1/gh` transport, one-shot
 track/star confirmation, partial component outcomes, revocation, invalid responses, and same-key
-explicit uncertain retry. API 35 `GithubCatalogUiTest` verifies shared Compose browse/detail,
+explicit uncertain retry. API 35 `GithubDetailUiTest` verifies shared Compose detail,
 confirmation, and non-happy states. The iOS Simulator graph test proves the same graph is hosted by
 the thin controller; hosted XCTest and unsigned Xcode builds cover shell linkage.
 
-All inputs are synthetic. Fixture browse is not Platform catalog evidence, and no test claims a
-live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.
+All inputs are synthetic. No test claims a live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.
 
 ## Test-first
 

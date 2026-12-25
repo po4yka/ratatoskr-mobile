@@ -1,19 +1,14 @@
 package com.ratatoskr.mobile
 
-import com.ratatoskr.mobile.api.generated.model.LibraryPage
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
-import com.ratatoskr.mobile.api.generated.model.ReadState
-import com.ratatoskr.mobile.api.generated.model.ReadStateResource
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CaptureSource
 import com.ratatoskr.mobile.identity.Authorization
-import com.ratatoskr.mobile.library.FixtureIds
-import com.ratatoskr.mobile.library.FixtureMutationResult
-import com.ratatoskr.mobile.library.LibraryAccess
-import com.ratatoskr.mobile.library.LibraryApplicationGraph
-import com.ratatoskr.mobile.library.LibraryRepository
-import com.ratatoskr.mobile.library.LibraryRepositoryResult
+import com.ratatoskr.mobile.library.LibraryPagedState
+import com.ratatoskr.mobile.library.LibraryReaderState
+import com.ratatoskr.mobile.library.LibraryUnavailability
+import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
 import com.ratatoskr.mobile.queue.MutableQueueClock
@@ -31,7 +26,6 @@ import com.ratatoskr.mobile.submission.PlatformCaptureResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,7 +40,7 @@ import kotlin.time.Instant
 
 class IosApplicationGraphTest {
     @Test
-    fun github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials() =
+    fun github_graph_shares_device_authorization_and_capabilities_without_provider_credentials() =
         runTest {
             val controller =
                 IosApplicationController(
@@ -56,27 +50,33 @@ class IosApplicationGraphTest {
                 )
 
             val graph = assertNotNull(controller.github)
-            assertNotNull(graph.catalogStore)
-            assertNotNull(graph.detailStore)
-            assertTrue(graph.catalogStore.state.value is com.ratatoskr.mobile.github.GithubCatalogState.PairingRequired)
+            graph.detailStore.load("https://github.com/owner/repository")
+            assertTrue(graph.detailStore.state.value is com.ratatoskr.mobile.github.GithubDetailState.RePairingRequired)
         }
 
     @Test
-    fun library_stores_share_live_authorization_and_fixture_authority_without_network_curation() =
+    fun library_graph_shares_device_authorization_and_reads_nothing_before_pairing() =
         runTest {
-            val live = CountingLibraryRepository()
-            val graph =
-                LibraryApplicationGraph(
-                    liveRepository = live,
-                    access = MutableStateFlow(LibraryAccess.Available(canReplaceReadState = true)),
-                    scope = backgroundScope,
+            val controller =
+                IosApplicationController(
+                    queuePath = "${NSTemporaryDirectory()}/ratatoskr-library-${NSUUID.UUID().UUIDString}.sqlite",
+                    keychainAccessGroup = "com.ratatoskr.mobile.test.library",
+                    scheduleNativeWake = {},
                 )
 
-            assertNotNull(graph.listStore)
-            assertNotNull(graph.readerStore)
-            assertTrue(graph.content.fixtures === graph.fixtures)
-            assertTrue(graph.fixtures.toggleFavorite(FixtureIds.ARTICLE) is FixtureMutationResult.Success)
-            assertEquals(0, live.calls)
+            val graph = assertNotNull(controller.library)
+            graph.readerStore.load("abcdef01-0000-4000-8000-000000000001")
+            graph.tags.refresh()
+
+            assertEquals(
+                LibraryReaderState.Unavailable(LibraryUnavailability.RePairingRequired),
+                graph.readerStore.state.value,
+            )
+            assertEquals(
+                LibraryPagedState.Unavailable(LibraryUnavailability.RePairingRequired),
+                graph.tags.state.value,
+            )
+            controller.close()
         }
 
     @Test
@@ -263,27 +263,11 @@ class IosApplicationGraphTest {
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
             OperationRepositoryResult.Success(OperationList(emptyList(), null))
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
             OperationRepositoryResult.NotFoundOrNotOwned
-    }
 
-    private class CountingLibraryRepository : LibraryRepository {
-        var calls = 0
-
-        override suspend fun recent(): LibraryRepositoryResult<LibraryPage> {
-            calls += 1
-            return LibraryRepositoryResult.Success(
-                LibraryPage(hasMore = false, items = emptyList(), limit = 25, offset = 0),
-            )
-        }
-
-        override suspend fun replaceReadState(
-            analysisId: String,
-            readState: ReadState,
-        ): LibraryRepositoryResult<ReadStateResource> {
-            calls += 1
-            return LibraryRepositoryResult.NotFoundOrNotOwned
-        }
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+            OperationRepositoryResult.NotFoundOrNotOwned
     }
 
     private companion object {

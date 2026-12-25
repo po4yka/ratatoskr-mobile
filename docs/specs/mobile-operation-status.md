@@ -5,7 +5,7 @@ notifications about completion. The screens are shared by Android and iOS.
 
 ## Operation list
 
-- Both screens use the generated Platform types, `OperationList` and `OperationSnapshot`.
+- Both screens use the generated Platform types, `OperationList` and `OperationView`.
 - The list comes from `GET /v1/operations` and keeps the order that Platform returns, newest first. It shows
   one page and refreshes when the user opens or refreshes it.
 - A row shows the kind, the status, the time of the last status change, and the stage and progress when
@@ -19,12 +19,31 @@ notifications about completion. The screens are shared by Android and iOS.
 
 - The detail comes from `GET /v1/operations/{id}`. It shows the status, the stage, the progress, and the
   number of results, warnings and errors.
+- Each error and warning has a stable code. The detail shows one sentence for each code, in English or Russian,
+  and never the text that Platform sent with it. An unknown code gets a general sentence without the code. Only
+  the sentence for `knowledge.analysis.deferred` promises a later analysis. The known codes are those of
+  Knowledge (`knowledge.analysis.*`), of the extractor (`content.extraction.*`, `content.document.not_ingested`)
+  and `platform.operation.stale`.
+- When a result names an analysis as `analysis:<uuid>`, the detail opens it in the reader. Another form of the
+  target opens nothing.
 - Succeeded, partially succeeded, failed and cancelled are shown as different outcomes. Re-pairing required
   is a separate state. An upload or an acceptance is never shown as completion.
 - `403` and `404` give one result, "Operation is unavailable." It does not say which of the two happened,
   and no earlier snapshot stays on the screen.
 - `429`, a `5xx` and a missing answer can be retried. A `401` causes one session refresh and one more
   request, and then re-pairing required.
+
+## Stopping an operation
+
+- The detail offers to stop an operation only while Platform says that it is `cancellable` and it is not
+  terminal. The first press asks for a confirmation. The second sends `POST /v1/operations/{id}/cancel`, once.
+- The status stays as it is until Platform reports a new one. Until then the screen says that the user asked to
+  stop it, and offers no second request.
+- `409` means that the operation cannot be stopped any more. A missing answer, `429` and a `5xx` say that the
+  request was not confirmed, and the user can try again. A repeated request is safe.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusViewModelTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationProblemTextTest.kt`.
 
 ## Checks on a response
 
@@ -46,8 +65,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/PlatformOper
   cannot be retried. The user then has to retry by hand, and a retry makes one read.
 - Returning to the app makes a new read and continues the polling. Nothing polls the detail in the
   background.
-- A snapshot replaces the visible one only when its status-change time is later. An older or repeated
-  snapshot changes nothing.
+- A snapshot replaces the visible one unless its status-change time is earlier. An older snapshot changes
+  nothing.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusViewModelTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusUiTest.kt`.

@@ -24,9 +24,9 @@ class AndroidAppLinkIntentTest {
             mainActivity.acceptIntent(Intent(Intent.ACTION_VIEW, Uri.parse(analysis)))
             assertEquals(ID, mainActivity.pendingContentRouteId)
 
-            val collection = "https://links.ratatoskr.test/collections/research"
+            val collection = "https://links.ratatoskr.test/collections/$COLLECTION_ID"
             mainActivity.acceptIntent(Intent(Intent.ACTION_VIEW, Uri.parse(collection)))
-            assertEquals("research", mainActivity.pendingContentRouteId)
+            assertEquals(COLLECTION_ID, mainActivity.pendingContentRouteId)
 
             val repository = "https://links.ratatoskr.test/repos/ratatoskr/mobile"
             mainActivity.acceptIntent(Intent(Intent.ACTION_VIEW, Uri.parse(repository)))
@@ -42,5 +42,6 @@ class AndroidAppLinkIntentTest {
 
     private companion object {
         const val ID = "abcdef01-0000-4000-8000-000000000001"
+        const val COLLECTION_ID = "abcdef01-0000-4000-8000-0000000000c1"
     }
 }

@@ -11,11 +11,13 @@ internal class MemoryCredentialStorage(
 ) : SecureCredentialStorage {
     var saveCount = 0
     var clearCount = 0
+    var saveFails = false
     val saveHistory = mutableListOf<DeviceCredentials>()
 
     override fun load(): DeviceCredentials? = credentials
 
     override fun save(credentials: DeviceCredentials) {
+        if (saveFails) throw SecureCredentialStorageException("save")
         this.credentials = credentials
         saveHistory += credentials
         saveCount += 1

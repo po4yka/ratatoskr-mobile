@@ -27,6 +27,10 @@ import androidx.navigation3.runtime.NavKey
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.presentation.AccessibleAction
 import com.ratatoskr.mobile.presentation.AccessibleStatus
+import com.ratatoskr.mobile.presentation.LocalMobileLocale
+import com.ratatoskr.mobile.presentation.MobileLocale
+import com.ratatoskr.mobile.presentation.MobileStringKey
+import com.ratatoskr.mobile.presentation.MobileStrings
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -100,7 +104,10 @@ fun OperationDetailSurface(
     state: OperationDetailState,
     onRetry: () -> Unit,
     onPair: () -> Unit,
+    onCancel: () -> Unit = {},
+    onOpenAnalysis: (String) -> Unit = {},
 ) {
+    val locale = LocalMobileLocale.current
     StatusColumn("Operation status") {
         when (state) {
             OperationDetailState.Idle -> BasicText("Open an operation to load status.")
@@ -116,6 +123,16 @@ fun OperationDetailSurface(
                     live = false,
                 )
                 BasicText("${operation.resultCount} ${countLabel(operation.resultCount, "result")}")
+                operation.problemCodes
+                    .map { operationProblemText(it, locale) }
+                    .distinct()
+                    .forEach { AccessibleStatus(it, live = false) }
+                operation.analysisId?.let { analysisId ->
+                    StatusButton(MobileStrings.value(MobileStringKey.OperationOpenAnalysis, locale)) {
+                        onOpenAnalysis(analysisId)
+                    }
+                }
+                CancelControl(state, locale, onCancel)
             }
             OperationDetailState.Offline -> {
                 BasicText("Offline")
@@ -131,6 +148,39 @@ fun OperationDetailSurface(
                 if (state.requiresManualRetry) StatusButton("Retry", onRetry)
             }
         }
+    }
+}
+
+/** Stopping loses the rest of the result, so the first press only asks. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun CancelControl(
+    state: OperationDetailState.Content,
+    locale: MobileLocale,
+    onCancel: () -> Unit,
+) {
+    var asking by remember(state.operation.operationId) { mutableStateOf(false) }
+
+    fun string(key: MobileStringKey) = MobileStrings.value(key, locale)
+    when (state.cancellation) {
+        OperationCancellation.None -> Unit
+        OperationCancellation.Sending -> AccessibleStatus(string(MobileStringKey.OperationCancelSending))
+        OperationCancellation.Requested -> AccessibleStatus(string(MobileStringKey.OperationCancelRequested))
+        OperationCancellation.NotPossible -> AccessibleStatus(string(MobileStringKey.OperationCancelNotPossible))
+        OperationCancellation.Failed -> AccessibleStatus(string(MobileStringKey.OperationCancelFailed))
+    }
+    val pending =
+        state.cancellation == OperationCancellation.Sending || state.cancellation == OperationCancellation.Requested
+    if (!state.operation.cancellable || pending) return
+    if (asking) {
+        AccessibleStatus(string(MobileStringKey.OperationCancelExplanation))
+        StatusButton(string(MobileStringKey.OperationCancelConfirm)) {
+            asking = false
+            onCancel()
+        }
+        StatusButton(string(MobileStringKey.OperationCancelKeep)) { asking = false }
+    } else {
+        StatusButton(string(MobileStringKey.OperationCancelAction)) { asking = true }
     }
 }
 

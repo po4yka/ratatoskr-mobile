@@ -59,6 +59,10 @@ sealed interface IdentityFailure {
     data object SecureStorage : IdentityFailure
 }
 
+/** Whether the same request can succeed later without a user action. */
+internal fun IdentityFailure.isTemporary(): Boolean =
+    this == IdentityFailure.Uncertain || (this is IdentityFailure.Unavailable && retryable)
+
 interface PlatformIdentityApi {
     suspend fun pair(
         origin: String,

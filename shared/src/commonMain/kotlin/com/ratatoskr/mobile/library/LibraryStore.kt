@@ -4,18 +4,11 @@ import com.ratatoskr.mobile.api.generated.model.LibraryPage
 import com.ratatoskr.mobile.api.generated.model.ReadState
 import com.ratatoskr.mobile.api.generated.model.ReadStateResource
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
-import com.ratatoskr.mobile.submission.AuthorizedResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-enum class ContentAuthority {
-    LivePlatform,
-    ContractFixture,
-    Unavailable,
-}
 
 sealed interface LibraryRepositoryResult<out T> {
     data class Success<T>(
@@ -25,6 +18,10 @@ sealed interface LibraryRepositoryResult<out T> {
     data object Unauthorized : LibraryRepositoryResult<Nothing>
 
     data object NotFoundOrNotOwned : LibraryRepositoryResult<Nothing>
+
+    data class Refused(
+        val reason: LibraryRefusal,
+    ) : LibraryRepositoryResult<Nothing>
 
     data class Unavailable(
         val retryable: Boolean,
@@ -51,43 +48,26 @@ class AuthorizedLibraryRepository(
     private val api: PlatformLibraryApi,
     private val authorizedRequests: AuthorizedRequestExecutor,
 ) : LibraryRepository {
-    override suspend fun recent(): LibraryRepositoryResult<LibraryPage> = execute { authorization -> api.recent(authorization) }
+    override suspend fun recent(): LibraryRepositoryResult<LibraryPage> =
+        authorizedRequests.executeLibrary { authorization ->
+            api.recent(authorization)
+        }
 
     override suspend fun search(
         query: String,
         limit: Int,
         offset: Int,
-    ): LibraryRepositoryResult<LibraryPage> = execute { authorization -> api.search(authorization, query, limit, offset) }
+    ): LibraryRepositoryResult<LibraryPage> =
+        authorizedRequests.executeLibrary { authorization ->
+            api.search(authorization, query, limit, offset)
+        }
 
     override suspend fun replaceReadState(
         analysisId: String,
         readState: ReadState,
-    ): LibraryRepositoryResult<ReadStateResource> = execute { authorization -> api.replaceReadState(authorization, analysisId, readState) }
-
-    private suspend fun <T> execute(
-        request: suspend (com.ratatoskr.mobile.identity.Authorization) -> PlatformLibraryResult<T>,
-    ): LibraryRepositoryResult<T> =
-        when (
-            val authorized =
-                authorizedRequests.execute { authorization ->
-                    when (val result = request(authorization)) {
-                        PlatformLibraryResult.Unauthorized -> AuthorizedResult.Unauthorized
-                        else -> AuthorizedResult.Success(result)
-                    }
-                }
-        ) {
-            AuthorizedResult.Unauthorized -> LibraryRepositoryResult.Unauthorized
-            is AuthorizedResult.Failure -> LibraryRepositoryResult.Unavailable(authorized.retryable)
-            is AuthorizedResult.Success -> authorized.value.toRepositoryResult()
-        }
-
-    private fun <T> PlatformLibraryResult<T>.toRepositoryResult(): LibraryRepositoryResult<T> =
-        when (this) {
-            is PlatformLibraryResult.Success -> LibraryRepositoryResult.Success(value)
-            PlatformLibraryResult.Unauthorized -> LibraryRepositoryResult.Unauthorized
-            PlatformLibraryResult.NotFoundOrNotOwned -> LibraryRepositoryResult.NotFoundOrNotOwned
-            is PlatformLibraryResult.Unavailable ->
-                LibraryRepositoryResult.Unavailable(retryable, outcomeUnknown)
+    ): LibraryRepositoryResult<ReadStateResource> =
+        authorizedRequests.executeLibrary { authorization ->
+            api.replaceReadState(authorization, analysisId, readState)
         }
 }
 
@@ -108,13 +88,16 @@ data class LibraryItemPresentation(
     val readState: ReadState,
     val snippet: String?,
     val score: Float? = null,
-    val authority: ContentAuthority = ContentAuthority.LivePlatform,
 )
 
 enum class LibraryMutationError {
     OutcomeUnknown,
     ItemUnavailable,
     Unavailable,
+    RePairingRequired,
+    InvalidName,
+    NameTaken,
+    TagLimitReached,
 }
 
 sealed interface LibraryListState {
@@ -178,7 +161,9 @@ class LibraryListStore(
                                 }
                             }
                             LibraryRepositoryResult.Unauthorized -> LibraryListState.RePairingRequired
-                            LibraryRepositoryResult.NotFoundOrNotOwned -> LibraryListState.Failed(canRetry = false)
+                            LibraryRepositoryResult.NotFoundOrNotOwned,
+                            is LibraryRepositoryResult.Refused,
+                            -> LibraryListState.Failed(canRetry = false)
                             is LibraryRepositoryResult.Unavailable ->
                                 if (result.retryable) LibraryListState.Offline else LibraryListState.Failed(canRetry = true)
                         }
@@ -209,19 +194,23 @@ class LibraryListStore(
                             mutatingAnalysisId = null,
                         )
                     LibraryRepositoryResult.Unauthorized -> LibraryListState.RePairingRequired
-                    LibraryRepositoryResult.NotFoundOrNotOwned ->
-                        confirmed.copy(mutatingAnalysisId = null, mutationError = LibraryMutationError.ItemUnavailable)
-                    is LibraryRepositoryResult.Unavailable ->
-                        confirmed.copy(
-                            mutatingAnalysisId = null,
-                            mutationError =
-                                if (result.outcomeUnknown) {
-                                    LibraryMutationError.OutcomeUnknown
-                                } else {
-                                    LibraryMutationError.Unavailable
-                                },
-                        )
+                    else -> confirmed.copy(mutatingAnalysisId = null, mutationError = result.mutationError())
                 }
         }
     }
 }
+
+/** The failure of a change, in the words of the screens. A success has none. */
+internal fun LibraryRepositoryResult<*>.mutationError(): LibraryMutationError? =
+    when (this) {
+        is LibraryRepositoryResult.Success -> null
+        LibraryRepositoryResult.Unauthorized -> LibraryMutationError.RePairingRequired
+        LibraryRepositoryResult.NotFoundOrNotOwned -> LibraryMutationError.ItemUnavailable
+        is LibraryRepositoryResult.Refused ->
+            when (reason) {
+                LibraryRefusal.NameTaken -> LibraryMutationError.NameTaken
+                LibraryRefusal.TagLimitReached -> LibraryMutationError.TagLimitReached
+            }
+        is LibraryRepositoryResult.Unavailable ->
+            if (outcomeUnknown) LibraryMutationError.OutcomeUnknown else LibraryMutationError.Unavailable
+    }

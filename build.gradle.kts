@@ -71,6 +71,31 @@ val prepareContractGeneratorInput = tasks.register("prepareContractGeneratorInpu
                 schema["enum"] = enumValues
             }
         }
+        // Platform names some path parameters only in the path itself, which the generator refuses.
+        @Suppress("UNCHECKED_CAST")
+        val paths = document.getValue("paths") as MutableMap<String, Any?>
+        for ((path, itemValue) in paths) {
+            @Suppress("UNCHECKED_CAST")
+            val item = itemValue as? MutableMap<String, Any?> ?: continue
+            val named = Regex("\\{([^}]+)}").findAll(path).map { it.groupValues[1] }.toList()
+            for (operationValue in item.values) {
+                @Suppress("UNCHECKED_CAST")
+                val operation = operationValue as? MutableMap<String, Any?> ?: continue
+                val declared = (operation["parameters"] as? List<*>).orEmpty()
+                val declaredNames = declared.mapNotNull { (it as? Map<*, *>)?.get("name") }
+                val missing = named.filterNot { it in declaredNames }
+                if (missing.isNotEmpty()) {
+                    operation["parameters"] = declared + missing.map { name ->
+                        mapOf(
+                            "name" to name,
+                            "in" to "path",
+                            "required" to true,
+                            "schema" to mapOf("type" to "string"),
+                        )
+                    }
+                }
+            }
+        }
         val output = generatorInput.get().asFile
         output.parentFile.mkdirs()
         output.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(document)) + "\n")

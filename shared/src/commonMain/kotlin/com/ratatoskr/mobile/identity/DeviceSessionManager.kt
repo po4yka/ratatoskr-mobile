@@ -30,6 +30,9 @@ sealed interface DeviceIdentityState {
 
     data object RePairingRequired : DeviceIdentityState
 
+    /** Platform revoked the device, but some local data of the earlier account is still here. */
+    data object ErasureIncomplete : DeviceIdentityState
+
     data class Failed(
         val failure: IdentityFailure,
     ) : DeviceIdentityState
@@ -86,7 +89,8 @@ enum class MobileCapability(
 class DeviceSessionManager(
     private val api: PlatformIdentityApi,
     private val storage: SecureCredentialStorage,
-    private val onProvenRevocation: suspend () -> Unit = {},
+    /** Erases the local data of the account and answers whether nothing is left. */
+    private val onProvenRevocation: suspend () -> Boolean = { true },
 ) {
     private val mutationMutex = Mutex()
     private var currentCredentials: DeviceCredentials? = null
@@ -115,7 +119,11 @@ class DeviceSessionManager(
             } else if (!stored.refreshTokenUsable) {
                 mutableCapabilities.value = CapabilityState.Empty
                 mutableState.value = DeviceIdentityState.Refreshing
-                recoverSession(stored, discoverAfterRecovery = true)
+                if (recoverSession(stored, discoverAfterRecovery = true) is IdentityResult.Failure &&
+                    mutableState.value is DeviceIdentityState.Paired
+                ) {
+                    mutableCapabilities.value = CapabilityState.Stale(null)
+                }
             } else {
                 discoverCapabilities(stored)
             }
@@ -128,6 +136,8 @@ class DeviceSessionManager(
         displayName: String?,
     ): IdentityResult<Unit> =
         mutationMutex.withLock {
+            val previousCredentials = currentCredentials
+            val previousCapabilities = mutableCapabilities.value
             mutableState.value = DeviceIdentityState.Pairing
             mutableCapabilities.value = CapabilityState.Empty
             when (val result = api.pair(origin, code, displayName)) {
@@ -135,22 +145,32 @@ class DeviceSessionManager(
                     try {
                         storage.save(result.value)
                     } catch (_: SecureCredentialStorageException) {
-                        currentCredentials = null
-                        mutableState.value = DeviceIdentityState.Failed(IdentityFailure.SecureStorage)
-                        return@withLock IdentityResult.Failure(IdentityFailure.SecureStorage)
+                        return@withLock pairingFailed(
+                            IdentityFailure.SecureStorage,
+                            previousCredentials,
+                            previousCapabilities,
+                        )
                     }
                     currentCredentials = result.value
                     mutableState.value = result.value.pairedState()
                     discoverCapabilities(result.value)
                     IdentityResult.Success(Unit)
                 }
-                is IdentityResult.Failure -> {
-                    currentCredentials = null
-                    mutableState.value = DeviceIdentityState.Failed(result.error)
-                    result
-                }
+                is IdentityResult.Failure ->
+                    pairingFailed(result.error, previousCredentials, previousCapabilities)
             }
         }
+
+    /** A failed pairing changes nothing, so a device that was paired before stays paired. */
+    private fun pairingFailed(
+        failure: IdentityFailure,
+        previousCredentials: DeviceCredentials?,
+        previousCapabilities: CapabilityState,
+    ): IdentityResult.Failure {
+        mutableCapabilities.value = previousCapabilities
+        mutableState.value = previousCredentials?.pairedState() ?: DeviceIdentityState.Failed(failure)
+        return IdentityResult.Failure(failure)
+    }
 
     suspend fun refreshSession(): IdentityResult<Authorization> {
         val observedRefreshToken =
@@ -256,10 +276,23 @@ class DeviceSessionManager(
             }
             is IdentityResult.Failure -> {
                 if (recovery.error == IdentityFailure.Unauthorized) {
-                    onProvenRevocation()
-                    clearAuthorization(DeviceIdentityState.RePairingRequired)
+                    if (onProvenRevocation()) {
+                        clearAuthorization(DeviceIdentityState.RePairingRequired)
+                    } else {
+                        // A record that the erasure left is kept: with it the next start proves the
+                        // revocation again, even when the erasure marker could not be written.
+                        currentCredentials = null
+                        mutableCapabilities.value = CapabilityState.Empty
+                        mutableState.value = DeviceIdentityState.ErasureIncomplete
+                        IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    }
                 } else {
-                    mutableState.value = DeviceIdentityState.Failed(recovery.error)
+                    mutableState.value =
+                        if (recovery.error.isTemporary()) {
+                            existing.pairedState()
+                        } else {
+                            DeviceIdentityState.Failed(recovery.error)
+                        }
                     recovery
                 }
             }
@@ -311,10 +344,11 @@ class DeviceSessionManager(
         val result =
             if (firstResult == IdentityResult.Failure(IdentityFailure.Unauthorized)) {
                 when (
-                    refreshSession(
-                        observedRefreshToken = credentials.refreshToken,
-                        discoverAfterRecovery = false,
-                    )
+                    val refreshed =
+                        refreshSession(
+                            observedRefreshToken = credentials.refreshToken,
+                            discoverAfterRecovery = false,
+                        )
                 ) {
                     is IdentityResult.Success -> {
                         val replacement = currentCredentials
@@ -327,7 +361,7 @@ class DeviceSessionManager(
                             )
                         }
                     }
-                    is IdentityResult.Failure -> IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    is IdentityResult.Failure -> refreshed
                 }
             } else {
                 firstResult
@@ -338,7 +372,7 @@ class DeviceSessionManager(
                 result
             }
             is IdentityResult.Failure -> {
-                if (mutableState.value !is DeviceIdentityState.RePairingRequired) {
+                if (currentCredentials != null) {
                     mutableCapabilities.value = CapabilityState.Stale(previous)
                 }
                 result
