@@ -37,7 +37,10 @@ data class ReaderDocument(
 sealed interface LibraryReaderState {
     data object Idle : LibraryReaderState
 
-    data object Loading : LibraryReaderState
+    /** Names the analysis, so that the answer for one cannot take the place of the wait for another. */
+    data class Loading(
+        val analysisId: String,
+    ) : LibraryReaderState
 
     data class Unavailable(
         val reason: LibraryUnavailability,
@@ -76,7 +79,7 @@ class LibraryReaderStore(
             mutableState.value = LibraryReaderState.Unavailable(unavailability)
             return
         }
-        mutableState.value = LibraryReaderState.Loading
+        mutableState.value = LibraryReaderState.Loading(analysisId)
         scope.launch {
             val result = requests.call { analysis(it, analysisId) }
             mutableState.update { current ->

@@ -4,7 +4,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 sealed interface LocalStorageState {
     data class Ready(
@@ -40,7 +42,7 @@ class LocalStorageStore(
     private val erasure: suspend (Boolean) -> ClearDataResult,
     private val scope: CoroutineScope,
 ) {
-    private var latestUsage = initialUsage
+    @Volatile private var latestUsage = initialUsage
     private val mutableState =
         MutableStateFlow<LocalStorageState>(LocalStorageState.Ready(initialUsage))
     val state: StateFlow<LocalStorageState> = mutableState.asStateFlow()
@@ -71,7 +73,8 @@ class LocalStorageStore(
                 if (mutableState.value !is LocalStorageState.Ready) return
                 scope.launch {
                     latestUsage = cleanup()
-                    publishReady()
+                    // The person can ask to erase meanwhile. The question and its outcome stay on the screen.
+                    mutableState.update { if (it is LocalStorageState.Ready) LocalStorageState.Ready(latestUsage) else it }
                 }
             }
         }

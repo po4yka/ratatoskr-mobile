@@ -11,7 +11,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -137,6 +139,10 @@ class OperationListStore(
     }
 }
 
+/**
+ * One operation, read again while it is visible. The answers to a read and to a request to stop come on other
+ * threads than the questions, so each one changes what is on the screen in one step.
+ */
 class OperationDetailStore(
     val operationId: String,
     private val repository: OperationStatusRepository,
@@ -149,7 +155,11 @@ class OperationDetailStore(
     private var visible = false
     private var pollingJob: Job? = null
     private var consecutiveFailures = 0
-    private var cancellation = OperationCancellation.None
+
+    @Volatile private var cancellation = OperationCancellation.None
+
+    /** Another one for each start of the reads, and when they end. */
+    @Volatile private var reading = Any()
 
     fun setVisible(visible: Boolean) {
         if (this.visible == visible) return
@@ -167,7 +177,7 @@ class OperationDetailStore(
     fun cancel() {
         val current = mutableState.value as? OperationDetailState.Content ?: return
         if (!current.operation.cancellable || cancellation.isPending()) return
-        show(current.operation, OperationCancellation.Sending)
+        showCancellation(OperationCancellation.Sending)
         scope.launch {
             val result = repository.cancel(operationId)
             val outcome =
@@ -188,62 +198,73 @@ class OperationDetailStore(
                     }
                     is OperationRepositoryResult.Unavailable -> OperationCancellation.Failed
                 }
-            cancellation = outcome
-            (mutableState.value as? OperationDetailState.Content)?.let { show(it.operation, outcome) }
+            showCancellation(outcome)
         }
     }
 
     private fun end(state: OperationDetailState) {
+        reading = Any()
         pollingJob?.cancel()
         cancellation = OperationCancellation.None
         mutableState.value = state
     }
 
-    private fun show(
-        operation: OperationPresentation,
-        cancellation: OperationCancellation,
-    ) {
-        this.cancellation = if (operation.status.isTerminal()) OperationCancellation.None else cancellation
-        mutableState.value = OperationDetailState.Content(operation, this.cancellation)
+    private fun showCancellation(cancellation: OperationCancellation) {
+        this.cancellation = cancellation
+        mutableState.update { if (it is OperationDetailState.Content) content(it.operation) else it }
     }
+
+    private fun content(operation: OperationPresentation) =
+        OperationDetailState.Content(
+            operation,
+            if (operation.status.isTerminal()) OperationCancellation.None else cancellation,
+        )
+
+    private fun show(
+        asked: Any,
+        state: OperationDetailState,
+    ) = mutableState.update { if (asked === reading) state else it }
 
     private fun startPolling(force: Boolean = false) {
         if (!visible && !force) return
         if (pollingJob?.isActive == true) return
+        val asked = Any()
+        reading = asked
         pollingJob =
             scope.launch {
-                if (mutableState.value !is OperationDetailState.Content) {
-                    mutableState.value = OperationDetailState.Loading
+                mutableState.update {
+                    if (asked === reading && it !is OperationDetailState.Content) OperationDetailState.Loading else it
                 }
                 while (visible || force) {
                     when (val result = repository.read(operationId)) {
                         is OperationRepositoryResult.Success -> {
                             consecutiveFailures = 0
                             val candidate = result.value.presentation()
-                            val current =
-                                (mutableState.value as? OperationDetailState.Content)?.operation
-                            if (current == null || candidate.statusChangedAt >= current.statusChangedAt) {
-                                show(candidate, cancellation)
+                            mutableState.update { current ->
+                                val older =
+                                    current is OperationDetailState.Content &&
+                                        candidate.statusChangedAt < current.operation.statusChangedAt
+                                if (asked !== reading || older) current else content(candidate)
                             }
                             val visibleOperation =
                                 (mutableState.value as? OperationDetailState.Content)?.operation
                             if (visibleOperation?.status?.isTerminal() == true) break
                         }
                         OperationRepositoryResult.Unauthorized -> {
-                            mutableState.value = OperationDetailState.RePairingRequired
+                            show(asked, OperationDetailState.RePairingRequired)
                             break
                         }
                         OperationRepositoryResult.NotFoundOrNotOwned -> {
-                            mutableState.value = OperationDetailState.NotFoundOrNotOwned
+                            show(asked, OperationDetailState.NotFoundOrNotOwned)
                             break
                         }
                         is OperationRepositoryResult.Unavailable -> {
                             consecutiveFailures += 1
                             if (consecutiveFailures >= failureCap || !result.retryable) {
-                                mutableState.value = OperationDetailState.Failed(requiresManualRetry = true)
+                                show(asked, OperationDetailState.Failed(requiresManualRetry = true))
                                 break
                             }
-                            mutableState.value = OperationDetailState.Offline
+                            show(asked, OperationDetailState.Offline)
                         }
                     }
                     pollingDelay.wait(POLL_INTERVAL)

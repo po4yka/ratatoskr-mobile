@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 sealed interface GithubAccess {
     data object PairingRequired : GithubAccess
@@ -49,7 +51,10 @@ enum class GithubDetailFailure {
 sealed interface GithubDetailState {
     data object Idle : GithubDetailState
 
-    data object Loading : GithubDetailState
+    /** Names the repository, so that the answer for one cannot take the place of the wait for another. */
+    data class Loading(
+        val canonicalUrl: String,
+    ) : GithubDetailState
 
     data object RePairingRequired : GithubDetailState
 
@@ -69,6 +74,10 @@ sealed interface GithubDetailState {
     ) : GithubDetailState
 }
 
+/**
+ * One repository and the actions on it. Answers come on other threads than the questions, so an answer is compared
+ * with the last question in the same step that shows it.
+ */
 class GithubDetailStore(
     private val repository: GithubRepository,
     private val access: StateFlow<GithubAccess>,
@@ -77,8 +86,12 @@ class GithubDetailStore(
 ) {
     private val mutableState = MutableStateFlow<GithubDetailState>(GithubDetailState.Idle)
     val state: StateFlow<GithubDetailState> = mutableState.asStateFlow()
-    private var uncertainAction: UncertainAction? = null
-    private var loadGeneration = 0L
+
+    /** Another one for each opening, and when the access ends. */
+    @Volatile private var opening = Any()
+
+    /** The last action that was sent. Its answer may show, and after an uncertain one it can be sent again. */
+    @Volatile private var sent: SentAction? = null
 
     init {
         scope.launch {
@@ -87,31 +100,25 @@ class GithubDetailStore(
     }
 
     fun load(canonicalUrl: String) {
-        val capability = (access.value as? GithubAccess.Available)?.capability
-        if (capability == null) {
-            applyAccess(access.value)
+        val asked = Any()
+        opening = asked
+        val currentAccess = access.value
+        if (currentAccess !is GithubAccess.Available) {
+            applyAccess(currentAccess)
             return
         }
-        uncertainAction = null
-        val generation = ++loadGeneration
-        mutableState.value = GithubDetailState.Loading
+        mutableState.value = GithubDetailState.Loading(canonicalUrl)
         scope.launch {
             val result = repository.preview(canonicalUrl)
-            if (generation != loadGeneration) return@launch
-            val currentCapability = (access.value as? GithubAccess.Available)?.capability
-            if (currentCapability == null) {
-                applyAccess(access.value)
-                return@launch
-            }
-            mutableState.value =
-                when (result) {
-                    is GithubRepositoryResult.Success -> result.value.toContent(canonicalUrl, currentCapability)
-                    GithubRepositoryResult.Unauthorized -> GithubDetailState.RePairingRequired
-                    GithubRepositoryResult.InvalidResponse ->
-                        GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
-                    is GithubRepositoryResult.Unavailable ->
-                        GithubDetailState.Failed(GithubDetailFailure.Unavailable, result.retryable)
+            mutableState.update { current ->
+                if (asked !== opening) return@update current
+                when (val now = access.value) {
+                    GithubAccess.PairingRequired -> GithubDetailState.RePairingRequired
+                    GithubAccess.CapabilityUnavailable ->
+                        GithubDetailState.Failed(GithubDetailFailure.Unavailable, canRetry = false)
+                    is GithubAccess.Available -> result.toState(canonicalUrl, now.capability)
                 }
+            }
         }
     }
 
@@ -120,7 +127,8 @@ class GithubDetailStore(
         if (current.submitting || mode !in current.actions) return
         val fingerprint = current.fingerprint() ?: return
         if (mode == GithubActionMode.Metadata) {
-            submit(current.request(mode, identityFactory.create()), fingerprint)
+            val action = SentAction(current.request(mode, identityFactory.create()), fingerprint)
+            if (!submit(current, action)) select(mode)
             return
         }
         if (mode == GithubActionMode.Star && current.preview.accountRef == null) return
@@ -134,7 +142,7 @@ class GithubDetailStore(
                         "external GitHub star, update metadata, and request desired backup tracking."
                 GithubActionMode.Metadata -> return
             }
-        mutableState.value =
+        val asking =
             current.copy(
                 pending =
                     GithubPendingConfirmation(
@@ -147,40 +155,40 @@ class GithubDetailStore(
                 outcomeUnknown = false,
                 uncertainRetryAvailable = false,
             )
+        if (!mutableState.compareAndSet(current, asking)) select(mode)
     }
 
     fun confirm(pending: GithubPendingConfirmation) {
         val current = mutableState.value as? GithubDetailState.Content ?: return
-        if (current.pending != pending || current.fingerprint() != pending.fingerprint) return
-        mutableState.value = current.copy(pending = null)
-        submit(current.request(pending.mode, identityFactory.create()), pending.fingerprint)
+        if (current.submitting || current.pending != pending || current.fingerprint() != pending.fingerprint) return
+        val action = SentAction(current.request(pending.mode, identityFactory.create()), pending.fingerprint)
+        if (!submit(current, action)) confirm(pending)
     }
 
-    fun cancel(pending: GithubPendingConfirmation) {
-        val current = mutableState.value as? GithubDetailState.Content ?: return
-        if (current.pending == pending) mutableState.value = current.copy(pending = null)
-    }
+    fun cancel(pending: GithubPendingConfirmation) =
+        mutableState.update { current ->
+            if (current is GithubDetailState.Content && current.pending == pending) current.copy(pending = null) else current
+        }
 
     fun retryUncertain() {
         val current = mutableState.value as? GithubDetailState.Content ?: return
-        val uncertain = uncertainAction ?: return
+        val uncertain = sent ?: return
         if (!current.outcomeUnknown || !current.uncertainRetryAvailable) return
         if (current.fingerprint() != uncertain.fingerprint) {
-            uncertainAction = null
-            mutableState.value = current.copy(uncertainRetryAvailable = false)
+            if (!mutableState.compareAndSet(current, current.copy(uncertainRetryAvailable = false))) retryUncertain()
             return
         }
-        submit(uncertain.request, uncertain.fingerprint)
+        if (!submit(current, SentAction(uncertain.request, uncertain.fingerprint))) retryUncertain()
     }
 
+    /** False when [current] is not on the screen any more. Then nothing is sent, and the caller looks again. */
     private fun submit(
-        request: GithubActionRequest,
-        fingerprint: GithubPreviewFingerprint,
-    ) {
-        val current = mutableState.value as? GithubDetailState.Content ?: return
-        if (current.submitting || current.fingerprint() != fingerprint) return
-        uncertainAction = null
-        mutableState.value =
+        current: GithubDetailState.Content,
+        action: SentAction,
+    ): Boolean {
+        val before = sent
+        sent = action
+        val submitting =
             current.copy(
                 pending = null,
                 result = null,
@@ -188,41 +196,49 @@ class GithubDetailStore(
                 outcomeUnknown = false,
                 uncertainRetryAvailable = false,
             )
+        if (!mutableState.compareAndSet(current, submitting)) {
+            sent = before
+            return false
+        }
         scope.launch {
-            val response = repository.action(request)
-            val latest = mutableState.value as? GithubDetailState.Content ?: return@launch
-            if (latest.preview != current.preview) return@launch
-            when (response) {
-                is GithubRepositoryResult.Success -> {
-                    uncertainAction = null
-                    mutableState.value = latest.copy(result = response.value.present(), submitting = false)
+            val response = repository.action(action.request)
+            mutableState.update { latest ->
+                if (sent !== action || latest !is GithubDetailState.Content || latest.preview != current.preview) {
+                    return@update latest
                 }
-                GithubRepositoryResult.Unauthorized -> {
-                    uncertainAction = null
-                    mutableState.value = GithubDetailState.RePairingRequired
-                }
-                GithubRepositoryResult.InvalidResponse -> {
-                    uncertainAction = null
-                    mutableState.value = GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
-                }
-                is GithubRepositoryResult.Unavailable -> {
-                    if (response.outcomeUnknown) {
-                        uncertainAction = UncertainAction(request, fingerprint)
-                        mutableState.value =
+                when (response) {
+                    is GithubRepositoryResult.Success -> latest.copy(result = response.value.present(), submitting = false)
+                    GithubRepositoryResult.Unauthorized -> GithubDetailState.RePairingRequired
+                    GithubRepositoryResult.InvalidResponse ->
+                        GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
+                    is GithubRepositoryResult.Unavailable ->
+                        if (response.outcomeUnknown) {
                             latest.copy(
                                 submitting = false,
                                 outcomeUnknown = true,
                                 uncertainRetryAvailable = latest.actions.isNotEmpty(),
                             )
-                    } else {
-                        uncertainAction = null
-                        mutableState.value =
+                        } else {
                             GithubDetailState.Failed(GithubDetailFailure.Unavailable, response.retryable)
-                    }
+                        }
                 }
             }
         }
+        return true
     }
+
+    private fun GithubRepositoryResult<GithubRepositoryPreview>.toState(
+        requestedUrl: String,
+        capability: GithubServiceCapability,
+    ): GithubDetailState =
+        when (this) {
+            is GithubRepositoryResult.Success -> value.toContent(requestedUrl, capability)
+            GithubRepositoryResult.Unauthorized -> GithubDetailState.RePairingRequired
+            GithubRepositoryResult.InvalidResponse ->
+                GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
+            is GithubRepositoryResult.Unavailable ->
+                GithubDetailState.Failed(GithubDetailFailure.Unavailable, retryable)
+        }
 
     private fun GithubRepositoryPreview.toContent(
         requestedUrl: String,
@@ -242,53 +258,46 @@ class GithubDetailStore(
     private fun applyAccess(currentAccess: GithubAccess) {
         when (currentAccess) {
             GithubAccess.PairingRequired -> {
-                loadGeneration += 1
-                uncertainAction = null
+                opening = Any()
+                sent = null
                 mutableState.value = GithubDetailState.RePairingRequired
             }
             GithubAccess.CapabilityUnavailable -> {
-                loadGeneration += 1
-                loseActions(GithubDetailFailure.Unavailable)
+                opening = Any()
+                mutableState.update { it.withoutActions(GithubDetailFailure.Unavailable) }
             }
-            is GithubAccess.Available -> {
-                val current = mutableState.value as? GithubDetailState.Content ?: return
-                if (
-                    !currentAccess.capability.repositoryPreview ||
-                    !currentAccess.capability.actions.containsAll(current.preview.availableActions)
-                ) {
-                    loseActions(GithubDetailFailure.InvalidResponse)
-                    return
+            is GithubAccess.Available ->
+                mutableState.update { current ->
+                    if (current is GithubDetailState.Content) current.with(currentAccess.capability) else current
                 }
-                val fingerprint =
-                    GithubPreviewFingerprint(
-                        current.preview.target,
-                        current.preview.accountRef,
-                        current.preview.availableActions,
-                        currentAccess.capability.actions,
-                    )
-                val retryStillValid = uncertainAction?.fingerprint == fingerprint
-                if (!retryStillValid) uncertainAction = null
-                mutableState.value =
-                    current.copy(
-                        actions = current.preview.availableActions,
-                        pending = current.pending?.takeIf { it.fingerprint == fingerprint },
-                        uncertainRetryAvailable = current.uncertainRetryAvailable && retryStillValid,
-                    )
-            }
         }
     }
 
-    /** The answer of an action that was sent stays on the screen. Everything else ends with the capability. */
-    private fun loseActions(failure: GithubDetailFailure) {
-        uncertainAction = null
-        val current = mutableState.value as? GithubDetailState.Content
-        mutableState.value =
-            if (current != null && (current.submitting || current.result != null)) {
-                current.copy(actions = emptySet(), pending = null)
-            } else {
-                GithubDetailState.Failed(failure, canRetry = false)
-            }
+    private fun GithubDetailState.Content.with(capability: GithubServiceCapability): GithubDetailState {
+        if (!capability.repositoryPreview || !capability.actions.containsAll(preview.availableActions)) {
+            return withoutActions(GithubDetailFailure.InvalidResponse)
+        }
+        val fingerprint =
+            GithubPreviewFingerprint(
+                preview.target,
+                preview.accountRef,
+                preview.availableActions,
+                capability.actions,
+            )
+        return copy(
+            actions = preview.availableActions,
+            pending = pending?.takeIf { it.fingerprint == fingerprint },
+            uncertainRetryAvailable = uncertainRetryAvailable && sent?.fingerprint == fingerprint,
+        )
     }
+
+    /** The answer of an action that was sent stays on the screen. Everything else ends with the capability. */
+    private fun GithubDetailState.withoutActions(failure: GithubDetailFailure): GithubDetailState =
+        if (this is GithubDetailState.Content && (submitting || result != null)) {
+            copy(actions = emptySet(), pending = null)
+        } else {
+            GithubDetailState.Failed(failure, canRetry = false)
+        }
 
     private fun GithubDetailState.Content.fingerprint(): GithubPreviewFingerprint? {
         val capability = (access.value as? GithubAccess.Available)?.capability ?: return null
@@ -307,7 +316,8 @@ class GithubDetailStore(
             idempotencyKey = identity.idempotencyKey,
         )
 
-    private data class UncertainAction(
+    /** Compared by identity, so that a repeated request still counts as a new one. */
+    private class SentAction(
         val request: GithubActionRequest,
         val fingerprint: GithubPreviewFingerprint,
     )

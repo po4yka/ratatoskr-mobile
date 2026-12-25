@@ -45,6 +45,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/UnsentCaptur
   is a separate state. An upload or an acceptance is never shown as completion.
 - `403` and `404` give one result, "Operation is unavailable." It does not say which of the two happened,
   and no earlier snapshot stays on the screen.
+- An answer to a read or to a request to stop never brings back a status after re-pairing required, and never replaces
+  a newer status with an older one.
 - `429`, a `5xx` and a missing answer can be retried. A `401` causes one session refresh and one more
   request, and then re-pairing required.
 
