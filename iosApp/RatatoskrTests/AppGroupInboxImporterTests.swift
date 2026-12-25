@@ -135,6 +135,95 @@ final class AppGroupInboxImporterTests: XCTestCase {
     XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(claim.artifactURL).path))
   }
 
+  func testUnreadableFileIsSetAsideAndTheNextHandoffIsImported() async throws {
+    try publishFile(id: id(30))
+    try corrupt(id: id(30))
+    try publishFile(id: id(31))
+    let inbox = AppGroupInbox(containerURL: containerURL)
+
+    let possibleNext = try await inbox.nextHandoff(importingTo: privateRoot)
+    let next = try XCTUnwrap(possibleNext)
+
+    XCTAssertEqual(next.claim.envelope.id, id(31))
+    XCTAssertNotNil(next.privateArtifact)
+    let reported = await inbox.takeSetAsideReport()
+    XCTAssertTrue(reported)
+    let reportedAgain = await inbox.takeSetAsideReport()
+    XCTAssertFalse(reportedAgain)
+    for folder in ["ShareArtifacts", "ShareProcessingArtifacts", "PrivateStaging"] {
+      XCTAssertFalse(fileExists(folder, id(30)), folder)
+    }
+  }
+
+  func testFileOfAnotherSizeLeavesNoBytes() async throws {
+    try publishFile(id: id(32))
+    try Data("%PDF-1.7".utf8).write(
+      to: containerURL.appendingPathComponent("ShareArtifacts/\(id(32).uuidString.lowercased())"))
+    let inbox = AppGroupInbox(containerURL: containerURL)
+
+    let next = try await inbox.nextHandoff(importingTo: privateRoot)
+
+    XCTAssertNil(next)
+    let reported = await inbox.takeSetAsideReport()
+    XCTAssertTrue(reported)
+    for folder in ["ShareArtifacts", "ShareProcessingArtifacts"] {
+      XCTAssertFalse(fileExists(folder, id(32)), folder)
+    }
+  }
+
+  func testWrongPrivateCopyOfAnEarlierAttemptIsReplaced() async throws {
+    try publishFile(id: id(33))
+    try FileManager.default.createDirectory(at: privateRoot, withIntermediateDirectories: true)
+    try Data("%PDF-1.7\nSYNTHETIC".utf8).write(
+      to: privateRoot.appendingPathComponent(id(33).uuidString.lowercased()))
+
+    let possibleNext = try await AppGroupInbox(containerURL: containerURL)
+      .nextHandoff(importingTo: privateRoot)
+    let next = try XCTUnwrap(possibleNext)
+
+    let artifact = try XCTUnwrap(next.privateArtifact)
+    XCTAssertEqual(try Data(contentsOf: artifact.privateURL), Data("%PDF-1.7\nsynthetic".utf8))
+  }
+
+  func testFullPrivateStagingKeepsTheHandoffForLater() async throws {
+    try publishFile(id: id(34))
+    try FileManager.default.createDirectory(at: privateRoot, withIntermediateDirectories: true)
+    for value in 100..<164 {
+      try Data([1]).write(
+        to: privateRoot.appendingPathComponent(id(value).uuidString.lowercased()))
+    }
+    let inbox = AppGroupInbox(containerURL: containerURL)
+
+    do {
+      _ = try await inbox.nextHandoff(importingTo: privateRoot)
+      XCTFail("A full store must not import")
+    } catch {
+      XCTAssertEqual(error as? ShareEnvelopeError, .oversized)
+    }
+
+    let reported = await inbox.takeSetAsideReport()
+    XCTAssertFalse(reported)
+    XCTAssertTrue(fileExists("ShareProcessingArtifacts", id(34)))
+    try FileManager.default.removeItem(at: privateRoot)
+    let later = try await inbox.nextHandoff(importingTo: privateRoot)
+    XCTAssertEqual(later?.claim.envelope.id, id(34))
+  }
+
+  private var privateRoot: URL {
+    containerURL.appendingPathComponent("PrivateStaging", isDirectory: true)
+  }
+
+  private func fileExists(_ folder: String, _ id: UUID) -> Bool {
+    FileManager.default.fileExists(
+      atPath: containerURL.appendingPathComponent("\(folder)/\(id.uuidString.lowercased())").path)
+  }
+
+  /// The same size and still a PDF, so only the digest tells.
+  private func corrupt(id: UUID) throws {
+    try Data("%PDF-1.7\nSYNTHETIC".utf8).write(
+      to: containerURL.appendingPathComponent("ShareArtifacts/\(id.uuidString.lowercased())"))
+  }
+
   @discardableResult
   private func publish(id: UUID) throws -> URL {
     try AppGroupEnvelopeStore(

@@ -55,12 +55,15 @@ Tests: `iosApp/RatatoskrShareTests/AppGroupEnvelopeTests.swift`.
 - After a restart an unfinished claim is taken up again with the same id and capture time, so a repeated
   confirmation finds the same queue record.
 - A malformed envelope, an unknown kind or schema, an oversized envelope, a wrong path, and a file that is
-  missing, a symbolic link or of another size are refused. The envelope moves to `ShareRejected`, and other
-  handoffs stay importable. The app shows no message about it.
-- The app copies a claimed file into its private storage and checks type, size and digest again. If that
-  fails, the handoff stays claimed for a later attempt.
-- Known defect: a file with the right size and a wrong digest fails this check at every attempt. The app always
-  takes an unfinished claim first, so this handoff blocks all later ones until local data is erased.
+  missing, a symbolic link or of another size make a handoff unreadable.
+- The app copies a claimed file into its private storage and checks type, size and digest again. A file that is not
+  the described one makes the handoff unreadable too. A wrong copy from an earlier attempt is replaced.
+- An unreadable handoff is set aside: its envelope moves to `ShareRejected`, its bytes are deleted from the App
+  Group and from the private storage, and the next handoff is imported. The app shows one sentence that something
+  shared could not be read, before the next review. The sentence does not name the item, and it stands for all
+  handoffs that were set aside in the same import.
+- When the file cannot be copied now, such as with a full private storage, the handoff stays claimed for a later
+  attempt.
 
 Tests: `iosApp/RatatoskrTests/AppGroupInboxImporterTests.swift`.
 

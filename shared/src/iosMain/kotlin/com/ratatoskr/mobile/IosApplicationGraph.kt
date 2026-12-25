@@ -49,6 +49,7 @@ import com.ratatoskr.mobile.queue.QueueKeyGenerator
 import com.ratatoskr.mobile.queue.createIosQueuePersistence
 import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
+import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareStagingStore
 import com.ratatoskr.mobile.storage.ArtifactCleanupCoordinator
 import com.ratatoskr.mobile.storage.ArtifactRetentionPolicy
@@ -308,6 +309,7 @@ class IosApplicationController(
             clock = clock,
         )
     internal val shareStore = MutableStateFlow<ShareStagingStore?>(null)
+    internal val shareRejection = MutableStateFlow<ShareIntakeRejection?>(null)
     internal val operationListStore =
         OperationListStore(operationRepository, scope) {
             currentOwner()?.let { queue.unsent(it).unsentCaptures(clock.now()) }.orEmpty()
@@ -360,6 +362,15 @@ class IosApplicationController(
                 notificationStore.updatePaired(identity is DeviceIdentityState.Paired)
             }
         }
+    }
+
+    /** The person sees it before the next handoff, and it names nothing of the item. */
+    fun reportUnreadableHandoff() {
+        shareRejection.value = ShareIntakeRejection.UnreadableHandoff
+    }
+
+    internal fun dismissShareRejection() {
+        shareRejection.value = null
     }
 
     fun presentShare(

@@ -18,6 +18,7 @@ import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.queue.captureRequest
 import com.ratatoskr.mobile.queue.success
 import com.ratatoskr.mobile.queue.testQueue
+import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.AuthorizedResult
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
@@ -78,6 +79,24 @@ class IosApplicationGraphTest {
                 LibraryPagedState.Unavailable(LibraryUnavailability.RePairingRequired),
                 graph.tags.state.value,
             )
+            controller.close()
+        }
+
+    @Test
+    fun an_unreadable_handoff_is_shown_until_the_person_closes_it() =
+        runTest {
+            val controller =
+                IosApplicationController(
+                    queuePath = "${NSTemporaryDirectory()}/ratatoskr-handoff-${NSUUID.UUID().UUIDString}.sqlite",
+                    keychainAccessGroup = "com.ratatoskr.mobile.test.handoff",
+                    scheduleNativeWake = {},
+                )
+
+            controller.reportUnreadableHandoff()
+            assertEquals(ShareIntakeRejection.UnreadableHandoff, controller.shareRejection.value)
+
+            controller.dismissShareRejection()
+            assertEquals(null, controller.shareRejection.value)
             controller.close()
         }
 

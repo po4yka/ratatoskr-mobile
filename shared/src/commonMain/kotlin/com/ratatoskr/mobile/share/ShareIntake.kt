@@ -40,6 +40,7 @@ enum class ShareIntakeRejection {
     StorageCapacityExceeded,
     UnsafeFile,
     UnreadableFile,
+    UnreadableHandoff,
 }
 
 sealed interface ShareIntakeResult {
