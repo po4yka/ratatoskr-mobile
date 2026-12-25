@@ -212,6 +212,7 @@ handles:
 - hostile scheme, multiple-URL, oversized, missing, and unsupported-text refusal;
 - shared Compose preview and explicit confirmation;
 - fail-closed, reactive capability gating, `content.submit` for a link and `content.submit_file` for a PDF;
+  a link can also be queued while the server was not reached;
 - durable queue creation before content-free WorkManager scheduling;
 - operation list/detail, generic notification, and validated operation-UUID routing.
 

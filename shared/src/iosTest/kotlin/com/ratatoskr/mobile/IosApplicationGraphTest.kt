@@ -138,6 +138,20 @@ class IosApplicationGraphTest {
         }
 
     @Test
+    fun a_run_without_capabilities_asks_for_another_one_and_not_at_once() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+            val coordinator = graph(queue, submission, kinds = emptySet())
+            assertEquals(null, coordinator.reconcile().nextWakeAt)
+
+            queue.enqueue(request(), IDEMPOTENCY_KEY).success()
+
+            assertEquals(NOW + 15.minutes, coordinator.reconcile().nextWakeAt)
+        }
+
+    @Test
     fun uncertain_restart_reuses_request_and_key() =
         runTest {
             val clock = MutableQueueClock(NOW)
@@ -217,11 +231,12 @@ class IosApplicationGraphTest {
     private fun graph(
         queue: com.ratatoskr.mobile.queue.CaptureQueue,
         submission: CaptureSubmissionCoordinator,
+        kinds: Set<CaptureKind> = setOf(CaptureKind.Link),
     ) = IosQueueDrainCoordinator(
         queue = queue,
         submission = submission,
         owner = { OWNER },
-        kinds = { setOf(CaptureKind.Link) },
+        kinds = { kinds },
         operationRepository = EmptyOperationRepository,
         clock = QueueClock { NOW },
     )

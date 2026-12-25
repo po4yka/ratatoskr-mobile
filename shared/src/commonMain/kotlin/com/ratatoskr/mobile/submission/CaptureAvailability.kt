@@ -1,10 +1,12 @@
 package com.ratatoskr.mobile.submission
 
+import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.identity.CapabilityState
 import com.ratatoskr.mobile.identity.DeviceIdentityState
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.MobileCapability
 import com.ratatoskr.mobile.queue.CaptureKind
+import com.ratatoskr.mobile.queue.CaptureQueue
 import com.ratatoskr.mobile.share.ShareSubmissionAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +24,21 @@ private val CaptureKind.capability: MobileCapability
 /** What the paired Platform takes now. A capture of another kind stays in the queue. */
 fun DeviceSessionManager.submittableKinds(): Set<CaptureKind> =
     CaptureKind.entries.filterTo(mutableSetOf()) { isCapabilityAvailable(it.capability) }
+
+/**
+ * What Platform takes in one run, or null when the pairing ended. A run with work reads capabilities that
+ * are not ready, because nothing else reads them when the network is back.
+ */
+suspend fun DeviceSessionManager.kindsForRun(
+    queue: CaptureQueue,
+    owner: CaptureOwner,
+): Set<CaptureKind>? {
+    if (queue.hasWork(owner)) ensureCapabilities()
+    return if (state.value is DeviceIdentityState.Paired) submittableKinds() else null
+}
+
+suspend fun CaptureQueue.hasWork(owner: CaptureOwner): Boolean =
+    nextWakeAt(owner) != null || pendingOperationRefreshes(owner, 1).isNotEmpty()
 
 /** Whether the share surface may offer a capture of this kind. */
 fun DeviceSessionManager.captureAccess(
