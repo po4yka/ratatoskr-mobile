@@ -146,7 +146,7 @@ type boundary.
 `CaptureQueueIdempotencyTest`, the ordering/retry/resolution common suites, and capture-model and
 operation-projection tests run through both shared test targets. `AndroidCaptureQueuePersistenceTest`
 and `IosCaptureQueuePersistenceTest` create the one current Room schema from an empty file and prove
-close/reopen preservation of payload, source sequence, local ID, and idempotency key. The iOS suite
+close/reopen preservation of payload, local ID, and idempotency key. The iOS suite
 also proves the native protection seam is invoked. iOS Simulator does not report
 `NSFileProtectionKey` after a successful attribute write, so physical-device attribute inspection
 is a release-check gap rather than claimed simulator evidence.

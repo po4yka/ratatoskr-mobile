@@ -11,7 +11,10 @@ import com.ratatoskr.mobile.queue.QueueClaim
 import com.ratatoskr.mobile.queue.QueueFailure
 import com.ratatoskr.mobile.queue.QueueResult
 import com.ratatoskr.mobile.queue.QueueState
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 enum class SubmissionDrainResult {
     NoWork,
@@ -21,12 +24,45 @@ enum class SubmissionDrainResult {
     AuthRequired,
 }
 
+/** What one run did. [stoppedBy] is the answer that ended it early, before the ready captures were through. */
+data class SubmissionRun(
+    val finishedAny: Boolean,
+    val stoppedBy: SubmissionDrainResult?,
+)
+
 class CaptureSubmissionCoordinator(
     private val queue: CaptureQueue,
     private val api: PlatformCaptureApi,
     private val authorizedRequests: AuthorizedRequestExecutor,
     private val files: FileCaptureSubmission,
 ) {
+    /** Sends the ready captures one after the other, and stops at the first one that has to wait. */
+    suspend fun drain(
+        owner: CaptureOwner,
+        kinds: Set<CaptureKind>,
+    ): SubmissionRun {
+        var finishedAny = false
+        repeat(MAX_SUBMISSIONS_PER_RUN) {
+            when (val result = drainOne(owner, kinds)) {
+                SubmissionDrainResult.Accepted,
+                SubmissionDrainResult.PermanentFailure,
+                -> finishedAny = true
+                SubmissionDrainResult.NoWork -> return SubmissionRun(finishedAny, stoppedBy = null)
+                SubmissionDrainResult.RetryScheduled,
+                SubmissionDrainResult.AuthRequired,
+                -> return SubmissionRun(finishedAny, stoppedBy = result)
+            }
+        }
+        return SubmissionRun(finishedAny, stoppedBy = null)
+    }
+
+    /** When the waiting captures need the run after [run]. */
+    suspend fun nextWakeAt(
+        owner: CaptureOwner,
+        kinds: Set<CaptureKind>,
+        run: SubmissionRun,
+    ): Instant? = queue.nextWakeAt(owner, kinds, pause = if (run.stoppedBy == null) Duration.ZERO else STOPPED_RUN_PAUSE)
+
     /** [kinds] is what Platform takes now. */
     suspend fun drainOne(
         owner: CaptureOwner,
@@ -116,7 +152,11 @@ class CaptureSubmissionCoordinator(
         }
 
     private companion object {
+        const val MAX_SUBMISSIONS_PER_RUN = 8
         val CLAIM_LEASE = 2.minutes
+
+        /** The shortest first retry. Without it the other ready captures would ask the same server at once. */
+        val STOPPED_RUN_PAUSE = 15.seconds
     }
 }
 

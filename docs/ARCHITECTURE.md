@@ -298,8 +298,8 @@ different Platform operations fails closed without overwriting the first observa
 
 ### 9.3. Concurrency
 
-Each owner-scoped source lane is FIFO. Only its oldest unfinished item can be claimed; another lane
-may proceed while that head waits. A finite lease and claim token recover abandoned work after
+Captures do not wait for each other. An owner has one open claim at a time, and the ready item that is
+eligible longest goes first. A finite lease and claim token recover abandoned work after
 process death and reject stale attempt outcomes. Retryable failures use bounded equal-jitter
 exponential backoff and later bounded server hints.
 

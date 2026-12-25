@@ -29,7 +29,6 @@ class StagedFileQueueTest {
             assertEquals(stored.localId, updated.uploadCheckpoint?.captureLocalId)
             assertEquals(stored.idempotencyKey, updated.uploadCheckpoint?.captureIdempotencyKey)
             assertEquals("artifact-1", (updated.request.payload as CapturePayload.FileReference).stagedFileId)
-            assertEquals(stored.sourceSequence, updated.sourceSequence)
             assertEquals(NOW + 2.minutes, updated.leaseExpiresAt)
         }
 

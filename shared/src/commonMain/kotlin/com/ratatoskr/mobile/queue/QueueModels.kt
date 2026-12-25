@@ -113,7 +113,6 @@ data class QueueRecord(
     val idempotencyKey: String,
     val requestFingerprint: String,
     val request: CaptureRequest,
-    val sourceSequence: Long,
     val state: QueueState,
     val attemptCount: Int = 0,
     val nextEligibleAt: Instant,
@@ -286,19 +285,12 @@ class CaptureQueue(
                 if (unfinished.size >= limits.maxUnfinishedRecords || inlineBytes > limits.maxInlinePayloadBytes) {
                     return@transaction QueueResult.Failure(QueueRejection.CapacityExceeded)
                 }
-                val sourceSequence =
-                    existing
-                        .asSequence()
-                        .filter { it.request.owner == request.owner && it.request.source == request.source }
-                        .maxOfOrNull { it.sourceSequence }
-                        ?.plus(1) ?: 1
                 val record =
                     QueueRecord(
                         localId = keyGenerator.next(),
                         idempotencyKey = resolvedKey,
                         requestFingerprint = fingerprint,
                         request = request,
-                        sourceSequence = sourceSequence,
                         state = QueueState.Queued,
                         nextEligibleAt = request.createdAt,
                     )
@@ -363,8 +355,7 @@ class CaptureQueue(
             if (limit <= 0) return@withLock emptyList()
             persistence.transaction {
                 records()
-                    .ownerLaneHeads(owner)
-                    .filter { it.submissionWakeAt() != null }
+                    .filter { it.request.owner == owner && it.submissionWakeAt() != null }
                     .sortedWith(workOrder)
                     .take(limit)
             }
@@ -397,18 +388,26 @@ class CaptureQueue(
             }
         }
 
-    /** [kinds] is what Platform takes now. Another capture waits, so it asks for no wake. */
+    /**
+     * [kinds] is what Platform takes now. Another capture waits, so it asks for no wake. An open claim
+     * keeps every other one closed, so nothing can be claimed before it ends. A [pause] moves the wake
+     * at least that far from now.
+     */
     suspend fun nextWakeAt(
         owner: CaptureOwner,
         kinds: Set<CaptureKind> = CaptureKind.entries.toSet(),
+        pause: Duration = Duration.ZERO,
     ): Instant? =
         mutex.withLock {
             persistence.transaction {
-                records()
-                    .filter { it.request.kind in kinds }
-                    .ownerLaneHeads(owner)
-                    .mapNotNull { it.submissionWakeAt() }
-                    .minOrNull()
+                val ownerRecords = records().filter { it.request.owner == owner }
+                val earliest =
+                    ownerRecords
+                        .filter { it.request.kind in kinds }
+                        .mapNotNull { it.submissionWakeAt() }
+                        .minOrNull() ?: return@transaction null
+                val now = clock.now()
+                listOfNotNull(earliest, ownerRecords.openClaimEnd(now), (now + pause).takeIf { pause > Duration.ZERO }).max()
             }
         }
 
@@ -422,29 +421,11 @@ class CaptureQueue(
             val now = clock.now()
             persistence.transaction {
                 val ownerRecords = records().filter { it.request.owner == owner }
-                if (
-                    ownerRecords.any {
-                        it.state == QueueState.InFlight && it.leaseExpiresAt?.let { expiry -> expiry > now } == true
-                    }
-                ) {
-                    return@transaction null
-                }
-                val laneHeads =
-                    ownerRecords
-                        .filterNot { it.state.isTerminalQueueState() }
-                        // A capture that Platform cannot take now does not hold back the ones behind it.
-                        .filter { it.request.kind in kinds }
-                        .groupBy { it.request.source }
-                        .values
-                        .mapNotNull { lane -> lane.minByOrNull { it.sourceSequence } }
+                if (ownerRecords.openClaimEnd(now) != null) return@transaction null
                 val selected =
-                    laneHeads
-                        .filter { it.isReadyAt(now) }
-                        .minWithOrNull(
-                            compareBy<QueueRecord> { it.nextEligibleAt }
-                                .thenBy { it.request.createdAt }
-                                .thenBy { it.localId },
-                        ) ?: return@transaction null
+                    ownerRecords
+                        .filter { it.request.kind in kinds && it.isReadyAt(now) }
+                        .minWithOrNull(workOrder) ?: return@transaction null
                 val token = keyGenerator.next()
                 val claimed =
                     selected.copy(
@@ -578,12 +559,11 @@ class CaptureQueue(
     fun close() = persistence.close()
 }
 
-private fun List<QueueRecord>.ownerLaneHeads(owner: CaptureOwner): List<QueueRecord> =
-    asSequence()
-        .filter { it.request.owner == owner && !it.state.isTerminalQueueState() }
-        .groupBy { it.request.source }
-        .values
-        .mapNotNull { lane -> lane.minByOrNull { it.sourceSequence } }
+private fun List<QueueRecord>.openClaimEnd(now: Instant): Instant? =
+    filter { it.state == QueueState.InFlight }
+        .mapNotNull { it.leaseExpiresAt }
+        .filter { it > now }
+        .maxOrNull()
 
 private fun QueueRecord.submissionWakeAt(): Instant? =
     when (state) {

@@ -279,15 +279,10 @@ class AndroidApplicationContainer(
             val kinds = sessions.submittableKinds()
             if (kinds.isEmpty()) return@QueueDrainer QueueDrainOutcome.Idle
             val owner = CaptureOwner(paired.origin, paired.userId)
-            var outcome = QueueDrainOutcome.Idle
-            for (index in 0 until MAX_SUBMISSIONS_PER_RUN) {
-                when (submission.drainOne(owner, kinds)) {
-                    SubmissionDrainResult.Accepted -> outcome = QueueDrainOutcome.MoreWork
-                    SubmissionDrainResult.PermanentFailure -> outcome = QueueDrainOutcome.MoreWork
-                    SubmissionDrainResult.NoWork -> break
-                    SubmissionDrainResult.RetryScheduled -> break
-                    SubmissionDrainResult.AuthRequired -> return@QueueDrainer QueueDrainOutcome.AuthRequired
-                }
+            val run = submission.drain(owner, kinds)
+            if (run.stoppedBy == SubmissionDrainResult.AuthRequired) {
+                submission.nextWakeAt(owner, kinds, run)?.let(scheduler::schedule)
+                return@QueueDrainer QueueDrainOutcome.AuthRequired
             }
             queue.pendingOperationRefreshes(owner, MAX_OPERATION_REFRESHES_PER_RUN).forEach { record ->
                 val operationId = record.operationId ?: return@forEach
@@ -297,8 +292,10 @@ class AndroidApplicationContainer(
                         queue.applySnapshot(record.localId, refreshed.value)
                         if (refreshed.value.status.isTerminal()) notifier.terminal(operationId)
                     }
-                    OperationRepositoryResult.Unauthorized ->
+                    OperationRepositoryResult.Unauthorized -> {
+                        submission.nextWakeAt(owner, kinds, run)?.let(scheduler::schedule)
                         return@QueueDrainer QueueDrainOutcome.AuthRequired
+                    }
                     OperationRepositoryResult.NotFoundOrNotOwned,
                     is OperationRepositoryResult.Unavailable,
                     -> Unit
@@ -306,10 +303,10 @@ class AndroidApplicationContainer(
             }
             val hasTrackedOperations = queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
             scheduler.schedule(
-                queue.nextWakeAt(owner, kinds)
+                submission.nextWakeAt(owner, kinds, run)
                     ?: if (hasTrackedOperations) clock.now() + OPERATION_REFRESH_INTERVAL else null,
             )
-            outcome
+            if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
         }
 
     fun start() {
@@ -362,7 +359,6 @@ class AndroidApplicationContainer(
     )
 
     private companion object {
-        const val MAX_SUBMISSIONS_PER_RUN = 8
         const val MAX_OPERATION_REFRESHES_PER_RUN = 8
         val OPERATION_REFRESH_INTERVAL = 15.minutes
     }

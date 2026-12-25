@@ -26,7 +26,6 @@ import kotlinx.serialization.json.Json
     tableName = "capture_queue",
     indices = [
         Index(value = ["idempotencyKey"], unique = true),
-        Index(value = ["ownerOrigin", "ownerAccountId", "source", "sourceSequence"], unique = true),
         Index(value = ["ownerOrigin", "ownerAccountId", "state", "nextEligibleEpochMillis"]),
     ],
 )
@@ -36,7 +35,6 @@ data class QueueEntity(
     val ownerOrigin: String,
     val ownerAccountId: String,
     val source: String,
-    val sourceSequence: Long,
     val state: String,
     val nextEligibleEpochMillis: Long,
     val recordJson: String,
@@ -193,7 +191,6 @@ private fun QueueRecord.toEntity() =
         ownerOrigin = request.owner.origin,
         ownerAccountId = request.owner.accountId,
         source = request.source.name,
-        sourceSequence = sourceSequence,
         state = state.name,
         nextEligibleEpochMillis = nextEligibleAt.toEpochMilliseconds(),
         recordJson = queueJson.encodeToString(this),

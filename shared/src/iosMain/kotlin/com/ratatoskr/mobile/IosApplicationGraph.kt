@@ -112,18 +112,12 @@ internal class IosQueueDrainCoordinator(
         val currentKinds = kinds()
         if (currentKinds.isEmpty()) return IosReconcileResult(IosDrainOutcome.Idle, queue.nextWakeAt(currentOwner))
 
-        var outcome = IosDrainOutcome.Idle
-        submissionLoop@ for (index in 0 until MAX_SUBMISSIONS_PER_RUN) {
-            when (submission.drainOne(currentOwner, currentKinds)) {
-                SubmissionDrainResult.Accepted,
-                SubmissionDrainResult.PermanentFailure,
-                -> outcome = IosDrainOutcome.MoreWork
-
-                SubmissionDrainResult.NoWork -> break@submissionLoop
-                SubmissionDrainResult.RetryScheduled -> break@submissionLoop
-                SubmissionDrainResult.AuthRequired ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
-            }
+        val run = submission.drain(currentOwner, currentKinds)
+        if (run.stoppedBy == SubmissionDrainResult.AuthRequired) {
+            return IosReconcileResult(
+                IosDrainOutcome.AuthRequired,
+                submission.nextWakeAt(currentOwner, currentKinds, run),
+            )
         }
 
         queue.pendingOperationRefreshes(currentOwner, MAX_OPERATION_REFRESHES_PER_RUN).forEach { record ->
@@ -131,7 +125,10 @@ internal class IosQueueDrainCoordinator(
             when (val refreshed = operationRepository.read(operationId)) {
                 is OperationRepositoryResult.Success -> queue.applySnapshot(record.localId, refreshed.value)
                 OperationRepositoryResult.Unauthorized ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
+                    return IosReconcileResult(
+                        IosDrainOutcome.AuthRequired,
+                        submission.nextWakeAt(currentOwner, currentKinds, run),
+                    )
 
                 OperationRepositoryResult.NotFoundOrNotOwned,
                 is OperationRepositoryResult.Unavailable,
@@ -139,7 +136,8 @@ internal class IosQueueDrainCoordinator(
             }
         }
 
-        val queueWake = queue.nextWakeAt(currentOwner, currentKinds)
+        val outcome = if (run.finishedAny) IosDrainOutcome.MoreWork else IosDrainOutcome.Idle
+        val queueWake = submission.nextWakeAt(currentOwner, currentKinds, run)
         val operationWake =
             if (queue.pendingOperationRefreshes(currentOwner, 1).isNotEmpty()) {
                 clock.now() + OPERATION_REFRESH_INTERVAL
@@ -161,7 +159,6 @@ internal class IosQueueDrainCoordinator(
         }
 
     private companion object {
-        const val MAX_SUBMISSIONS_PER_RUN = 8
         const val MAX_OPERATION_REFRESHES_PER_RUN = 8
         val OPERATION_REFRESH_INTERVAL = 15.minutes
     }
