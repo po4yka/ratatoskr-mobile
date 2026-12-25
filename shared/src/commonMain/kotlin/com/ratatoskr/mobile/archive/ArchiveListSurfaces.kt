@@ -130,10 +130,11 @@ fun ArchiveImportList(
     imports: SourceState<Unit, ArchiveImport>,
     onMore: () -> Unit,
 ) {
+    val ways = provider.waysOfAnExport
     SourceLine(
         SourceText(
-            "The Export Agent on your computer brings the exports of ${provider.label}. This page shows what became of them.",
-            "Выгрузки ${provider.label} приносит Export Agent на вашем компьютере. Здесь видно, что с ними стало.",
+            "${ways.english} This page shows what became of the exports.",
+            "${ways.russian} Здесь видно, что стало с выгрузками.",
         ),
     )
     SourceContent(imports, provider.archive, ARCHIVE_NOT_OFFERED, onMore, NO_IMPORT) { import ->
@@ -157,8 +158,16 @@ private val ANY_PROJECT = SourceText("In any project or in none", "В любом
 private val ArchiveProvider.noConversation
     get() =
         SourceText(
-            "Your archive has no conversation yet. The Export Agent on your computer brings the exports of $label.",
-            "В вашем архиве пока нет разговоров. Выгрузки $label приносит Export Agent на вашем компьютере.",
+            "Your archive has no conversation yet. ${waysOfAnExport.english}",
+            "В вашем архиве пока нет разговоров. ${waysOfAnExport.russian}",
+        )
+
+/** This app is not one of them: Platform refuses its session. */
+private val ArchiveProvider.waysOfAnExport
+    get() =
+        SourceText(
+            "You can upload an export of $label in the web client, or the Export Agent on your Mac sends it.",
+            "Выгрузку $label можно загрузить в веб-клиенте, или её пришлёт Export Agent на вашем Mac.",
         )
 private val NO_CONVERSATION_OF_PROJECT =
     SourceText("The archive has no conversation of this project.", "В архиве нет разговоров этого проекта.")

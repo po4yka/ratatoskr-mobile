@@ -33,13 +33,17 @@ import kotlinx.serialization.encoding.*
  * Response of `GET /v1/results`: the owner's results, newest first, summaries only.
  *
  * @param results The result summaries in this page.
+ * @param nextCursor Cursor of the next page, sent back as `cursor`. Absent on the last page.
  */
 @Serializable
 
 data class ChannelDigestResultPage (
 
     /* The result summaries in this page. */
-    @SerialName(value = "results") @Required val results: kotlin.collections.List<ChannelDigestResultSummary>
+    @SerialName(value = "results") @Required val results: kotlin.collections.List<ChannelDigestResultSummary>,
+
+    /* Cursor of the next page, sent back as `cursor`. Absent on the last page. */
+    @SerialName(value = "next_cursor") val nextCursor: kotlin.String? = null
 
 ) {
 

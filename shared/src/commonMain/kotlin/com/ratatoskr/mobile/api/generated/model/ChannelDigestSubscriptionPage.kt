@@ -33,13 +33,17 @@ import kotlinx.serialization.encoding.*
  * Response of `GET /v1/subscriptions`: the owner's subscriptions, newest first.
  *
  * @param subscriptions The subscriptions in this page.
+ * @param nextCursor Cursor of the next page, sent back as `cursor`. Absent on the last page.
  */
 @Serializable
 
 data class ChannelDigestSubscriptionPage (
 
     /* The subscriptions in this page. */
-    @SerialName(value = "subscriptions") @Required val subscriptions: kotlin.collections.List<ChannelDigestSubscriptionView>
+    @SerialName(value = "subscriptions") @Required val subscriptions: kotlin.collections.List<ChannelDigestSubscriptionView>,
+
+    /* Cursor of the next page, sent back as `cursor`. Absent on the last page. */
+    @SerialName(value = "next_cursor") val nextCursor: kotlin.String? = null
 
 ) {
 

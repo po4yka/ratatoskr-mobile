@@ -32,7 +32,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * What the saved-state claim in this snapshot is worth.  **Closed on purpose.** `AGENTS.md`: never model Instagram or Threads explicit capture as authoritative membership in the provider's native Saved list. An unknown authority must stop processing — a consumer that guesses treats a maybe-saved source as saved.
  *
- * Values: AUTHORITATIVE_PLATFORM_STATE,EXPLICIT_USER_CAPTURE,EXPORT_OBSERVATION,LEGACY_OBSERVATION
+ * Values: AUTHORITATIVE_PLATFORM_STATE,EXPLICIT_USER_CAPTURE,EXPORT_OBSERVATION
  */
 @Serializable
 enum class SavedAuthority(val value: kotlin.String) {
@@ -44,10 +44,7 @@ enum class SavedAuthority(val value: kotlin.String) {
     EXPLICIT_USER_CAPTURE("explicit_user_capture"),
 
     @SerialName(value = "export_observation")
-    EXPORT_OBSERVATION("export_observation"),
-
-    @SerialName(value = "legacy_observation")
-    LEGACY_OBSERVATION("legacy_observation");
+    EXPORT_OBSERVATION("export_observation");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

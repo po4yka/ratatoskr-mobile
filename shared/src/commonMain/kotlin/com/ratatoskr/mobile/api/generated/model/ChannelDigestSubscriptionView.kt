@@ -23,6 +23,7 @@
 
 package com.ratatoskr.mobile.api.generated.model
 
+import com.ratatoskr.mobile.api.generated.model.ChannelReadState
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -33,7 +34,9 @@ import kotlinx.serialization.encoding.*
  *
  * @param channelUsername Canonical public channel username the owner subscribed to.
  * @param enabled Whether the subscription currently feeds digest runs.
+ * @param readState What Telegram last answered about the channel.
  * @param subscriptionId Identity of the subscription.
+ * @param readStateAt Instant of the stored state, by the clock of the digest service. A later failure does not move the instant of an answer. Absent exactly for `not_read_yet`; decoding refuses any other combination.
  */
 @Serializable
 
@@ -45,8 +48,14 @@ data class ChannelDigestSubscriptionView (
     /* Whether the subscription currently feeds digest runs. */
     @SerialName(value = "enabled") @Required val enabled: kotlin.Boolean,
 
+    /* What Telegram last answered about the channel. */
+    @SerialName(value = "read_state") @Required val readState: ChannelReadState,
+
     /* Identity of the subscription. */
-    @SerialName(value = "subscription_id") @Required val subscriptionId: kotlin.String
+    @SerialName(value = "subscription_id") @Required val subscriptionId: kotlin.String,
+
+    /* Instant of the stored state, by the clock of the digest service. A later failure does not move the instant of an answer. Absent exactly for `not_read_yet`; decoding refuses any other combination. */
+    @SerialName(value = "read_state_at") val readStateAt: kotlin.time.Instant? = null
 
 ) {
 
