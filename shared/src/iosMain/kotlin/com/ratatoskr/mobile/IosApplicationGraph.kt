@@ -49,6 +49,7 @@ import com.ratatoskr.mobile.queue.QueueKeyGenerator
 import com.ratatoskr.mobile.queue.createIosQueuePersistence
 import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
+import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareStagingStore
 import com.ratatoskr.mobile.storage.ArtifactCleanupCoordinator
 import com.ratatoskr.mobile.storage.ArtifactRetentionPolicy
@@ -60,11 +61,15 @@ import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.DeviceAuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.FileCaptureSubmission
+import com.ratatoskr.mobile.submission.ForegroundSubmissionScheduler
 import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
-import com.ratatoskr.mobile.submission.SubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
-import com.ratatoskr.mobile.submission.submittableKinds
+import com.ratatoskr.mobile.submission.hasWork
+import com.ratatoskr.mobile.submission.isUnsettled
+import com.ratatoskr.mobile.submission.kindsForRun
+import com.ratatoskr.mobile.submission.readyToSubmit
+import com.ratatoskr.mobile.submission.resumeWith
 import com.ratatoskr.mobile.transfer.IosStagedArtifactSource
 import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
 import io.ktor.client.HttpClient
@@ -103,27 +108,29 @@ internal class IosQueueDrainCoordinator(
     private val queue: CaptureQueue,
     private val submission: CaptureSubmissionCoordinator,
     private val owner: () -> CaptureOwner?,
-    private val kinds: () -> Set<CaptureKind>,
+    private val isUnsettled: () -> Boolean,
+    private val kinds: suspend (CaptureOwner) -> Set<CaptureKind>?,
     private val operationRepository: OperationStatusRepository,
     private val clock: QueueClock,
 ) {
     suspend fun reconcile(): IosReconcileResult {
-        val currentOwner = owner() ?: return IosReconcileResult(IosDrainOutcome.AuthRequired, null)
-        val currentKinds = kinds()
-        if (currentKinds.isEmpty()) return IosReconcileResult(IosDrainOutcome.Idle, queue.nextWakeAt(currentOwner))
+        val currentOwner =
+            owner() ?: return IosReconcileResult(
+                IosDrainOutcome.AuthRequired,
+                if (isUnsettled()) clock.now() + OPERATION_REFRESH_INTERVAL else null,
+            )
+        val currentKinds = kinds(currentOwner) ?: return IosReconcileResult(IosDrainOutcome.AuthRequired, null)
+        if (currentKinds.isEmpty()) {
+            val wake = if (queue.hasWork(currentOwner)) clock.now() + OPERATION_REFRESH_INTERVAL else null
+            return IosReconcileResult(IosDrainOutcome.Idle, wake)
+        }
 
-        var outcome = IosDrainOutcome.Idle
-        submissionLoop@ for (index in 0 until MAX_SUBMISSIONS_PER_RUN) {
-            when (submission.drainOne(currentOwner, currentKinds)) {
-                SubmissionDrainResult.Accepted,
-                SubmissionDrainResult.PermanentFailure,
-                -> outcome = IosDrainOutcome.MoreWork
-
-                SubmissionDrainResult.NoWork -> break@submissionLoop
-                SubmissionDrainResult.RetryScheduled -> break@submissionLoop
-                SubmissionDrainResult.AuthRequired ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
-            }
+        val run = submission.drain(currentOwner, currentKinds)
+        if (run.stoppedBy == SubmissionDrainResult.AuthRequired) {
+            return IosReconcileResult(
+                IosDrainOutcome.AuthRequired,
+                submission.nextWakeAt(currentOwner, currentKinds, run),
+            )
         }
 
         queue.pendingOperationRefreshes(currentOwner, MAX_OPERATION_REFRESHES_PER_RUN).forEach { record ->
@@ -131,7 +138,10 @@ internal class IosQueueDrainCoordinator(
             when (val refreshed = operationRepository.read(operationId)) {
                 is OperationRepositoryResult.Success -> queue.applySnapshot(record.localId, refreshed.value)
                 OperationRepositoryResult.Unauthorized ->
-                    return IosReconcileResult(IosDrainOutcome.AuthRequired, queue.nextWakeAt(currentOwner, currentKinds))
+                    return IosReconcileResult(
+                        IosDrainOutcome.AuthRequired,
+                        submission.nextWakeAt(currentOwner, currentKinds, run),
+                    )
 
                 OperationRepositoryResult.NotFoundOrNotOwned,
                 is OperationRepositoryResult.Unavailable,
@@ -139,7 +149,8 @@ internal class IosQueueDrainCoordinator(
             }
         }
 
-        val queueWake = queue.nextWakeAt(currentOwner, currentKinds)
+        val outcome = if (run.finishedAny) IosDrainOutcome.MoreWork else IosDrainOutcome.Idle
+        val queueWake = submission.nextWakeAt(currentOwner, currentKinds, run)
         val operationWake =
             if (queue.pendingOperationRefreshes(currentOwner, 1).isNotEmpty()) {
                 clock.now() + OPERATION_REFRESH_INTERVAL
@@ -161,7 +172,6 @@ internal class IosQueueDrainCoordinator(
         }
 
     private companion object {
-        const val MAX_SUBMISSIONS_PER_RUN = 8
         const val MAX_OPERATION_REFRESHES_PER_RUN = 8
         val OPERATION_REFRESH_INTERVAL = 15.minutes
     }
@@ -193,14 +203,6 @@ class IosApplicationController(
     private val diagnostics = MobileDiagnostics()
     private val clock = QueueClock { now() }
     private val client = HttpClient(Darwin) { followRedirects = false }
-    val sessions =
-        DeviceSessionManager(
-            api = KtorPlatformIdentityApi(client),
-            storage = IosKeychainCredentialStorage(accessGroup = keychainAccessGroup),
-            onProvenRevocation = { onProvenRevocation() },
-        )
-    private val linkAccess = sessions.captureAccess(CaptureKind.Link, scope)
-    private val fileAccess = sessions.captureAccess(CaptureKind.File, scope)
     private val queue =
         CaptureQueue(
             persistence = createIosQueuePersistence(queuePath),
@@ -208,6 +210,15 @@ class IosApplicationController(
             keyGenerator = QueueKeyGenerator { NSUUID.UUID().UUIDString.lowercase() },
             jitter = QueueJitter { Random.nextDouble() },
         )
+    val sessions =
+        DeviceSessionManager(
+            api = KtorPlatformIdentityApi(client),
+            storage = IosKeychainCredentialStorage(accessGroup = keychainAccessGroup),
+            onSessionGranted = queue::resumeWith,
+            onProvenRevocation = { onProvenRevocation() },
+        )
+    private val linkAccess = sessions.captureAccess(CaptureKind.Link, scope)
+    private val fileAccess = sessions.captureAccess(CaptureKind.File, scope)
     private val artifactLedger = IosArtifactLedger(queue, localArtifactRoots)
     private val artifactCleanup = ArtifactCleanupCoordinator(artifactLedger)
     val localStorageStore =
@@ -235,7 +246,12 @@ class IosApplicationController(
             subscriptions = IntegrationPendingCompletionSubscriptionPort,
             scope = scope,
         )
-    private val scheduler = SubmissionScheduler { instant -> scheduleNativeWake(instant?.toEpochMilliseconds()) }
+    private val scheduler =
+        ForegroundSubmissionScheduler(
+            background = { instant -> scheduleNativeWake(instant?.toEpochMilliseconds()) },
+            inFront = { sceneActive },
+            startRun = { beginReconcile(onComplete = {}, onFailure = {}) },
+        )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)
     private val libraryAccess =
         combine(sessions.state, sessions.capabilities) { identity, capabilities ->
@@ -303,11 +319,13 @@ class IosApplicationController(
             queue = queue,
             submission = submission,
             owner = ::currentOwner,
-            kinds = sessions::submittableKinds,
+            isUnsettled = { sessions.state.value.isUnsettled() },
+            kinds = { sessions.kindsForRun(queue, it) },
             operationRepository = operationRepository,
             clock = clock,
         )
     internal val shareStore = MutableStateFlow<ShareStagingStore?>(null)
+    internal val shareRejection = MutableStateFlow<ShareIntakeRejection?>(null)
     internal val operationListStore =
         OperationListStore(operationRepository, scope) {
             currentOwner()?.let { queue.unsent(it).unsentCaptures(clock.now()) }.orEmpty()
@@ -350,10 +368,25 @@ class IosApplicationController(
             reconcile()
         }
         scope.launch {
+            sessions.readyToSubmit().collect {
+                // A closed store after an erasure ends this run, not the app.
+                beginReconcile(onComplete = {}, onFailure = {})
+            }
+        }
+        scope.launch {
             sessions.state.collect { identity ->
                 notificationStore.updatePaired(identity is DeviceIdentityState.Paired)
             }
         }
+    }
+
+    /** The person sees it before the next handoff, and it names nothing of the item. */
+    fun reportUnreadableHandoff() {
+        shareRejection.value = ShareIntakeRejection.UnreadableHandoff
+    }
+
+    internal fun dismissShareRejection() {
+        shareRejection.value = null
     }
 
     fun presentShare(

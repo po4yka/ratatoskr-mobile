@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -113,10 +114,11 @@ data class QueueRecord(
     val idempotencyKey: String,
     val requestFingerprint: String,
     val request: CaptureRequest,
-    val sourceSequence: Long,
     val state: QueueState,
     val attemptCount: Int = 0,
     val nextEligibleAt: Instant,
+    /** The time that the server named with the last failure. */
+    val serverRetryAt: Instant? = null,
     val claimToken: String? = null,
     val leaseExpiresAt: Instant? = null,
     val failure: QueueFailure? = null,
@@ -153,45 +155,40 @@ data class QueueLimits(
     val maxTextBytes: Int = 100 * 1024,
     val maxUrlLength: Int = 2048,
     val maxStagedFileBytes: Long = CaptureFile.MAX_BYTES,
-    val maxAttempts: Int = 12,
 )
 
 data class RetryPolicy(
     val baseDelay: Duration = 30.seconds,
     val maxDelay: Duration = 6.hours,
     val maxServerDelay: Duration = 24.hours,
-)
-
-data class RetryDecision(
-    val nextEligibleAt: Instant?,
-    val exhausted: Boolean,
+    /** A server that is away says nothing about a capture, so only the age of a capture ends it. */
+    val maxAge: Duration = 30.days,
 )
 
 class BackoffPolicy(
     private val policy: RetryPolicy = RetryPolicy(),
-    private val maxAttempts: Int = QueueLimits().maxAttempts,
     private val jitter: QueueJitter,
 ) {
+    /** When the capture is tried again, or null when this failure ends it. */
     fun schedule(
         attemptCount: Int,
         failure: QueueFailure,
+        createdAt: Instant,
         now: Instant,
         serverRetryAt: Instant? = null,
-    ): RetryDecision {
-        if (failure !in RETRYABLE_FAILURES) return RetryDecision(nextEligibleAt = null, exhausted = false)
-        if (attemptCount >= maxAttempts) return RetryDecision(nextEligibleAt = null, exhausted = true)
+    ): Instant? {
+        if (failure !in RETRYABLE_FAILURES || now - createdAt >= policy.maxAge) return null
 
         var ceiling = policy.baseDelay
-        repeat((attemptCount - 1).coerceAtLeast(0)) {
+        var doublings = attemptCount - 1
+        while (doublings > 0 && ceiling < policy.maxDelay) {
             ceiling = (ceiling * 2).coerceAtMost(policy.maxDelay)
+            doublings -= 1
         }
         val fraction = jitter.fraction().coerceIn(0.0, 1.0)
         val localTime = now + ceiling / 2 + ceiling / 2 * fraction
         val boundedServerTime = serverRetryAt?.coerceAtMost(now + policy.maxServerDelay)
-        return RetryDecision(
-            nextEligibleAt = if (boundedServerTime != null && boundedServerTime > localTime) boundedServerTime else localTime,
-            exhausted = false,
-        )
+        return if (boundedServerTime != null && boundedServerTime > localTime) boundedServerTime else localTime
     }
 
     private companion object {
@@ -286,19 +283,12 @@ class CaptureQueue(
                 if (unfinished.size >= limits.maxUnfinishedRecords || inlineBytes > limits.maxInlinePayloadBytes) {
                     return@transaction QueueResult.Failure(QueueRejection.CapacityExceeded)
                 }
-                val sourceSequence =
-                    existing
-                        .asSequence()
-                        .filter { it.request.owner == request.owner && it.request.source == request.source }
-                        .maxOfOrNull { it.sourceSequence }
-                        ?.plus(1) ?: 1
                 val record =
                     QueueRecord(
                         localId = keyGenerator.next(),
                         idempotencyKey = resolvedKey,
                         requestFingerprint = fingerprint,
                         request = request,
-                        sourceSequence = sourceSequence,
                         state = QueueState.Queued,
                         nextEligibleAt = request.createdAt,
                     )
@@ -363,8 +353,7 @@ class CaptureQueue(
             if (limit <= 0) return@withLock emptyList()
             persistence.transaction {
                 records()
-                    .ownerLaneHeads(owner)
-                    .filter { it.submissionWakeAt() != null }
+                    .filter { it.request.owner == owner && it.submissionWakeAt() != null }
                     .sortedWith(workOrder)
                     .take(limit)
             }
@@ -397,18 +386,26 @@ class CaptureQueue(
             }
         }
 
-    /** [kinds] is what Platform takes now. Another capture waits, so it asks for no wake. */
+    /**
+     * [kinds] is what Platform takes now. Another capture waits, so it asks for no wake. An open claim
+     * keeps every other one closed, so nothing can be claimed before it ends. A [pause] moves the wake
+     * at least that far from now.
+     */
     suspend fun nextWakeAt(
         owner: CaptureOwner,
         kinds: Set<CaptureKind> = CaptureKind.entries.toSet(),
+        pause: Duration = Duration.ZERO,
     ): Instant? =
         mutex.withLock {
             persistence.transaction {
-                records()
-                    .filter { it.request.kind in kinds }
-                    .ownerLaneHeads(owner)
-                    .mapNotNull { it.submissionWakeAt() }
-                    .minOrNull()
+                val ownerRecords = records().filter { it.request.owner == owner }
+                val earliest =
+                    ownerRecords
+                        .filter { it.request.kind in kinds }
+                        .mapNotNull { it.submissionWakeAt() }
+                        .minOrNull() ?: return@transaction null
+                val now = clock.now()
+                listOfNotNull(earliest, ownerRecords.openClaimEnd(now), (now + pause).takeIf { pause > Duration.ZERO }).max()
             }
         }
 
@@ -422,29 +419,11 @@ class CaptureQueue(
             val now = clock.now()
             persistence.transaction {
                 val ownerRecords = records().filter { it.request.owner == owner }
-                if (
-                    ownerRecords.any {
-                        it.state == QueueState.InFlight && it.leaseExpiresAt?.let { expiry -> expiry > now } == true
-                    }
-                ) {
-                    return@transaction null
-                }
-                val laneHeads =
-                    ownerRecords
-                        .filterNot { it.state.isTerminalQueueState() }
-                        // A capture that Platform cannot take now does not hold back the ones behind it.
-                        .filter { it.request.kind in kinds }
-                        .groupBy { it.request.source }
-                        .values
-                        .mapNotNull { lane -> lane.minByOrNull { it.sourceSequence } }
+                if (ownerRecords.openClaimEnd(now) != null) return@transaction null
                 val selected =
-                    laneHeads
-                        .filter { it.isReadyAt(now) }
-                        .minWithOrNull(
-                            compareBy<QueueRecord> { it.nextEligibleAt }
-                                .thenBy { it.request.createdAt }
-                                .thenBy { it.localId },
-                        ) ?: return@transaction null
+                    ownerRecords
+                        .filter { it.request.kind in kinds && it.isReadyAt(now) }
+                        .minWithOrNull(workOrder) ?: return@transaction null
                 val token = keyGenerator.next()
                 val claimed =
                     selected.copy(
@@ -477,28 +456,29 @@ class CaptureQueue(
                     } else {
                         current.attemptCount + 1
                     }
-                val decision =
+                val retryAt =
                     BackoffPolicy(
                         policy = retryPolicy,
-                        maxAttempts = limits.maxAttempts,
                         jitter = jitter,
                     ).schedule(
                         attemptCount = attemptCount,
                         failure = failure,
+                        createdAt = current.request.createdAt,
                         now = clock.now(),
                         serverRetryAt = serverRetryAt,
                     )
                 val state =
                     when {
                         failure == QueueFailure.Authentication -> QueueState.AuthRequired
-                        decision.nextEligibleAt != null -> QueueState.RetryWait
+                        retryAt != null -> QueueState.RetryWait
                         else -> QueueState.PermanentFailure
                     }
                 val updated =
                     current.copy(
                         state = state,
                         attemptCount = attemptCount,
-                        nextEligibleAt = decision.nextEligibleAt ?: current.nextEligibleAt,
+                        nextEligibleAt = retryAt ?: current.nextEligibleAt,
+                        serverRetryAt = serverRetryAt,
                         claimToken = null,
                         leaseExpiresAt = null,
                         failure = failure,
@@ -508,6 +488,19 @@ class CaptureQueue(
                 QueueResult.Success(updated)
             }
         }
+
+    /** The captures of [owner] that wait for an authorization are tried again after [delay], as they were. */
+    suspend fun resumeAuthRequired(
+        owner: CaptureOwner,
+        delay: Duration,
+    ) = mutex.withLock {
+        persistence.transaction {
+            val eligibleAt = clock.now() + delay
+            records()
+                .filter { it.request.owner == owner && it.state == QueueState.AuthRequired }
+                .forEach { update(it.copy(state = QueueState.Queued, failure = null, nextEligibleAt = eligibleAt)) }
+        }
+    }
 
     suspend fun recordAccepted(
         localId: String,
@@ -520,7 +513,8 @@ class CaptureQueue(
                         ?: return@transaction QueueResult.Failure(QueueRejection.NotFound)
                 val updated =
                     when (val existingOperationId = current.operationId) {
-                        null ->
+                        null -> {
+                            releaseWaiting(current.request.owner)
                             current.copy(
                                 state = QueueState.Accepted,
                                 claimToken = null,
@@ -528,6 +522,7 @@ class CaptureQueue(
                                 failure = null,
                                 operationId = operationId,
                             )
+                        }
                         operationId -> return@transaction QueueResult.Success(current)
                         else ->
                             current.copy(
@@ -541,6 +536,22 @@ class CaptureQueue(
                 QueueResult.Success(updated)
             }
         }
+
+    /**
+     * An accepted capture proves that the server answers, so the others need not sit out their delay. It
+     * does not prove that the server has room. A capture that is ready already keeps its time, so one
+     * that fails on its own stays behind the ones that were released before it.
+     */
+    private suspend fun QueueTransaction.releaseWaiting(owner: CaptureOwner) {
+        val now = clock.now()
+        records()
+            .filter { it.request.owner == owner && it.state == QueueState.RetryWait }
+            .filter { it.failure != QueueFailure.ServerStorageFull }
+            .forEach { waiting ->
+                val readyAt = maxOf(now, waiting.serverRetryAt ?: now)
+                if (readyAt < waiting.nextEligibleAt) update(waiting.copy(nextEligibleAt = readyAt))
+            }
+    }
 
     suspend fun applySnapshot(
         localId: String,
@@ -578,12 +589,11 @@ class CaptureQueue(
     fun close() = persistence.close()
 }
 
-private fun List<QueueRecord>.ownerLaneHeads(owner: CaptureOwner): List<QueueRecord> =
-    asSequence()
-        .filter { it.request.owner == owner && !it.state.isTerminalQueueState() }
-        .groupBy { it.request.source }
-        .values
-        .mapNotNull { lane -> lane.minByOrNull { it.sourceSequence } }
+private fun List<QueueRecord>.openClaimEnd(now: Instant): Instant? =
+    filter { it.state == QueueState.InFlight }
+        .mapNotNull { it.leaseExpiresAt }
+        .filter { it > now }
+        .maxOrNull()
 
 private fun QueueRecord.submissionWakeAt(): Instant? =
     when (state) {

@@ -9,6 +9,7 @@ import com.ratatoskr.mobile.identity.MemoryCredentialStorage
 import com.ratatoskr.mobile.identity.deviceCredentials
 import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.MutableQueueClock
+import com.ratatoskr.mobile.queue.NOW
 import com.ratatoskr.mobile.queue.OWNER_A
 import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.queue.captureRequest
@@ -19,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class CaptureSubmissionCoordinatorTest {
     @Test
@@ -109,6 +111,51 @@ class CaptureSubmissionCoordinatorTest {
 
             assertEquals(SubmissionDrainResult.RetryScheduled, fixture.coordinator.drainOne(OWNER_A, setOf(CaptureKind.Link)))
             assertEquals(QueueState.RetryWait, fixture.queue.inspect(stored.localId)?.state)
+        }
+
+    @Test
+    fun links_shared_one_after_the_other_leave_in_one_run() =
+        runTest {
+            val fixture = fixture(List(5) { PlatformCaptureResult.Accepted("0198f4b0-8f9a-7000-8000-00000000000$it") })
+            repeat(5) { fixture.queue.enqueue(captureRequest(owner = OWNER_A)).success() }
+
+            val run = fixture.coordinator.drain(OWNER_A, setOf(CaptureKind.Link))
+
+            assertEquals(SubmissionRun(finishedAny = true, stoppedBy = null), run)
+            assertEquals(
+                5,
+                fixture.api.keys
+                    .toSet()
+                    .size,
+            )
+            assertEquals(null, fixture.coordinator.nextWakeAt(OWNER_A, setOf(CaptureKind.Link), run))
+        }
+
+    @Test
+    fun a_server_that_has_no_room_is_asked_once_and_the_next_run_starts_after_a_pause() =
+        runTest {
+            val clock = MutableQueueClock()
+            val fixture =
+                fixture(
+                    listOf(
+                        PlatformCaptureResult.Retryable(CaptureTransportFailure.StorageFull),
+                        PlatformCaptureResult.Accepted("0198f4b0-8f9a-7000-8000-000000000001"),
+                    ),
+                    clock,
+                )
+            fixture.queue.enqueue(captureRequest(owner = OWNER_A), "refused").success()
+            fixture.queue.enqueue(captureRequest(owner = OWNER_A), "waiting").success()
+
+            val run = fixture.coordinator.drain(OWNER_A, setOf(CaptureKind.Link))
+
+            assertEquals(SubmissionDrainResult.RetryScheduled, run.stoppedBy)
+            assertEquals(listOf("refused"), fixture.api.keys)
+            val wake = assertNotNull(fixture.coordinator.nextWakeAt(OWNER_A, setOf(CaptureKind.Link), run))
+            assertEquals(NOW + 15.seconds, wake)
+
+            clock.current = NOW + 10.seconds
+            fixture.coordinator.drain(OWNER_A, setOf(CaptureKind.Link))
+            assertEquals(listOf("refused", "waiting"), fixture.api.keys)
         }
 
     private fun fixture(

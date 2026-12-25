@@ -20,7 +20,7 @@ notifications about completion. The screens are shared by Android and iOS.
 - Above the list, "Not sent yet" shows the captures of the paired account that have no operation: the URL or the
   file name, and one sentence about their state, in English or Russian.
 - The sentences tell apart: waiting, being sent, retrying, no room on the server, pairing required, too large,
-  not a PDF, a missing or changed local copy, refused, and given up after the last attempt.
+  not a PDF, a missing or changed local copy, refused, and given up after 30 days.
 - A capture that failed for good leaves this section 7 days after the failure.
 - The section is read from the queue on this device, so it is also there without a connection.
 

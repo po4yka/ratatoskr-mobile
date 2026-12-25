@@ -18,6 +18,7 @@ import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.queue.captureRequest
 import com.ratatoskr.mobile.queue.success
 import com.ratatoskr.mobile.queue.testQueue
+import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.AuthorizedResult
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
@@ -82,6 +83,24 @@ class IosApplicationGraphTest {
         }
 
     @Test
+    fun an_unreadable_handoff_is_shown_until_the_person_closes_it() =
+        runTest {
+            val controller =
+                IosApplicationController(
+                    queuePath = "${NSTemporaryDirectory()}/ratatoskr-handoff-${NSUUID.UUID().UUIDString}.sqlite",
+                    keychainAccessGroup = "com.ratatoskr.mobile.test.handoff",
+                    scheduleNativeWake = {},
+                )
+
+            controller.reportUnreadableHandoff()
+            assertEquals(ShareIntakeRejection.UnreadableHandoff, controller.shareRejection.value)
+
+            controller.dismissShareRejection()
+            assertEquals(null, controller.shareRejection.value)
+            controller.close()
+        }
+
+    @Test
     fun foreground_reconcile_drains_eligible_handoff() =
         runTest {
             val fixture = fixture(listOf(PlatformCaptureResult.Accepted(OPERATION_ID)))
@@ -116,6 +135,34 @@ class IosApplicationGraphTest {
             assertEquals(QueueState.RetryWait, fixture.queue.inspect(stored.localId)?.state)
             assertEquals(retryAt, result.nextWakeAt)
             assertEquals(retryAt, fixture.queue.inspect(stored.localId)?.nextEligibleAt)
+        }
+
+    @Test
+    fun a_run_without_capabilities_asks_for_another_one_and_not_at_once() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+            val coordinator = graph(queue, submission, kinds = emptySet())
+            assertEquals(null, coordinator.reconcile().nextWakeAt)
+
+            queue.enqueue(request(), IDEMPOTENCY_KEY).success()
+
+            assertEquals(NOW + 15.minutes, coordinator.reconcile().nextWakeAt)
+        }
+
+    @Test
+    fun a_run_during_a_renewal_of_the_session_asks_for_another_one() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+
+            assertEquals(null, graph(queue, submission, owner = null).reconcile().nextWakeAt)
+            assertEquals(
+                NOW + 15.minutes,
+                graph(queue, submission, owner = null, isUnsettled = true).reconcile().nextWakeAt,
+            )
         }
 
     @Test
@@ -198,11 +245,15 @@ class IosApplicationGraphTest {
     private fun graph(
         queue: com.ratatoskr.mobile.queue.CaptureQueue,
         submission: CaptureSubmissionCoordinator,
+        kinds: Set<CaptureKind> = setOf(CaptureKind.Link),
+        owner: CaptureOwner? = OWNER,
+        isUnsettled: Boolean = false,
     ) = IosQueueDrainCoordinator(
         queue = queue,
         submission = submission,
-        owner = { OWNER },
-        kinds = { setOf(CaptureKind.Link) },
+        owner = { owner },
+        isUnsettled = { isUnsettled },
+        kinds = { kinds },
         operationRepository = EmptyOperationRepository,
         clock = QueueClock { NOW },
     )

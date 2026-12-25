@@ -338,7 +338,7 @@ Current coverage includes:
   capability tests on Android/JVM and iOS Simulator targets;
 - Android Emulator Keystore and app-hosted iOS Simulator Keychain round trips;
 - shared generated-contract round trips on Android/JVM and iOS Simulator targets;
-- bounded capture-model, queue idempotency/FIFO/lease/retry/resolution, and monotonic operation
+- bounded capture-model, queue idempotency/order/lease/retry/resolution, and monotonic operation
   projection tests on Android/JVM and iOS Simulator targets;
 - current-schema Room close/reopen tests on Android Emulator and iOS Simulator;
 - Android Share Target parsing/staging, durable WorkManager submission, operation list/detail,

@@ -156,4 +156,6 @@ private fun ShareIntakeRejection.safeMessage(): String =
             "This file says that it is a PDF, but its content is something else."
         ShareIntakeRejection.UnreadableFile ->
             "The shared file could not be copied safely."
+        ShareIntakeRejection.UnreadableHandoff ->
+            "Something that you shared could not be read, so it was not saved. Share it again."
     }

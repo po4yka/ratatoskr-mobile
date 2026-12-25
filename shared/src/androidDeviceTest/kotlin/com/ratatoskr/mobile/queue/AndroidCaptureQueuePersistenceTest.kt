@@ -67,7 +67,6 @@ class AndroidCaptureQueuePersistenceTest {
             assertEquals("idem-file", restored.uploadCheckpoint?.captureIdempotencyKey)
             assertEquals(setOf(0), restored.uploadCheckpoint?.receivedChunks)
             assertEquals("resume-token", restored.uploadCheckpoint?.resumptionToken)
-            assertEquals(stored.sourceSequence, restored.sourceSequence)
             reopened.close()
         }
 

@@ -22,6 +22,8 @@ the session may do. The user sees it on the pairing screen; every other part of 
 | no trustworthy answer | uncertain; the user needs a new code, because this one may be spent |
 
 - Every failed answer stores nothing.
+- After a successful pairing the captures of this account that waited for an authorization are sent; see
+  `capture-queue.md`.
 - A failed new pairing on a paired device changes nothing: the device stays paired with its credentials and
   capabilities, and the session screen shows why the new pairing failed. The same holds when the new
   credentials cannot be stored.
@@ -88,7 +90,8 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/storage/AndroidLo
 
 ## Capabilities
 
-- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`.
+- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`. A submission
+  run that has work reads it too when no document is ready; see `capture-queue.md`.
   The result lives in memory and only for the current session. A recovery discards the earlier result first.
 - The capability state is empty, loading, ready or stale. Only a ready document enables a feature. A document
   that could not be refreshed may be shown as stale context, but it enables nothing.

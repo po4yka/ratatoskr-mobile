@@ -112,13 +112,14 @@ final class IosAppModel: ObservableObject {
   private func importNextHandoff() async {
     guard claim == nil, let inbox else { return }
     do {
-      guard let next = try await inbox.claimNext() else { return }
+      let ready = try await inbox.nextHandoff(importingTo: privateStagingURL)
+      await reportSetAsideHandoff(inbox)
+      guard let ready else { return }
+      let next = ready.claim
       claim = next
       if next.envelope.url != nil { statusFlow.importedURL() }
       if let file = next.envelope.file {
-        let imported = try AppGroupPrivateArtifactImporter(privateRootURL: privateStagingURL)
-          .import(next)
-        privateArtifactURL = imported.privateURL
+        privateArtifactURL = ready.privateArtifact?.privateURL
         controller.presentFileShare(
           handoffId: next.envelope.id.uuidString.lowercased(),
           stagedFileId: file.artifactID.uuidString.lowercased(),
@@ -161,9 +162,12 @@ final class IosAppModel: ObservableObject {
         }
       )
     } catch {
-      if let claim { await inbox.retain(claim) }
-      claim = nil
+      await reportSetAsideHandoff(inbox)
     }
+  }
+
+  private func reportSetAsideHandoff(_ inbox: AppGroupInbox) async {
+    if await inbox.takeSetAsideReport() { controller.reportUnreadableHandoff() }
   }
 
   private func finishClaim(committed: Bool) async {

@@ -83,6 +83,8 @@ enum ShareEnvelopeError: Error, Equatable {
   case notPDF
   case oversized
   case unavailable
+  /// The bytes are not the ones that the envelope describes.
+  case mismatch
 }
 
 struct AppGroupEnvelopeStore: Sendable {

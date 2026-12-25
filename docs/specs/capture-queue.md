@@ -26,8 +26,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/capture/CaptureModelsT
 
 ## Enqueue
 
-- One transaction assigns and stores the local id, the request fingerprint, the source sequence and the
-  idempotency key. Enqueue succeeds only after that commit. Reopening the store returns the same values.
+- One transaction assigns and stores the local id, the request fingerprint and the idempotency key. Enqueue succeeds only after that commit. Reopening the store returns the same values.
 - Enqueue with a key that is already stored returns the existing record when the fingerprint matches.
   With a different fingerprint it returns `IdempotencyConflict` and changes nothing.
 - The queue holds at most 500 unfinished records and 10 MiB of unfinished inline payload. Beyond that,
@@ -54,14 +53,12 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueIdem
 
 ## Order and claims
 
-- A source lane is one owner plus one source. Only the oldest unfinished record of a lane can be claimed,
-  so a later record never passes its predecessor. An `Accepted` or `Tracking` record is still unfinished:
-  the next capture in the lane waits until the operation ends.
-- A claim names the kinds of capture that Platform takes now. A record of another kind is passed over, so a file
-  without its capability does not block the links of its lane.
-- A lane that waits does not block another lane.
-- Among the ready lane heads the queue takes the earliest next eligible time, then the earliest creation
-  time, then the lowest local id.
+- Captures do not depend on each other. A record in `RetryWait` or `AuthRequired` holds back only itself, and
+  a record in `Accepted` or `Tracking` holds back nothing.
+- A record is ready when it is `Queued` or in `RetryWait` and its next eligible time has come. The queue takes
+  the ready record with the earliest next eligible time, then the earliest creation time, then the lowest local id.
+  The next eligible time of a new record is its creation time, so the oldest capture goes first.
+- A claim names the kinds of capture that Platform takes now. A record of another kind is passed over.
 - A claim is atomic and carries a token and a lease of 2 minutes. An owner has at most one unexpired claim
   at a time.
 - When the lease expires, the same record becomes claimable again with its original idempotency key.
@@ -79,18 +76,26 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueOrde
 - The delay ceiling starts at 30 seconds and doubles up to 6 hours. The delay is a random point between
   half the ceiling and the ceiling.
 - A server retry time counts when it is later than the local delay. It is capped at 24 hours from now.
-- The twelfth counted failure makes the record a `PermanentFailure`.
+- No number of retried failures ends a record, because they say nothing about the capture. The first such failure 30 days
+  or more after the creation time makes it a `PermanentFailure`. The attempt count only sets the delay.
+- An accepted capture shows that the server answers. The records of the same owner in `RetryWait` are then ready at
+  once, or at the server retry time when that has not come yet. A record that waits because the server has no room keeps
+  its time.
 - A permanent failure is never claimed again. Only a new user action can create new work.
-- Known defect: nothing moves a record out of `AuthRequired`, not even a new pairing, so its lane stays
-  blocked until local data is erased.
+- A new session of the same origin and account moves its `AuthRequired` records back to `Queued`, with their old
+  keys. Records of another owner stay as they are.
+  - After a pairing they are ready at once, and a run starts when the server has a capture capability.
+  - After a refresh or a recovery they are ready 15 minutes later. Platform refused these records with a session that
+    was just renewed, so a server that refuses every session is not asked in a loop.
 
-Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTest.kt`,
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/SessionGrantsTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueRetryTest.kt`.
 
 ## Submission
 
 - Every automatic submission starts with a claim. It ends with a recorded acceptance or a classified
-  failure before other work in the lane can start.
+  failure before the next one starts.
 - The request for a link is `POST /v1/captures` with the stored URL and the stored key in the `Idempotency-Key`
   header. After an uncertain result the next attempt sends the same body and the same key. The app never
   creates a replacement capture.
@@ -108,10 +113,14 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTes
 | anything else | `InvalidResponse` |
 
 - A file goes through the upload in `mobile-file-transfer-lifecycle.md`, which has its own table of answers.
-- A drain runs only for a paired session, and only for the kinds that have a current capability. It makes at most 8
-  submissions and 8 operation refreshes, and stops submitting after the first retryable failure.
+- A drain runs only for a paired session, and only for the kinds that have a current capability. When there is work and
+  the capabilities are not ready, the run reads them once and goes on with what it got. A run without work reads nothing.
+- A drain makes at most 8
+  submissions and 8 operation refreshes, and stops submitting after the first retryable failure or a refused
+  authorization. The captures behind it go in the next run, which starts 15 seconds later at the earliest.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionCoordinatorTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureRunTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/PlatformCaptureApiTest.kt`.
 
 ## Operation binding
@@ -139,11 +148,20 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueReso
 ## Schedulers
 
 - Foreground work and native background work on both platforms use the same queue. They respect the stored
-  eligible time and the lane order.
+  eligible time.
 - Task metadata carries no capture content and no credential.
-- The next wake is the earliest eligible time or lease expiry of the owner's lane heads. An unfinished
-  operation asks for a wake 15 minutes later. iOS takes the earlier of the two. Android uses the
+- The next wake is the earliest eligible time or lease expiry of the owner's records, but not before an open
+  claim ends. An unfinished operation asks for a wake 15 minutes later. iOS takes the earlier of the two. Android uses the
   operation wake only when no submission waits.
+- A run starts when Platform begins to take captures: after a pairing, when it takes another kind, and when it
+  answers again. A renewed session or capabilities that are read again start none.
+- iOS starts a run as soon as the person confirms a capture while the app is in front. The background request stays, in
+  case that run does not finish.
+- On Android a new request does not stop the run that is active. It waits for the end of the run, and the earliest
+  time that was asked for counts.
+- A run that finds the session being read or renewed asks for another one 15 minutes later, on either platform.
+- When the capabilities could not be read, or Platform takes no capture, a run on either platform asks for another one 15
+  minutes later, if there is work for it.
 - A lost or duplicated native schedule is harmless: the next app activation reads the queue again.
 
 ## iOS handoff identity

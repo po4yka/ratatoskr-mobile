@@ -1,8 +1,5 @@
 package com.ratatoskr.mobile.queue
 
-import com.ratatoskr.mobile.api.generated.model.OperationStatus
-import com.ratatoskr.mobile.api.generated.model.OperationView
-import com.ratatoskr.mobile.capture.CaptureSource
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,41 +35,6 @@ class CaptureQueueWorkQueryTest {
             assertEquals(emptyList(), queue.pendingSubmissions(OWNER_A))
             assertNull(queue.nextWakeAt(OWNER_A))
         }
-
-    @Test
-    fun terminal_refresh_unblocks_source_lane() =
-        runTest {
-            val queue = testQueue()
-            val first =
-                queue
-                    .enqueue(
-                        captureRequest(owner = OWNER_A, source = CaptureSource.AndroidShareTarget),
-                    ).success()
-            val second =
-                queue
-                    .enqueue(
-                        captureRequest(owner = OWNER_A, source = CaptureSource.AndroidShareTarget),
-                    ).success()
-            queue.recordAccepted(first.localId, OPERATION_ID).success()
-            assertNull(queue.claimReady(OWNER_A, 1.minutes))
-
-            queue.applySnapshot(first.localId, terminalSnapshot()).success()
-
-            assertEquals(second.localId, assertNotNull(queue.claimReady(OWNER_A, 1.minutes)).record.localId)
-        }
-
-    private fun terminalSnapshot() =
-        OperationView(
-            cancellable = false,
-            acceptedAt = NOW,
-            correlationId = "operation:$OPERATION_ID",
-            kind = "capture",
-            operationId = OPERATION_ID,
-            retryable = false,
-            status = OperationStatus.SUCCEEDED,
-            statusChangedAt = NOW + 1.minutes,
-            terminatedAt = NOW + 1.minutes,
-        )
 
     private companion object {
         const val OPERATION_ID = "0198f4b0-8f9a-7000-8000-000000000001"

@@ -122,11 +122,11 @@ fun RatatoskrApp(
 
     CompositionLocalProvider(LocalMobileLocale provides locale) {
         Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-            if (shareStore != null) {
+            if (shareRejection != null) {
+                ShareRejectionSurface(shareRejection, onDismissShareRejection)
+            } else if (shareStore != null) {
                 val stagingState by shareStore.state.collectAsState()
                 ShareStagingSurface(stagingState, shareStore::dispatch)
-            } else if (shareRejection != null) {
-                ShareRejectionSurface(shareRejection, onDismissShareRejection)
             } else {
                 when (val currentRoute = route) {
                     GithubDetailRoute -> {

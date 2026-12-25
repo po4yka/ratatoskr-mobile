@@ -8,7 +8,7 @@ remain distinct from Platform operation acceptance. During development schema ve
 ## Shared durable state
 
 - capture queue aggregate: stable local ID/idempotency key, exact URL/text-note/opaque staged-file
-  payload, owner/source lane and sequence, lifecycle, attempt/eligibility/lease, safe failure,
+  payload, owner, source, lifecycle, attempt/eligibility/lease, safe failure,
   authoritative operation binding, conflict ID, and minimized monotonic projection.
 - staged-file descriptors: opaque path/token, hash, size, media type, created/expiry/upload state.
 - operation bindings/progress/result summaries.
@@ -22,7 +22,7 @@ Device credentials and keys live only in Android Keystore/iOS Keychain. Native f
 ## Constraints
 
 Owner/device scope is explicit. Queue state transitions are transactional and database uniqueness
-protects idempotency keys and source sequences. Secrets are not in the shared DB, backups, or logs.
+protects idempotency keys. Secrets are not in the shared DB, backups, or logs.
 Staged filenames are internal/opaque. Cache is non-authoritative and safely rebuildable. ADR-0006
 sets the retention of staged files and the erasure on revocation or clear-data. Retention of completed
 history and cached content remains a later explicit policy. Android/iOS tests create the one current schema from an empty store

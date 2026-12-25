@@ -100,7 +100,7 @@ queue_terms=(
   "one current schema"
   "No migrations"
   "CaptureQueue"
-  "source lane"
+  "Captures are independent"
   "idempotency key"
   "equal jitter"
   "finite lease"

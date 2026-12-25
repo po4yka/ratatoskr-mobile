@@ -212,6 +212,7 @@ handles:
 - hostile scheme, multiple-URL, oversized, missing, and unsupported-text refusal;
 - shared Compose preview and explicit confirmation;
 - fail-closed, reactive capability gating, `content.submit` for a link and `content.submit_file` for a PDF;
+  a link can also be queued while the server was not reached;
 - durable queue creation before content-free WorkManager scheduling;
 - operation list/detail, generic notification, and validated operation-UUID routing.
 
@@ -298,8 +299,8 @@ different Platform operations fails closed without overwriting the first observa
 
 ### 9.3. Concurrency
 
-Each owner-scoped source lane is FIFO. Only its oldest unfinished item can be claimed; another lane
-may proceed while that head waits. A finite lease and claim token recover abandoned work after
+Captures do not wait for each other. An owner has one open claim at a time, and the ready item that is
+eligible longest goes first. A finite lease and claim token recover abandoned work after
 process death and reject stale attempt outcomes. Retryable failures use bounded equal-jitter
 exponential backoff and later bounded server hints.
 
@@ -478,11 +479,12 @@ not deployment of `assetlinks.json`, AASA, DNS, or TLS for that host.
 The implemented URL flow uses unique WorkManager work with connected-network constraints and a
 content-free request. The worker drains bounded durable queue work, schedules the next persisted
 eligibility time, and returns OS success on auth-required state to avoid a retry storm. The same
-work sends a staged PDF in chunks and continues it from the stored checkpoint.
+work sends a staged PDF in chunks and continues it from the stored checkpoint. A request that comes
+during a run waits for its end, because replacing the unique work would cancel an upload.
 
 ### iOS
 
-The refresh task and each activation run the same queue drain. Share Extension does not own ongoing network work.
+The refresh task, each activation and a capture that is confirmed in the app run the same queue drain. Share Extension does not own ongoing network work.
 
 ### Common rules
 
