@@ -1,13 +1,13 @@
 # Mobile source views
 
-What the phone shows of the services behind Platform: the GitHub catalog, its account, its repositories and the way
-from a repository to its analysis. The views only read. They show live data or say why there is none, and never a
+What the phone shows of the services behind Platform: the GitHub catalog, the saved posts of Threads and Instagram, and
+the way from each record to its analysis. The views only read. They show live data or say why there is none, and never a
 fixture.
 
 ## Availability
 
-- A view needs the section of its service in `services` of the capability document. For GitHub the name is `github`.
-  Without it the start screen has no entry.
+- A view needs the section of its service in `services` of the capability document. The names are `github`,
+  `threads` and `instagram`. Without it the start screen has no entry.
 - A stale section counts as there, because the read itself tells whether the service answers now. After a failed read of
   the capabilities the last document of this process still counts for these views, unlike for every other feature.
 - When no document was read, the view says that Ratatoskr has not said what it offers, and sends no request.
@@ -46,7 +46,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/source/SourceStoreTest
 ## The way to the analysis
 
 - A record looks up its analysis with `GET /v1/library/sources/{family}/{source_id}/analysis` and opens the reader of the
-  library. The family of a repository is `repository`.
+  library. The family of a repository is `repository`, and of a post `social`.
 - `404` means that the library has no analysis of the source.
 - The lookup needs the capability `library.search`. Without it the app says that the library is not offered, and sends no
   request.
@@ -68,3 +68,22 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/source/SourceStoreTest
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogUiTest.kt`.
+
+## Threads and Instagram
+
+- Both services have the same three reads: `GET /v1/{service}/posts`, `GET /v1/{service}/posts/{source_id}` and
+  `GET /v1/{service}/data-exports`.
+- A post has no title. Its author and the time when it was collected stand in, and a post without an author says so.
+- An entry shows the start of the text, how the post was saved and the last known availability at the service. Without a
+  text it says "Saved without its text."
+- One post shows the whole text, its address, the author as not confirmed, how and why the post is in the archive, and
+  what the last check at the service found and when. Instagram also gives the media and whether the archive has the
+  file. Threads also gives the posts that a post refers to.
+- The address can be opened in the browser only when it is one of the web. Another one is shown and leads nowhere.
+- No text says that a post is in the Saved list of the service now, because no read knows it.
+- The data exports show only when there is one or their read failed. An export shows its state, its arrival, its size, a
+  failure, what the import found and the comparison with the saved posts. The disclaimer of the service always stands
+  with the counts of the comparison. There is no upload for them.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/social/SocialArchiveTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/social/SocialArchiveUiTest.kt`.

@@ -11,8 +11,8 @@ import com.ratatoskr.mobile.source.SourceFamily
 import com.ratatoskr.mobile.source.SourcePage
 import com.ratatoskr.mobile.source.SourceReference
 import com.ratatoskr.mobile.source.SourceRequests
-import com.ratatoskr.mobile.source.SourceResult
 import com.ratatoskr.mobile.source.SourceStore
+import com.ratatoskr.mobile.source.page
 import com.ratatoskr.mobile.source.single
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +48,7 @@ class GithubCatalog(
             requests
                 .read("/v1/gh/lists", GithubListPage.serializer(), parameters = mapOf("limit" to "100")) { page ->
                     page.items.all { isLibraryId(it.id) }
-                }.page({ it.items }, { null })
+                }.page { SourcePage(it.items) }
         }
     val repositories =
         SourceStore<GithubFilter, CatalogRepository>(access, scope) { filter, cursor ->
@@ -63,7 +63,7 @@ class GithubCatalog(
                             "cursor" to cursor,
                         ),
                 ) { page -> page.items.all { it.hasValidIds() } }
-                .page({ it.items }, { it.nextCursor })
+                .page { SourcePage(it.items, it.nextCursor) }
         }
     val repository =
         SourceStore<String, CatalogRepository>(access, scope) { id, _ ->
@@ -91,12 +91,3 @@ class GithubCatalog(
 }
 
 private fun CatalogRepository.hasValidIds() = isLibraryId(id) && isLibraryId(sourceId)
-
-private fun <P, T> SourceResult<P>.page(
-    items: (P) -> List<T>,
-    next: (P) -> String?,
-): SourceResult<SourcePage<T>> =
-    when (this) {
-        is SourceResult.Success -> SourceResult.Success(SourcePage(items(value), next(value)))
-        is SourceResult.Failed -> this
-    }

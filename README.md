@@ -13,7 +13,8 @@
 > submission. The library shows live data only: recent analyses, search, the analysis with its
 > document, favorite, read state, tags and collections. A GitHub repository link opens the live
 > Platform preview with explicitly confirmed metadata/track/star actions. The GitHub catalog of the
-> user, with its account and repositories, is shown from live reads and leads to the analyses. A shared PDF is staged privately and
+> user, with its account and repositories, and the saved posts of Threads and Instagram are
+> shown from live reads and lead to the analyses. A shared PDF is staged privately and
 > uploaded in resumable chunks to the public file capture routes of Platform.
 > Full-text library search, exact App/Universal Link routing, EN/RU labels, accessible shared
 > controls, and content-free diagnostics are implemented. Completion notifications remain
