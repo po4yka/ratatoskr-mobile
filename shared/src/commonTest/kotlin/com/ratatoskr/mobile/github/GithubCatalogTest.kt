@@ -101,7 +101,7 @@ class GithubCatalogTest {
         assertEquals("Only in a star list · No details from GitHub yet", unread.summary().english)
         assertEquals("Starred · Rust · 7 stars", repository().summary().english)
         assertEquals("Starred, tracked · 1 star", repository().copy(tracked = true, language = null, stars = 1).summary().english)
-        assertEquals("В избранном · Rust · звёзд: 7", repository().summary().russian)
+        assertEquals("Со звездой · Rust · звёзд: 7", repository().summary().russian)
     }
 
     @Test

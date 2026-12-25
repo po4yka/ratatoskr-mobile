@@ -16,8 +16,8 @@ internal fun CatalogRepository.name(): SourceText =
 /** The relations of the user, and nothing about what GitHub says. */
 internal fun CatalogRepository.relation(): SourceText =
     when {
-        starred && tracked -> SourceText("Starred, tracked", "В избранном, отслеживается")
-        starred -> SourceText("Starred", "В избранном")
+        starred && tracked -> SourceText("Starred, tracked", "Со звездой, отслеживается")
+        starred -> SourceText("Starred", "Со звездой")
         tracked -> SourceText("Tracked", "Отслеживается")
         else -> SourceText("Only in a star list", "Только в списке звёзд")
     }
