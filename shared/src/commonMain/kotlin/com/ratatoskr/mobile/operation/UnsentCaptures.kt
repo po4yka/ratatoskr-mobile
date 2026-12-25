@@ -20,6 +20,7 @@ enum class UnsentReason {
     UnsupportedFile,
     LocalFile,
     Refused,
+    UnreadableAnswer,
     GaveUp,
 }
 
@@ -58,6 +59,7 @@ private fun QueueRecord.unsentReason(): UnsentReason =
                 QueueFailure.RateLimited,
                 QueueFailure.ServerStorageFull,
                 -> UnsentReason.GaveUp
+                QueueFailure.InvalidResponse -> UnsentReason.UnreadableAnswer
                 else -> UnsentReason.Refused
             }
         else -> UnsentReason.Waiting
@@ -75,6 +77,7 @@ internal fun UnsentReason.text(locale: MobileLocale): String =
             UnsentReason.UnsupportedFile -> MobileStringKey.UnsentUnsupportedFile
             UnsentReason.LocalFile -> MobileStringKey.UnsentLocalFile
             UnsentReason.Refused -> MobileStringKey.UnsentRefused
+            UnsentReason.UnreadableAnswer -> MobileStringKey.UnsentUnreadableAnswer
             UnsentReason.GaveUp -> MobileStringKey.UnsentGaveUp
         },
         locale,

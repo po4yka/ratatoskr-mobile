@@ -45,6 +45,7 @@ enum class MobileStringKey {
     UnsentUnsupportedFile,
     UnsentLocalFile,
     UnsentRefused,
+    UnsentUnreadableAnswer,
     UnsentGaveUp,
     OperationOpenAnalysis,
     OperationCancelAction,
@@ -176,7 +177,9 @@ object MobileStrings {
             MobileStringKey.UnsentTooLarge -> "Your server refused it: the file is too large."
             MobileStringKey.UnsentUnsupportedFile -> "Your server refused it: only a PDF file can be saved."
             MobileStringKey.UnsentLocalFile -> "The copy on this device is missing or changed. Share the file again."
-            MobileStringKey.UnsentRefused -> "Your server refused it."
+            MobileStringKey.UnsentRefused -> "Your server refused it, so it was not saved. You can share it again."
+            MobileStringKey.UnsentUnreadableAnswer ->
+                "The app could not read the answer of your server. Check the operations before you share it again."
             MobileStringKey.UnsentGaveUp -> "Could not be sent after many attempts. Share it again."
             MobileStringKey.OperationOpenAnalysis -> "Open the analysis"
             MobileStringKey.OperationCancelAction -> "Stop the operation"
@@ -306,7 +309,9 @@ object MobileStrings {
             MobileStringKey.UnsentUnsupportedFile -> "Сервер отказал: сохранить можно только файл PDF."
             MobileStringKey.UnsentLocalFile ->
                 "Копия на этом устройстве пропала или изменилась. Поделитесь файлом ещё раз."
-            MobileStringKey.UnsentRefused -> "Сервер отказал."
+            MobileStringKey.UnsentRefused -> "Сервер отказал, поэтому это не сохранено. Можно поделиться ещё раз."
+            MobileStringKey.UnsentUnreadableAnswer ->
+                "Приложение не смогло прочитать ответ сервера. Проверьте операции, прежде чем делиться ещё раз."
             MobileStringKey.UnsentGaveUp -> "Не удалось отправить после многих попыток. Поделитесь ещё раз."
             MobileStringKey.OperationOpenAnalysis -> "Открыть анализ"
             MobileStringKey.OperationCancelAction -> "Остановить операцию"

@@ -90,6 +90,9 @@ extension. CI retains `ios-share-test-results`. These are synthetic simulator re
 live Platform, physical-device budget/background delivery, release-signing, file-upload, provider,
 or App Store evidence.
 
+No test covers the step from the scene of the iOS app to the shared store that polls an operation
+(`IosApplicationController.setSceneActive`). The store itself is covered.
+
 ## Library, reader, and routing gate
 
 The generated contract/transport suite verifies the exact recent and read-state resources,

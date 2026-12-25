@@ -15,6 +15,10 @@ import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.queue.captureRequest
 import com.ratatoskr.mobile.queue.success
 import com.ratatoskr.mobile.queue.testQueue
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -156,6 +160,36 @@ class CaptureSubmissionCoordinatorTest {
             clock.current = NOW + 10.seconds
             fixture.coordinator.drain(OWNER_A, setOf(CaptureKind.Link))
             assertEquals(listOf("refused", "waiting"), fixture.api.keys)
+        }
+
+    @Test
+    fun a_capture_behind_a_final_conflict_is_sent_in_the_same_run() =
+        runTest {
+            val conflict = """{"code":"platform.request.idempotency_conflict","message":"In use.","retryable":false}"""
+            val keys = mutableListOf<String?>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        keys += request.headers["Idempotency-Key"]
+                        if (keys.size == 1) {
+                            respond(conflict, HttpStatusCode.Conflict)
+                        } else {
+                            respond("""{"operation_id":"$OPERATION_ID","status":"accepted"}""", HttpStatusCode.Accepted)
+                        }
+                    },
+                )
+            val queue = testQueue()
+            val api = KtorPlatformCaptureApi(client, now = { NOW })
+            val coordinator = CaptureSubmissionCoordinator(queue, api, PassingExecutor, noFiles(queue))
+            val refused = queue.enqueue(captureRequest(owner = OWNER_A), "refused").success()
+            val behind = queue.enqueue(captureRequest(owner = OWNER_A), "behind").success()
+
+            val run = coordinator.drain(OWNER_A, setOf(CaptureKind.Link))
+
+            assertEquals(listOf<String?>("refused", "behind"), keys)
+            assertEquals(SubmissionRun(finishedAny = true, stoppedBy = null), run)
+            assertEquals(QueueState.PermanentFailure, queue.inspect(refused.localId)?.state)
+            assertEquals(QueueState.Accepted, queue.inspect(behind.localId)?.state)
         }
 
     private fun fixture(
