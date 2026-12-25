@@ -29,7 +29,7 @@ class GithubCatalogTest {
     @Test
     fun the_catalog_reads_the_routes_of_the_contract() =
         test { catalog ->
-            answers["/v1/gh/account"] = """{"account_ref":"github_account:octo","login":"octo","missing_permissions":[],"status":"connected",""" +
+            answers["/v1/gh/account"] = """{"account_ref":"a1","login":"octo","missing_permissions":[],"status":"connected",""" +
                 """"syncs":{"full":null,"incremental":null,"star_lists":null},"unverified_permissions":[]}"""
             answers["/v1/gh/lists?limit=100"] =
                 """{"items":[{"first_observed_at":"$TIME","id":"$LIST","name":"Own","repository_count":2}],"next_cursor":null}"""

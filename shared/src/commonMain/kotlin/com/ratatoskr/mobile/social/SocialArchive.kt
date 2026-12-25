@@ -12,15 +12,20 @@ import com.ratatoskr.mobile.api.generated.model.ThreadsListedPost
 import com.ratatoskr.mobile.api.generated.model.ThreadsListedPostPage
 import com.ratatoskr.mobile.api.generated.model.ThreadsPost
 import com.ratatoskr.mobile.api.generated.model.ThreadsRelation
-import com.ratatoskr.mobile.library.isLibraryId
+import com.ratatoskr.mobile.api.generated.model.XBookmark
+import com.ratatoskr.mobile.api.generated.model.XListedPost
+import com.ratatoskr.mobile.api.generated.model.XListedPostPage
+import com.ratatoskr.mobile.api.generated.model.XPost
 import com.ratatoskr.mobile.source.SourceAccess
 import com.ratatoskr.mobile.source.SourceAnalysisStore
+import com.ratatoskr.mobile.source.SourceFailure
 import com.ratatoskr.mobile.source.SourceFamily
 import com.ratatoskr.mobile.source.SourcePage
 import com.ratatoskr.mobile.source.SourceReference
 import com.ratatoskr.mobile.source.SourceRequests
 import com.ratatoskr.mobile.source.SourceResult
 import com.ratatoskr.mobile.source.SourceStore
+import com.ratatoskr.mobile.source.isSourceId
 import com.ratatoskr.mobile.source.page
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -31,12 +36,15 @@ import kotlin.time.Instant
 enum class SocialProvider(
     val service: String,
     val label: String,
+    /** Whether the service imports data exports and has a list of them. */
+    val hasExports: Boolean = true,
 ) {
     Threads("threads", "Threads"),
     Instagram("instagram", "Instagram"),
+    X("x", "X", hasExports = false),
 }
 
-/** A saved post, the same for both services. In a listing [text] is only its start. */
+/** A saved post, the same for every service. In a listing [text] is only its start. */
 data class SocialPost(
     val sourceId: String,
     val author: String?,
@@ -49,6 +57,16 @@ data class SocialPost(
     val permalink: String,
     val media: List<InstagramMedia> = emptyList(),
     val relations: List<ThreadsRelation> = emptyList(),
+    val publishedAt: Instant? = null,
+    /** Null for a post that the person saved here. */
+    val bookmark: SocialBookmark? = null,
+)
+
+/** What the scans of the bookmark list saw. None of the times is the one when the person saved it. */
+data class SocialBookmark(
+    val firstSeenAt: Instant,
+    val lastSeenAt: Instant,
+    val removedAt: Instant?,
 )
 
 data class SocialExport(
@@ -96,6 +114,10 @@ class SocialArchive(
                     list("posts", cursor, InstagramListedPostPage.serializer(), { hasIds(it.items) { post -> post.sourceId } }) { page ->
                         SourcePage(page.items.map { it.post() }, page.nextCursor)
                     }
+                SocialProvider.X ->
+                    list("posts", cursor, XListedPostPage.serializer(), { hasIds(it.items) { post -> post.sourceId } }) { page ->
+                        SourcePage(page.items.map { it.post() }, page.nextCursor)
+                    }
             }
         }
     val post =
@@ -103,6 +125,7 @@ class SocialArchive(
             when (provider) {
                 SocialProvider.Threads -> one(id, ThreadsPost.serializer()) { it.post() }
                 SocialProvider.Instagram -> one(id, InstagramPost.serializer()) { it.post() }
+                SocialProvider.X -> one(id, XPost.serializer()) { it.post() }
             }
         }
     val exports =
@@ -116,6 +139,7 @@ class SocialArchive(
                     list("data-exports", cursor, InstagramDataExportPage.serializer()) { page ->
                         SourcePage(page.items.map { it.export() }, page.nextCursor)
                     }
+                SocialProvider.X -> SourceResult.Failed(SourceFailure.NotOffered)
             }
         }
 
@@ -155,7 +179,7 @@ class SocialArchive(
 private fun <T> hasIds(
     items: List<T>,
     id: (T) -> String,
-) = items.all { isLibraryId(id(it)) }
+) = items.all { isSourceId(id(it)) }
 
 private fun ThreadsListedPost.post() =
     SocialPost(
@@ -211,6 +235,38 @@ private fun InstagramPost.post() =
         permalink = permalink,
         media = media,
     )
+
+private fun XListedPost.post() =
+    SocialPost(
+        sourceId = sourceId,
+        author = author,
+        collectedAt = collectedAt,
+        text = excerpt,
+        method = acquisition.method,
+        authority = acquisition.savedAuthority,
+        availability = availability.state,
+        observedAt = availability.observedAt,
+        permalink = permalink,
+        publishedAt = publishedAt,
+        bookmark = bookmark?.seen(),
+    )
+
+private fun XPost.post() =
+    SocialPost(
+        sourceId = sourceId,
+        author = author,
+        collectedAt = collectedAt,
+        text = text,
+        method = acquisition.method,
+        authority = acquisition.savedAuthority,
+        availability = availability.state,
+        observedAt = availability.observedAt,
+        permalink = permalink,
+        publishedAt = publishedAt,
+        bookmark = bookmark?.seen(),
+    )
+
+private fun XBookmark.seen() = SocialBookmark(firstObservedSavedAt, lastObservedSavedAt, observedRemovedAt)
 
 private fun ThreadsDataExport.export() =
     SocialExport(

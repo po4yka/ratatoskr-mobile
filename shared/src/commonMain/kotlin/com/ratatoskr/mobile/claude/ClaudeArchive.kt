@@ -16,7 +16,6 @@ import com.ratatoskr.mobile.api.generated.model.ClaudeMessagePart
 import com.ratatoskr.mobile.api.generated.model.ClaudeProject
 import com.ratatoskr.mobile.api.generated.model.ClaudeProjectDetail
 import com.ratatoskr.mobile.api.generated.model.ClaudeProjectPage
-import com.ratatoskr.mobile.library.isLibraryId
 import com.ratatoskr.mobile.source.SourceAccess
 import com.ratatoskr.mobile.source.SourceAnalysisStore
 import com.ratatoskr.mobile.source.SourceFamily
@@ -25,6 +24,7 @@ import com.ratatoskr.mobile.source.SourceReading
 import com.ratatoskr.mobile.source.SourceReference
 import com.ratatoskr.mobile.source.SourceRequests
 import com.ratatoskr.mobile.source.SourceStore
+import com.ratatoskr.mobile.source.isSourceId
 import com.ratatoskr.mobile.source.page
 import com.ratatoskr.mobile.source.single
 import com.ratatoskr.mobile.source.sourceReading
@@ -88,7 +88,7 @@ class ClaudeArchive(
                     "$API/conversations",
                     ClaudeConversationPage.serializer(),
                     parameters = mapOf("project_id" to filter.projectId, "cursor" to cursor),
-                ) { page -> page.items.all { isLibraryId(it.sourceId) } }
+                ) { page -> page.items.all { isSourceId(it.sourceId) } }
                 .page { SourcePage(it.items, it.nextCursor) }
         }
 
@@ -97,7 +97,7 @@ class ClaudeArchive(
         SourceStore<Unit, ClaudeProject>(access, scope) { _, _ ->
             requests
                 .read("$API/projects", ClaudeProjectPage.serializer(), parameters = mapOf("limit" to "100")) { page ->
-                    page.items.all { isLibraryId(it.sourceId) }
+                    page.items.all { isSourceId(it.sourceId) }
                 }.page { SourcePage(it.items) }
         }
     val conversation =
@@ -114,14 +114,14 @@ class ClaudeArchive(
                     ClaudeMessagePage.serializer(),
                     mapOf("id" to id),
                     mapOf("cursor" to cursor),
-                ) { page -> page.items.all { isLibraryId(it.messageId) } }
+                ) { page -> page.items.all { isSourceId(it.messageId) } }
                 .page { SourcePage(it.items, it.nextCursor) }
         }
     val projects =
         SourceStore<Unit, ClaudeProject>(access, scope) { _, cursor ->
             requests
                 .read("$API/projects", ClaudeProjectPage.serializer(), parameters = mapOf("cursor" to cursor)) { page ->
-                    page.items.all { isLibraryId(it.sourceId) }
+                    page.items.all { isSourceId(it.sourceId) }
                 }.page { SourcePage(it.items, it.nextCursor) }
         }
     val project = SourceStore<String, ClaudeProjectDetail>(access, scope) { id, _ -> readProject(id, null).single() }
@@ -132,7 +132,7 @@ class ClaudeArchive(
                     "$API/artifacts",
                     ClaudeArtifactPage.serializer(),
                     parameters = mapOf("conversation_id" to filter.conversationId, "cursor" to cursor),
-                ) { page -> page.items.all { isLibraryId(it.artifactId) } }
+                ) { page -> page.items.all { isSourceId(it.artifactId) } }
                 .page { SourcePage(it.items, it.nextCursor) }
         }
     val artifact =
@@ -149,7 +149,7 @@ class ClaudeArchive(
                     ClaudeArtifactVersionPage.serializer(),
                     mapOf("id" to id),
                     mapOf("cursor" to cursor),
-                ) { page -> page.items.all { isLibraryId(it.versionId) } }
+                ) { page -> page.items.all { isSourceId(it.versionId) } }
                 .page { SourcePage(it.items, it.nextCursor) }
         }
     val version =

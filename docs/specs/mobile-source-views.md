@@ -1,13 +1,13 @@
 # Mobile source views
 
-What the phone shows of the services behind Platform: the GitHub catalog, the saved posts of Threads and Instagram, the
+What the phone shows of the services behind Platform: the GitHub catalog, the saved posts of Threads, Instagram and X, the
 archive of the exports of Claude, and the way from a record to its analysis. The views only read. They show live data or say why there is none, and never a
 fixture.
 
 ## Availability
 
 - A view needs the section of its service in `services` of the capability document. The names are `github`,
-  `threads`, `instagram` and `claude`. Without it the start screen has no entry.
+  `threads`, `instagram`, `x` and `claude`. Without it the start screen has no entry.
 - A stale section counts as there, because the read itself tells whether the service answers now. After a failed read of
   the capabilities the last document of this process still counts for these views, unlike for every other feature.
 - When no document was read, the view says that Ratatoskr has not said what it offers, and sends no request.
@@ -21,7 +21,7 @@ fixture.
 - A new question, for example another filter, starts from nothing. A late answer to the question before is dropped.
 - Opening a view from the start screen, or a record from its list, reads it again. What is there stays visible until the
   answer comes. Going back to a list shows it as it was.
-- An id forms a path only when it is a canonical UUID. An answer that breaks the pinned contract, or that is another
+- An id forms a path only when it has the canonical form of a UUID, of any version. An answer that breaks the pinned contract, or that is another
   record than the asked one, is a failure.
 
 | Answer | The app says | Another try |
@@ -70,18 +70,29 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/source/SourceStoreTest
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogUiTest.kt`.
 
-## Threads and Instagram
+## Threads, Instagram and X
 
-- Both services have the same three reads: `GET /v1/{service}/posts`, `GET /v1/{service}/posts/{source_id}` and
-  `GET /v1/{service}/data-exports`.
+- The services have the same two reads, `GET /v1/{service}/posts` and `GET /v1/{service}/posts/{source_id}`. Threads and
+  Instagram also have `GET /v1/{service}/data-exports`. The view of X does not ask for exports.
 - A post has no title. Its author and the time when it was collected stand in, and a post without an author says so.
 - An entry shows the start of the text, how the post was saved and the last known availability at the service. Without a
   text it says "Saved without its text."
+- The page of a post without a text also says how to add it: open the post in a browser with the extension and click the
+  extension. When only the link was saved and nobody has read the post, the page says that too.
 - One post shows the whole text, its address, the author as not confirmed, how and why the post is in the archive, and
   what the last check at the service found and when. Instagram also gives the media and whether the archive has the
   file. Threads also gives the posts that a post refers to.
 - The address can be opened in the browser only when it is one of the web. Another one is shown and leads nowhere.
 - No text says that a post is in the Saved list of the service now, because no read knows it.
+- The posts of X are bookmarks and captures in one list. A bookmark is a post with the member `bookmark`, and its entry
+  says "Your bookmark at X". A post that is both is two entries, because the service keeps two records.
+- The title of a bookmark says what its time is: "published" with the time of the post, or "found" with the start of the
+  scan when the time of the post is not known. The page calls the time of collection "Start of the scan", says that X does
+  not tell when the bookmark was saved, and gives the times when a scan saw it first, last and as removed. No text calls
+  one of these times the time of saving.
+- A bookmark that a scan saw as removed stays in the list and says that it is gone from the bookmarks.
+- The author of a bookmark comes from X, so the page does not call it unconfirmed. The page of a post of X shows when it
+  was published, or that this is not known.
 - The data exports show only when there is one or their read failed. An export shows its state, its arrival, its size, a
   failure, what the import found and the comparison with the saved posts. The disclaimer of the service always stands
   with the counts of the comparison. There is no upload for them.

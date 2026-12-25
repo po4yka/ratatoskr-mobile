@@ -181,7 +181,7 @@ private fun SocialArchiveScreen(
     val exports by archive.exports.state.collectAsState()
     LaunchedEffect(archive) {
         archive.posts.show(Unit)
-        archive.exports.show(Unit)
+        if (archive.provider.hasExports) archive.exports.show(Unit)
     }
     SocialArchiveSurface(
         provider = archive.provider,

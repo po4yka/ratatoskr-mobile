@@ -4,9 +4,19 @@ import com.ratatoskr.mobile.source.SourceText
 import com.ratatoskr.mobile.source.shown
 import com.ratatoskr.mobile.source.wordsFor
 
-/** A post has no title, so its author and its time stand in. */
+/**
+ * A post has no title, so its author and a time stand in. A bookmark was collected when a scan began, which nobody may
+ * read as the time of saving, so its title says what the time is.
+ */
 internal fun SocialPost.title(): SourceText {
-    val time = collectedAt.shown()
+    val collected = collectedAt.shown()
+    val published = publishedAt?.shown()
+    val time =
+        when {
+            bookmark == null -> collected
+            published != null -> SourceText("published ${published.english}", "опубликована ${published.russian}")
+            else -> SourceText("found ${collected.english}", "найдена ${collected.russian}")
+        }
     return SourceText(
         "${author ?: "Post without an author"}, ${time.english}",
         "${author ?: "Публикация без автора"}, ${time.russian}",
@@ -32,6 +42,23 @@ internal fun SocialPost.atProvider(): SourceText {
     val seen = observedAt?.shown() ?: return state
     return SourceText("${state.english}, seen ${seen.english}", "${state.russian}, проверено ${seen.russian}")
 }
+
+/** A bookmark that a scan saw as removed. */
+internal fun SocialPost.goneText(provider: SocialProvider): SourceText? =
+    bookmark?.removedAt?.let {
+        SourceText(
+            "No longer in your bookmarks at ${provider.label}. The archive keeps the post.",
+            "Её больше нет в ваших закладках в ${provider.label}. Архив хранит публикацию.",
+        )
+    }
+
+/** Why a post has no text and what the person can do, or nothing for a post with one. */
+internal fun SocialPost.missingText(): List<SourceText> =
+    if (text != null) {
+        emptyList()
+    } else {
+        listOfNotNull(NO_TEXT, ONLY_LINK.takeIf { method == "sent_link" && availability == "unknown" }, HOW_TO_ADD_TEXT)
+    }
 
 /** The state first. The disclaimer of the service always stands with the counts of the comparison. */
 internal fun SocialExport.lines(): List<SourceText> =
@@ -87,8 +114,20 @@ private fun counts(
 
 internal val NO_TEXT = SourceText("Saved without its text.", "Сохранено без текста.")
 
+private val ONLY_LINK =
+    SourceText(
+        "Only its link was saved, and nobody has read the post yet.",
+        "Сохранена только ссылка, саму публикацию ещё никто не прочитал.",
+    )
+private val HOW_TO_ADD_TEXT =
+    SourceText(
+        "To add the text, open the post in a browser with the extension and click the extension.",
+        "Чтобы добавить текст, откройте публикацию в браузере с расширением и нажмите на расширение.",
+    )
+
 private val METHODS =
     mapOf(
+        "official_api" to SourceText("Your bookmark at X", "Ваша закладка в X"),
         "browser_extension" to SourceText("Saved with the browser extension", "Сохранено расширением браузера"),
         "sent_link" to SourceText("Saved by its link", "Сохранено по ссылке"),
         "data_export" to SourceText("From a data export", "Из выгрузки данных"),
@@ -96,6 +135,8 @@ private val METHODS =
 private val AUTHORITIES =
     mapOf(
         "explicit_user_capture" to SourceText("You saved it here", "Вы сохранили её здесь"),
+        "authoritative_platform_state" to
+            SourceText("The provider said that you bookmarked it", "Сервис сообщил, что она у вас в закладках"),
         "export_observation" to SourceText("A data export named it", "Она есть в выгрузке данных"),
     )
 private val AVAILABILITY =
