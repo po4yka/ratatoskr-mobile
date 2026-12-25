@@ -1,5 +1,6 @@
 package com.ratatoskr.mobile.archive
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ratatoskr.mobile.api.generated.model.ClaudeArtifact
 import com.ratatoskr.mobile.api.generated.model.ClaudeArtifactVersionDetail
+import com.ratatoskr.mobile.presentation.LocalMobileLocale
+import com.ratatoskr.mobile.presentation.MobileLocale
 import com.ratatoskr.mobile.source.SourceFailure
 import com.ratatoskr.mobile.source.SourcePage
 import com.ratatoskr.mobile.source.SourceReading
@@ -120,6 +123,34 @@ class AiArchiveUiTest {
         compose.onNodeWithText("Show more messages").performScrollTo().performClick()
         compose.onNodeWithText("Text 100.").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("Show more messages").assertCountEquals(0)
+    }
+
+    @Test
+    fun an_empty_archive_names_both_ways_of_an_export() {
+        val en = "You can upload an export of Claude in the web client, or the Export Agent on your Mac sends it."
+        val ru = "Выгрузку Claude можно загрузить в веб-клиенте, или её пришлёт Export Agent на вашем Mac."
+        var locale by mutableStateOf(MobileLocale.English)
+        compose.setContent {
+            CompositionLocalProvider(LocalMobileLocale provides locale) {
+                ArchiveSurface(ArchiveProvider.Claude, ArchiveView.Conversations, {}, {}, {}) {
+                    ArchiveConversationList(
+                        provider = ArchiveProvider.Claude,
+                        conversations = SourceState(ArchiveConversationFilter(), emptyList()),
+                        projects = SourceState(Unit, emptyList()),
+                        onShowProjects = {},
+                        onRetryProjects = {},
+                        onFilter = {},
+                        onMore = {},
+                        onOpen = {},
+                    )
+                    ArchiveImportList(ArchiveProvider.Claude, SourceState(Unit, emptyList())) {}
+                }
+            }
+        }
+
+        compose.onAllNodesWithText(en, substring = true).assertCountEquals(2)
+        compose.runOnIdle { locale = MobileLocale.Russian }
+        compose.onAllNodesWithText(ru, substring = true).assertCountEquals(2)
     }
 
     @Test

@@ -1,11 +1,11 @@
 {
   "document": "platform-openapi.json",
-  "document_sha256": "48c4f0a3722344ebdb22c89e42d817436a5e312962d17a200aafe72966099953",
+  "document_sha256": "82cfa39a45f3b4d3b94e72c37df26c09877c104fac3ff7f036bc123367969b14",
   "generator": "org.openapitools:openapi-generator-cli:7.28.0",
   "generator_config": "openapi-generator-config.json",
   "generator_config_sha256": "c2dd7c3ac832f59c2c16939a934d748fa7722382a8eb5b60004d7046d3bb956f",
   "generator_input_normalization": "copy info.license.name to info.license.identifier and rewrite string oneOf const sets as equivalent enums in temporary input",
   "generator_output_normalization": "remove OpenAPI Generator 7.28.0's invalid additionalProperties collection supertype and trailing blank lines",
-  "producer_commit": "f7ecd266d03b82feee4e0a7299d9f09ab2f8d77d",
+  "producer_commit": "58e48433243954f0482b4bd308ee3f2a6edc5d45",
   "producer_repository": "https://github.com/po4yka/ratatoskr-platform"
 }

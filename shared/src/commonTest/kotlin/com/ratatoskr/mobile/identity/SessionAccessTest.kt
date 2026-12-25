@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.identity
 
 import com.ratatoskr.mobile.api.generated.model.ServiceCapabilities
+import com.ratatoskr.mobile.archive.ArchiveProvider
 import com.ratatoskr.mobile.github.GithubAccess
 import com.ratatoskr.mobile.github.GithubActionMode
 import com.ratatoskr.mobile.library.LibraryAccess
@@ -92,6 +93,18 @@ class SessionAccessTest {
             assertEquals(SourceAccess.Available, github.value)
             sessions.refreshCapabilities()
             assertEquals(SourceAccess.NotOffered, github.value)
+        }
+
+    @Test
+    fun an_archive_is_there_without_the_capability_to_upload() =
+        runTest(UnconfinedTestDispatcher()) {
+            val document = capabilityDocument(names = arrayOf("library.search"), staleServices = setOf("chatgpt", "claude"))
+            val api = FakePlatformIdentityApi().apply { capabilityResults += IdentityResult.Success(document) }
+            val sessions = DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials())).apply { restore() }
+
+            ArchiveProvider.entries.forEach {
+                assertEquals(SourceAccess.Available, sessions.serviceAccess(backgroundScope, it.service).value)
+            }
         }
 
     private fun TestScope.observe(sessions: DeviceSessionManager): List<Any> {

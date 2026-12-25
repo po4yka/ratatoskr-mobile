@@ -23,31 +23,47 @@
 
 package com.ratatoskr.mobile.api.generated.model
 
+import com.ratatoskr.mobile.api.generated.model.ChannelDigestCitedSource
 import com.ratatoskr.mobile.api.generated.model.ChannelDigestOutcome
+import com.ratatoskr.mobile.api.generated.model.ChannelDigestRecapDocument
+import com.ratatoskr.mobile.api.generated.model.ChannelDigestRunTriggerKind
 import com.ratatoskr.mobile.api.generated.model.ContentDigest
+import com.ratatoskr.mobile.api.generated.model.DigestWindow
+import com.ratatoskr.mobile.api.generated.model.OutputLanguage
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * Response of `GET /v1/results/{result_id}`.  A completed or partial result carries the local linkage and the Knowledge-owned recap, which the digest service returns only after the analysis identity and digest match the stored completion fact. A failed result is local and minimized to `result_id`, `run_id`, `outcome` and `safe_failure_class`. Absent optionals are not serialized.
+ * Response of `GET /v1/results/{result_id}`.  A completed or partial result carries the local linkage and the Knowledge-owned recap, which the digest service returns only after the analysis identity and digest match the stored completion fact. A failed result is local and has none of it: only the members of a summary, with `safe_failure_class`. Absent optionals are not serialized.
  *
+ * @param createdAt Instant the digest service recorded the result, on its own clock.
  * @param outcome How the result ended.
+ * @param outputLanguage Language that the run asked for, also when the result failed.
  * @param resultId Identity of the result.
  * @param runId The digest run the result belongs to.
- * @param citationCount Number of citations the recap carries. Absent for a failed result.
- * @param recap The recap itself, an opaque JSON object owned by Knowledge. Absent for a failed result.
+ * @param trigger What started the run.
+ * @param window Closed-open publication window that the run covered.
+ * @param citationCount Number of sources that went into the context of the recap, the same as `coverage.included_count`. It is not the number of citations. Absent for a failed result.
+ * @param recap The recap itself, written by Knowledge. Absent for a failed result.
  * @param recapId Knowledge's analysis identity of the recap, a bare canonical UUID. Absent for a failed result.
  * @param resultDigest SHA-256 identity of the stored recap result. Absent for a failed result.
  * @param safeFailureClass Why a failed result failed. Present exactly for failed results.
+ * @param sources One entry for each cited revision that the digest service still knows, however often the recap cites it. A reader must accept a citation without an entry. The order has no meaning. Absent for a failed result.
  */
 @Serializable
 
 data class ChannelDigestResultView (
 
+    /* Instant the digest service recorded the result, on its own clock. */
+    @SerialName(value = "created_at") @Required val createdAt: kotlin.time.Instant,
+
     /* How the result ended. */
     @SerialName(value = "outcome") @Required val outcome: ChannelDigestOutcome,
+
+    /* Language that the run asked for, also when the result failed. */
+    @SerialName(value = "output_language") @Required val outputLanguage: OutputLanguage,
 
     /* Identity of the result. */
     @SerialName(value = "result_id") @Required val resultId: kotlin.String,
@@ -55,11 +71,17 @@ data class ChannelDigestResultView (
     /* The digest run the result belongs to. */
     @SerialName(value = "run_id") @Required val runId: kotlin.String,
 
-    /* Number of citations the recap carries. Absent for a failed result. */
+    /* What started the run. */
+    @SerialName(value = "trigger") @Required val trigger: ChannelDigestRunTriggerKind,
+
+    /* Closed-open publication window that the run covered. */
+    @SerialName(value = "window") @Required val window: DigestWindow,
+
+    /* Number of sources that went into the context of the recap, the same as `coverage.included_count`. It is not the number of citations. Absent for a failed result. */
     @SerialName(value = "citation_count") val citationCount: kotlin.Int? = null,
 
-    /* The recap itself, an opaque JSON object owned by Knowledge. Absent for a failed result. */
-    @SerialName(value = "recap") val recap: kotlin.collections.Map<kotlin.String, kotlinx.serialization.json.JsonElement>? = null,
+    /* The recap itself, written by Knowledge. Absent for a failed result. */
+    @SerialName(value = "recap") val recap: ChannelDigestRecapDocument? = null,
 
     /* Knowledge's analysis identity of the recap, a bare canonical UUID. Absent for a failed result. */
     @SerialName(value = "recap_id") val recapId: kotlin.String? = null,
@@ -68,7 +90,10 @@ data class ChannelDigestResultView (
     @SerialName(value = "result_digest") val resultDigest: ContentDigest? = null,
 
     /* Why a failed result failed. Present exactly for failed results. */
-    @SerialName(value = "safe_failure_class") val safeFailureClass: kotlin.String? = null
+    @SerialName(value = "safe_failure_class") val safeFailureClass: kotlin.String? = null,
+
+    /* One entry for each cited revision that the digest service still knows, however often the recap cites it. A reader must accept a citation without an entry. The order has no meaning. Absent for a failed result. */
+    @SerialName(value = "sources") val sources: kotlin.collections.List<ChannelDigestCitedSource>? = null
 
 ) {
 

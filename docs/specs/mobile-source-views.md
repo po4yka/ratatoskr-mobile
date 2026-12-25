@@ -112,7 +112,10 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/social/SocialArchiveTe
 - An export of ChatGPT can come without projects. The empty list says so and is no failure.
 - Every text comes from other people or from a model. It is shown as text, also when an Artifact is HTML or SVG: the app
   runs none of them.
-- There is no upload. The Export Agent on the computer of the user brings the exports.
+- The user uploads an export in the web client, or the Export Agent on the Mac of the user sends it. The empty list of
+  conversations and the list of imports say so.
+- This app has no upload: Platform refuses its session with `404` and never gives it the capabilities `ai_archives.*`.
+  No view needs them. The section of the service alone offers its archive.
 
 One conversation shows its times, the number of messages in all branches, the way to its project, and its messages.
 One of Claude also shows its state there and the way to its Artifacts.

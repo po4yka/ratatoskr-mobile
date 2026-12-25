@@ -24,6 +24,9 @@
 package com.ratatoskr.mobile.api.generated.model
 
 import com.ratatoskr.mobile.api.generated.model.ChannelDigestOutcome
+import com.ratatoskr.mobile.api.generated.model.ChannelDigestRunTriggerKind
+import com.ratatoskr.mobile.api.generated.model.DigestWindow
+import com.ratatoskr.mobile.api.generated.model.OutputLanguage
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -34,8 +37,11 @@ import kotlinx.serialization.encoding.*
  *
  * @param createdAt Instant the digest service recorded the result, on its own clock.
  * @param outcome How the result ended.
+ * @param outputLanguage Language that the run asked for, also when the result failed.
  * @param resultId Identity of the result.
  * @param runId The digest run the result belongs to.
+ * @param trigger What started the run.
+ * @param window Closed-open publication window that the run covered.
  * @param safeFailureClass Why a failed result failed. Present exactly for failed results.
  */
 @Serializable
@@ -48,11 +54,20 @@ data class ChannelDigestResultSummary (
     /* How the result ended. */
     @SerialName(value = "outcome") @Required val outcome: ChannelDigestOutcome,
 
+    /* Language that the run asked for, also when the result failed. */
+    @SerialName(value = "output_language") @Required val outputLanguage: OutputLanguage,
+
     /* Identity of the result. */
     @SerialName(value = "result_id") @Required val resultId: kotlin.String,
 
     /* The digest run the result belongs to. */
     @SerialName(value = "run_id") @Required val runId: kotlin.String,
+
+    /* What started the run. */
+    @SerialName(value = "trigger") @Required val trigger: ChannelDigestRunTriggerKind,
+
+    /* Closed-open publication window that the run covered. */
+    @SerialName(value = "window") @Required val window: DigestWindow,
 
     /* Why a failed result failed. Present exactly for failed results. */
     @SerialName(value = "safe_failure_class") val safeFailureClass: kotlin.String? = null
