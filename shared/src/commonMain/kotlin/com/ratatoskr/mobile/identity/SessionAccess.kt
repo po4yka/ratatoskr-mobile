@@ -2,6 +2,7 @@ package com.ratatoskr.mobile.identity
 
 import com.ratatoskr.mobile.github.GithubAccess
 import com.ratatoskr.mobile.library.LibraryAccess
+import com.ratatoskr.mobile.source.SourceAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,35 @@ fun DeviceSessionManager.githubAccess(scope: CoroutineScope): StateFlow<GithubAc
     access(scope, GithubAccess.PairingRequired) { capabilities ->
         (capabilities as? CapabilityState.Ready)?.snapshot?.github?.let(GithubAccess::Available)
             ?: GithubAccess.CapabilityUnavailable
+    }
+
+/** Whether the account may read the service that Platform names [service]. The reads themselves tell whether it answers. */
+fun DeviceSessionManager.serviceAccess(
+    scope: CoroutineScope,
+    service: String,
+): StateFlow<SourceAccess> = offered(scope) { service in it.services }
+
+/** Whether the account may look up an analysis in the library. */
+fun DeviceSessionManager.analysisAccess(scope: CoroutineScope): StateFlow<SourceAccess> =
+    offered(scope) { MobileCapability.LibrarySearch.wireName in it.names }
+
+/** After a failed read of the capabilities the last document still tells what the deployment offers. */
+private fun DeviceSessionManager.offered(
+    scope: CoroutineScope,
+    isOffered: (CapabilitySnapshot) -> Boolean,
+): StateFlow<SourceAccess> =
+    access(scope, SourceAccess.PairingRequired) { capabilities ->
+        val snapshot =
+            when (capabilities) {
+                is CapabilityState.Ready -> capabilities.snapshot
+                is CapabilityState.Stale -> capabilities.snapshot
+                CapabilityState.Empty, CapabilityState.Loading -> null
+            }
+        when {
+            snapshot == null -> SourceAccess.CapabilitiesUnknown
+            isOffered(snapshot) -> SourceAccess.Available
+            else -> SourceAccess.NotOffered
+        }
     }
 
 /**

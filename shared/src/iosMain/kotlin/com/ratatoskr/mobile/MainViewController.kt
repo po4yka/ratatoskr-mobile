@@ -22,6 +22,7 @@ fun MainViewController(controller: IosApplicationController): UIViewController =
             onDetailStoreActive = { controller.activeDetailStore = it },
             library = controller.library,
             github = controller.github,
+            sources = controller.sources,
             initialContentRoute = libraryRoute,
             localStorageStore = controller.localStorageStore,
             notificationStore = controller.notificationStore,

@@ -78,6 +78,11 @@ import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareRejectionSurface
 import com.ratatoskr.mobile.share.ShareStagingStore
 import com.ratatoskr.mobile.share.ShareStagingSurface
+import com.ratatoskr.mobile.source.GithubCatalogRoute
+import com.ratatoskr.mobile.source.SourceAccess
+import com.ratatoskr.mobile.source.SourceApplicationGraph
+import com.ratatoskr.mobile.source.SourceRoute
+import com.ratatoskr.mobile.source.SourceScreen
 import com.ratatoskr.mobile.storage.LocalStorageRoute
 import com.ratatoskr.mobile.storage.LocalStorageStore
 import com.ratatoskr.mobile.storage.LocalStorageSurface
@@ -96,6 +101,7 @@ fun RatatoskrApp(
     onDetailStoreActive: (OperationDetailStore?) -> Unit = {},
     library: LibraryApplicationGraph? = null,
     github: GithubApplicationGraph? = null,
+    sources: SourceApplicationGraph? = null,
     initialContentRoute: ContentRouteResult? = null,
     localStorageStore: LocalStorageStore? = null,
     notificationStore: CompletionNotificationStore? = null,
@@ -147,6 +153,18 @@ fun RatatoskrApp(
                                 onCancel = graph.detailStore::cancel,
                                 onRetryUncertain = graph.detailStore::retryUncertain,
                                 onBack = { route = null },
+                            )
+                        }
+                    }
+                    is SourceRoute -> {
+                        if (sources == null) {
+                            LaunchedEffect(Unit) { route = null }
+                        } else {
+                            SourceScreen(
+                                route = currentRoute,
+                                graph = sources,
+                                onRoute = { route = it },
+                                onOpenAnalysis = { openAnalysis(it, currentRoute) },
                             )
                         }
                     }
@@ -395,7 +413,13 @@ fun RatatoskrApp(
                             )
                         }
                     }
-                    else ->
+                    else -> {
+                        val githubAccess =
+                            sources
+                                ?.github
+                                ?.access
+                                ?.collectAsState()
+                                ?.value
                         IdentitySurface(
                             state,
                             identityViewModel::dispatch,
@@ -403,7 +427,13 @@ fun RatatoskrApp(
                             onOpenLibrary = { route = LibraryListRoute },
                             onOpenStorage = localStorageStore?.let { { route = LocalStorageRoute } },
                             onOpenNotifications = notificationStore?.let { { route = NotificationSettingsRoute } },
+                            onOpenGithub =
+                                {
+                                    sources?.github?.refresh()
+                                    route = GithubCatalogRoute
+                                }.takeIf { githubAccess == SourceAccess.Available },
                         )
+                    }
                 }
             }
         }
@@ -450,6 +480,7 @@ private fun IdentitySurface(
     onOpenLibrary: () -> Unit = {},
     onOpenStorage: (() -> Unit)? = null,
     onOpenNotifications: (() -> Unit)? = null,
+    onOpenGithub: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -472,6 +503,7 @@ private fun IdentitySurface(
                     onOpenLibrary,
                     onOpenStorage,
                     onOpenNotifications,
+                    onOpenGithub,
                 )
             DeviceIdentityUiState.RePairingRequired -> {
                 BasicText("This device session was revoked and local data was erased. Restart Ratatoskr to pair again.")
@@ -526,6 +558,7 @@ private fun PairedSession(
     onOpenLibrary: () -> Unit,
     onOpenStorage: (() -> Unit)?,
     onOpenNotifications: (() -> Unit)?,
+    onOpenGithub: (() -> Unit)?,
 ) {
     BasicText("Paired with ${state.origin}")
     state.pairingFailure?.let { BasicText(it.safeMessage(), style = TextStyle(color = Color(0xFFB00020))) }
@@ -536,6 +569,7 @@ private fun PairedSession(
     ActionButton("Refresh capabilities") { dispatch(DeviceIdentityAction.RefreshCapabilities) }
     ActionButton("Operations", onClick = onOpenOperations)
     ActionButton("Library", onClick = onOpenLibrary)
+    onOpenGithub?.let { ActionButton("GitHub", onClick = it) }
     onOpenStorage?.let { ActionButton("Local storage", onClick = it) }
     onOpenNotifications?.let { ActionButton("Operation notifications", onClick = it) }
     ActionButton("Sign out on this device") { dispatch(DeviceIdentityAction.SignOut) }

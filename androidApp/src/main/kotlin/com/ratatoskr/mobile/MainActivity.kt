@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 onDetailStoreActive = { activeDetailStore = it },
                 library = container.library,
                 github = container.github,
+                sources = container.sources,
                 initialContentRoute = pendingContentRoute,
                 localStorageStore = container.localStorageStore,
                 notificationStore = container.notificationStore,

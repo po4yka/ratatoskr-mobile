@@ -49,6 +49,7 @@ import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
 import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareStagingStore
+import com.ratatoskr.mobile.source.SourceApplicationGraph
 import com.ratatoskr.mobile.storage.ArtifactCleanupCoordinator
 import com.ratatoskr.mobile.storage.ArtifactRetentionPolicy
 import com.ratatoskr.mobile.storage.ClearDataResult
@@ -258,6 +259,7 @@ class IosApplicationController(
                     )
                 },
         )
+    internal val sources = SourceApplicationGraph(sessions, client, authorizedRequests, scope)
     private val submission =
         CaptureSubmissionCoordinator(
             queue = queue,

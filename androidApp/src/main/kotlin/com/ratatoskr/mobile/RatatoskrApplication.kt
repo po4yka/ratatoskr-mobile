@@ -47,6 +47,7 @@ import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
 import com.ratatoskr.mobile.share.ShareStagingStore
 import com.ratatoskr.mobile.share.ShareSubmissionAccess
+import com.ratatoskr.mobile.source.SourceApplicationGraph
 import com.ratatoskr.mobile.storage.AndroidArtifactLedger
 import com.ratatoskr.mobile.storage.AndroidEraseBoundary
 import com.ratatoskr.mobile.storage.AndroidEraseGenerationStore
@@ -241,6 +242,7 @@ class AndroidApplicationContainer(
                     )
                 },
         )
+    val sources = SourceApplicationGraph(sessions, client, authorizedRequests, appScope)
     internal var operationRepository: com.ratatoskr.mobile.operation.OperationStatusRepository =
         AuthorizedOperationStatusRepository(
             api = KtorPlatformOperationsApi(client),

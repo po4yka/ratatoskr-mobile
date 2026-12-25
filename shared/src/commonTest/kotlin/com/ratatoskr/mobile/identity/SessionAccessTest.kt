@@ -4,6 +4,7 @@ import com.ratatoskr.mobile.api.generated.model.ServiceCapabilities
 import com.ratatoskr.mobile.github.GithubAccess
 import com.ratatoskr.mobile.github.GithubActionMode
 import com.ratatoskr.mobile.library.LibraryAccess
+import com.ratatoskr.mobile.source.SourceAccess
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -65,6 +66,32 @@ class SessionAccessTest {
             sessions.signOut()
 
             assertEquals(setOf(GithubAccess.PairingRequired, LibraryAccess.PairingRequired), seen.takeLast(2).toSet())
+        }
+
+    @Test
+    fun a_section_of_the_document_offers_the_service() =
+        runTest(UnconfinedTestDispatcher()) {
+            val failed = IdentityResult.Failure(IdentityFailure.Unavailable(retryable = true))
+            val api =
+                FakePlatformIdentityApi().apply {
+                    capabilityResults += failed
+                    capabilityResults += IdentityResult.Success(capabilityDocument(staleServices = setOf("github")))
+                    capabilityResults += failed
+                    capabilityResults += IdentityResult.Success(capabilityDocument(names = arrayOf("library.search")))
+                }
+            val sessions = DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials()))
+            val github = sessions.serviceAccess(backgroundScope, "github")
+            val claude = sessions.serviceAccess(backgroundScope, "claude")
+            assertEquals(SourceAccess.PairingRequired, github.value)
+
+            sessions.restore()
+            assertEquals(SourceAccess.CapabilitiesUnknown, github.value)
+            sessions.refreshCapabilities()
+            assertEquals(SourceAccess.Available to SourceAccess.NotOffered, github.value to claude.value)
+            sessions.refreshCapabilities()
+            assertEquals(SourceAccess.Available, github.value)
+            sessions.refreshCapabilities()
+            assertEquals(SourceAccess.NotOffered, github.value)
         }
 
     private fun TestScope.observe(sessions: DeviceSessionManager): List<Any> {

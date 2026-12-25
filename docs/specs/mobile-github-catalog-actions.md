@@ -1,8 +1,8 @@
 # Mobile GitHub repository and actions
 
 The detail of one GitHub repository, and the actions metadata, track and star. A paired user sees it when Platform
-offers GitHub support. A repository link opens it. Platform has no public list or search of repositories, so the
-app has no list.
+offers GitHub support. A repository link opens it. The list of the repositories is another view that only reads, see
+`mobile-source-views.md`.
 
 ## Availability
 

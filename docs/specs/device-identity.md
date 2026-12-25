@@ -93,11 +93,13 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/storage/AndroidLo
 - After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`.
   The result lives in memory and only for the current session. A recovery discards the earlier result first.
 - The capability state is empty, loading, ready or stale. Only a ready document enables a feature. A document
-  that could not be refreshed may be shown as stale context, but it enables nothing.
+  that could not be refreshed may be shown as stale context, but it enables nothing except the reads of
+  `mobile-source-views.md`.
 - A missing capability means that the feature is unavailable. An unfamiliar name enables nothing.
 - The app sees the sorted names, the API version, the minimum mobile version and the services that Platform
   marks as stale.
 - Names the app knows: `content.submit`, `content.submit_file`, `vault.snapshots`, `social.x`, `social.instagram`, `social.threads`,
   `archive.chatgpt`, `archive.claude`, `library.search`, `library.read_state`, `telegram.integration` and
   `search`.
-- GitHub support comes from the `github` service entry; see `mobile-github-catalog-actions.md`.
+- The GitHub catalog needs only a `github` service entry; see `mobile-source-views.md`. The GitHub actions also need the
+  document of that entry; see `mobile-github-catalog-actions.md`.
