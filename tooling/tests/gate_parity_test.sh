@@ -82,7 +82,6 @@ ios_share_gate_markers=(
     'AppGroupInboxImporterTests'
     'IosKeychainCredentialStorageTests'
     'IosSubmissionSchedulerTests'
-    'IosSubmissionStatusFlowTests'
     'IosShareSmokeTests'
     'IosLibraryRoutingTests'
     'RatatoskrShare.appex'

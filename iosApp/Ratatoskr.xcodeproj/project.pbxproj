@@ -28,9 +28,6 @@
 		100000000000000000000087 /* IosSubmissionScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000088 /* IosSubmissionScheduler.swift */; };
 		100000000000000000000089 /* IosSubmissionScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000088 /* IosSubmissionScheduler.swift */; };
 		10000000000000000000008A /* IosSubmissionSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000008B /* IosSubmissionSchedulerTests.swift */; };
-		10000000000000000000008C /* IosSubmissionStatusFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000008D /* IosSubmissionStatusFlow.swift */; };
-		10000000000000000000008E /* IosSubmissionStatusFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000008D /* IosSubmissionStatusFlow.swift */; };
-		10000000000000000000008F /* IosSubmissionStatusFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000090 /* IosSubmissionStatusFlowTests.swift */; };
 		100000000000000000000091 /* ShareExtensionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000017 /* ShareExtensionParser.swift */; };
 		100000000000000000000092 /* IosShareSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000093 /* IosShareSmokeTests.swift */; };
 		100000000000000000000094 /* IosLibraryRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000095 /* IosLibraryRoutingTests.swift */; };
@@ -63,8 +60,6 @@
 		100000000000000000000086 /* IosAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAppModel.swift; sourceTree = "<group>"; };
 		100000000000000000000088 /* IosSubmissionScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosSubmissionScheduler.swift; sourceTree = "<group>"; };
 		10000000000000000000008B /* IosSubmissionSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosSubmissionSchedulerTests.swift; sourceTree = "<group>"; };
-		10000000000000000000008D /* IosSubmissionStatusFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosSubmissionStatusFlow.swift; sourceTree = "<group>"; };
-		100000000000000000000090 /* IosSubmissionStatusFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosSubmissionStatusFlowTests.swift; sourceTree = "<group>"; };
 		100000000000000000000093 /* IosShareSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosShareSmokeTests.swift; sourceTree = "<group>"; };
 		100000000000000000000095 /* IosLibraryRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosLibraryRoutingTests.swift; sourceTree = "<group>"; };
 		100000000000000000000098 /* IosNotificationPermissionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNotificationPermissionAdapter.swift; sourceTree = "<group>"; };
@@ -199,7 +194,6 @@
 				100000000000000000000012 /* ComposeRootView.swift */,
 				100000000000000000000086 /* IosAppModel.swift */,
 				100000000000000000000088 /* IosSubmissionScheduler.swift */,
-				10000000000000000000008D /* IosSubmissionStatusFlow.swift */,
 				100000000000000000000098 /* IosNotificationPermissionAdapter.swift */,
 			);
 			path = App;
@@ -211,7 +205,6 @@
 				100000000000000000000013 /* IosKeychainCredentialStorageTests.swift */,
 				100000000000000000000084 /* AppGroupInboxImporterTests.swift */,
 				10000000000000000000008B /* IosSubmissionSchedulerTests.swift */,
-				100000000000000000000090 /* IosSubmissionStatusFlowTests.swift */,
 				100000000000000000000093 /* IosShareSmokeTests.swift */,
 				100000000000000000000095 /* IosLibraryRoutingTests.swift */,
 				100000000000000000000099 /* IosNotificationPermissionTests.swift */,
@@ -466,7 +459,6 @@
 				100000000000000000000002 /* ComposeRootView.swift in Sources */,
 				100000000000000000000085 /* IosAppModel.swift in Sources */,
 				100000000000000000000087 /* IosSubmissionScheduler.swift in Sources */,
-				10000000000000000000008C /* IosSubmissionStatusFlow.swift in Sources */,
 				100000000000000000000096 /* IosNotificationPermissionAdapter.swift in Sources */,
 				10000000000000000000000E /* ShareEnvelope.swift in Sources */,
 				10000000000000000000000F /* AppGroupInbox.swift in Sources */,
@@ -483,8 +475,6 @@
 				100000000000000000000083 /* AppGroupInboxImporterTests.swift in Sources */,
 				100000000000000000000089 /* IosSubmissionScheduler.swift in Sources */,
 				10000000000000000000008A /* IosSubmissionSchedulerTests.swift in Sources */,
-				10000000000000000000008E /* IosSubmissionStatusFlow.swift in Sources */,
-				10000000000000000000008F /* IosSubmissionStatusFlowTests.swift in Sources */,
 				100000000000000000000091 /* ShareExtensionParser.swift in Sources */,
 				100000000000000000000092 /* IosShareSmokeTests.swift in Sources */,
 				100000000000000000000094 /* IosLibraryRoutingTests.swift in Sources */,

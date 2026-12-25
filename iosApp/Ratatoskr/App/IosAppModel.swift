@@ -8,7 +8,6 @@ final class IosAppModel: ObservableObject {
   let controller: IosApplicationController
   private let scheduler: IosSubmissionScheduler
   private let eraser: IosLocalDataEraser
-  private let statusFlow = IosSubmissionStatusFlow()
   private let inbox: AppGroupInbox?
   private let privateStagingURL: URL
   private var claim: ClaimedShareEnvelope?
@@ -91,7 +90,6 @@ final class IosAppModel: ObservableObject {
   }
 
   func setSceneActive(_ active: Bool) {
-    statusFlow.setSceneActive(active)
     controller.setSceneActive(active: active)
     guard active else { return }
     scheduler.sceneActivated()
@@ -117,7 +115,6 @@ final class IosAppModel: ObservableObject {
       guard let ready else { return }
       let next = ready.claim
       claim = next
-      if next.envelope.url != nil { statusFlow.importedURL() }
       if let file = next.envelope.file {
         privateArtifactURL = ready.privateArtifact?.privateURL
         controller.presentFileShare(
@@ -131,7 +128,6 @@ final class IosAppModel: ObservableObject {
             next.envelope.capturedAt.timeIntervalSince1970 * 1_000),
           onCommitted: { [weak self] in
             Task { @MainActor in
-              self?.statusFlow.confirmedOffline()
               await self?.finishClaim(committed: true)
             }
           },
@@ -150,7 +146,6 @@ final class IosAppModel: ObservableObject {
         capturedAtEpochMilliseconds: Int64(next.envelope.capturedAt.timeIntervalSince1970 * 1_000),
         onCommitted: { [weak self] in
           Task { @MainActor in
-            self?.statusFlow.confirmedOffline()
             await self?.finishClaim(committed: true)
           }
         },
