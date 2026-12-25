@@ -4,7 +4,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /** Whether an account may read a service now. */
 enum class SourceAccess {
@@ -44,7 +46,7 @@ class SourceStore<K : Any, T>(
     private val mutableState = MutableStateFlow(SourceState<K, T>())
     val state: StateFlow<SourceState<K, T>> = mutableState.asStateFlow()
 
-    private var generation = 0
+    @Volatile private var generation = 0
     private var failedAtStart = false
 
     init {
@@ -61,6 +63,14 @@ class SourceStore<K : Any, T>(
                 }
             }
         }
+    }
+
+    /** Opens [key] with a first part that another read brought. */
+    fun start(
+        key: K,
+        first: SourcePage<T>,
+    ) {
+        if (mutableState.value.key == null) mutableState.value = SourceState(key, first.items, first.next)
     }
 
     /** Reads [key] unless it is there already. */
@@ -102,8 +112,9 @@ class SourceStore<K : Any, T>(
         mutableState.value = shown.copy(loading = true, failure = null)
         scope.launch {
             val result = read(key, cursor)
-            if (asked != generation) return@launch
-            mutableState.value =
+            // The answer comes on another thread than the questions, so both are compared in one step.
+            mutableState.update { current ->
+                if (asked != generation) return@update current
                 when (result) {
                     is SourceResult.Success -> {
                         val before = if (cursor == null) emptyList() else shown.items.orEmpty()
@@ -115,6 +126,7 @@ class SourceStore<K : Any, T>(
                             else -> shown.copy(loading = false, failure = result.failure)
                         }
                 }
+            }
         }
     }
 

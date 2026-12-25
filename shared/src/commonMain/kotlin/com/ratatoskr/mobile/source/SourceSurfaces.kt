@@ -59,9 +59,22 @@ internal fun <T> SourceContent(
     empty: SourceText? = null,
     entry: @Composable (T) -> Unit,
 ) {
-    val locale = LocalMobileLocale.current
     state.items?.forEach { entry(it) }
     if (empty != null && state.items?.isEmpty() == true && state.next == null) SourceLine(empty)
+    SourceFoot(state, service, missing, onMore)
+}
+
+/** What stands below the part that is loaded. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+internal fun SourceFoot(
+    state: SourceState<*, *>,
+    service: SourceText,
+    missing: SourceText,
+    onMore: () -> Unit,
+    more: SourceText = MORE,
+) {
+    val locale = LocalMobileLocale.current
     val failure = state.failure
     when {
         state.loading -> AccessibleStatus(LOADING.of(locale))
@@ -69,7 +82,7 @@ internal fun <T> SourceContent(
             AccessibleStatus(failure.text(service, missing).of(locale))
             if (failure.canRetry) SourceAction(RETRY, onClick = onMore)
         }
-        state.next != null -> SourceAction(MORE, onClick = onMore)
+        state.next != null -> SourceAction(more, onClick = onMore)
     }
 }
 

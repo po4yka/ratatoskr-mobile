@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation3.runtime.NavKey
+import com.ratatoskr.mobile.claude.ClaudeArchive
+import com.ratatoskr.mobile.claude.ClaudeView
 import com.ratatoskr.mobile.github.GithubCatalog
 import com.ratatoskr.mobile.github.GithubCatalogActions
 import com.ratatoskr.mobile.github.GithubCatalogSurface
@@ -36,6 +38,7 @@ class SourceApplicationGraph(
         SocialProvider.entries.associateWith {
             SocialArchive(it, requests, sessions.serviceAccess(scope, it.service), analysis, scope)
         }
+    val claude = ClaudeArchive(requests, sessions.serviceAccess(scope, "claude"), analysis, scope)
 }
 
 /** One way from the start screen into a service. [open] reads it again and gives its route. */
@@ -65,6 +68,14 @@ internal fun SourceApplicationGraph.starts(): List<SourceStart> =
                     },
                 )
             }
+        }
+        if (claude.access.collectAsState().value == SourceAccess.Available) {
+            add(
+                SourceStart("Claude") {
+                    claude.refresh()
+                    ClaudeViewRoute(ClaudeView.Conversations)
+                },
+            )
         }
     }
 
@@ -96,6 +107,7 @@ internal fun SourceScreen(
     when (route) {
         GithubCatalogRoute -> GithubCatalogScreen(graph.github, onRoute)
         is GithubCatalogRepositoryRoute -> GithubRepositoryScreen(graph.github, route.id, onRoute, onOpenAnalysis)
+        is ClaudeRoute -> ClaudeScreen(route, graph.claude, onRoute, onOpenAnalysis)
         is SocialArchiveRoute -> SocialArchiveScreen(graph.social.getValue(route.provider), onRoute)
         is SocialPostRoute ->
             SocialPostScreen(graph.social.getValue(route.provider), route.id, onRoute, onOpenAnalysis)
@@ -147,8 +159,7 @@ private fun GithubRepositoryScreen(
     val repository by catalog.repository.state.collectAsState()
     val analysis by catalog.analysis.state.collectAsState()
     LaunchedEffect(catalog, id) { catalog.repository.show(id) }
-    // The state of the record before stays until the new one is open.
-    val shown = if (repository.key == id) repository else SourceState(id, loading = true)
+    val shown = repository.of(id)
     LaunchedEffect(shown.record) { shown.record?.let(catalog::showAnalysis) }
     GithubRepositorySurface(
         state = shown,
@@ -201,8 +212,7 @@ private fun SocialPostScreen(
     val post by archive.post.state.collectAsState()
     val analysis by archive.analysis.state.collectAsState()
     LaunchedEffect(archive, id) { archive.post.show(id) }
-    // The state of the record before stays until the new one is open.
-    val shown = if (post.key == id) post else SourceState(id, loading = true)
+    val shown = post.of(id)
     LaunchedEffect(shown.record) { shown.record?.let(archive::showAnalysis) }
     SocialPostSurface(
         provider = archive.provider,

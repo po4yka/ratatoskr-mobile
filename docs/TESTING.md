@@ -140,8 +140,8 @@ authenticated `/v1/gh` transport, one-shot
 track/star confirmation, partial component outcomes, revocation, invalid responses, and same-key
 explicit uncertain retry, and an answer that comes after a session refresh. The catalog tests cover cursor
 paging, late answers, each failure and the way to the analysis. API 35 `GithubDetailUiTest` verifies shared Compose detail,
-confirmation, and non-happy states, `GithubCatalogUiTest` the catalog, and
-`SocialArchiveUiTest` the posts of Threads and Instagram. The iOS Simulator graph test proves the same graph is hosted by
+confirmation, and non-happy states, `GithubCatalogUiTest` the catalog,
+`SocialArchiveUiTest` the posts of Threads and Instagram, and `ClaudeArchiveUiTest` a conversation and an Artifact. The iOS Simulator graph test proves the same graph is hosted by
 the thin controller; hosted XCTest and unsigned Xcode builds cover shell linkage.
 
 All inputs are synthetic. No test claims a live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.
