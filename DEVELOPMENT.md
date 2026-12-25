@@ -15,9 +15,9 @@ transfer protocol, protected file staging, resumable checkpoints, retention, con
 schedulers, complete local erasure, and shared storage UI are implemented. Production file delivery
 is explicitly `IntegrationPending`: the pinned Platform OpenAPI has no public receipt binding, so
 shipping code sends no file bytes.
-The shared library now consumes Platform `library.search` and `library.read_state`; full reader,
-favorite, note, collection, tag, social, and AI-archive data remains an explicitly unsynchronized
-contract-fixture preview until public Platform contracts exist.
+The shared library consumes the public `/v1/library` routes: search, the analysis with its document,
+favorite, read state, tags and collections. Notes, social posts and AI archives have no public route
+and no screen.
 
 ## Toolchain
 
@@ -49,6 +49,7 @@ underlying commands directly.
 ./tooling/tests/blob_transfer_contract_drift_test.sh
 ./tooling/tests/app_link_shell_test.sh
 ./tooling/tests/privacy_source_gate_test.sh
+./tooling/tests/instrumentation_failures_test.sh
 
 build-gate -- ./gradlew --no-daemon ktlintCheck
 build-gate -- ./tooling/contracts/check.sh
@@ -86,20 +87,19 @@ operation fixture on an API 35 emulator; it proves activity/database reopen and 
 live Platform deployment or physical device. Hosted CI retains the report as the
 `android-share-test-reports` artifact.
 
-## GitHub catalog and action gate
+## GitHub repository and action gate
 
-`GithubContractCodecTest`, `PlatformGithubApiTest`, `GithubCatalogStoreTest`,
+`GithubContractCodecTest`, `PlatformGithubApiTest`,
 `GithubConfirmationStoreTest`, and `GithubActionOutcomeStoreTest` cover the strict pinned preview
-and action contracts, authenticated Platform transport, fixture-only browse/search, one-shot
+and action contracts, authenticated Platform transport, one-shot
 track/star confirmation, partial component truth, revocation, and same-key uncertain retry.
-`GithubCatalogUiTest` renders the shared Compose catalog/detail/confirmation/result states on the
+`GithubDetailUiTest` renders the shared Compose detail/confirmation/result states on the
 API 35 emulator. The iOS KMP test
-`github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials`
+`github_graph_shares_device_authorization_and_capabilities_without_provider_credentials`
 proves the same graph is hosted by the thin iOS controller. `github_contract_fixture_test.sh` and
 the contract mutation gate pin the four reviewed schemas and their valid/invalid fixtures.
 
-Browse/search evidence is deliberately unsynchronized and reset-on-restart. Only detail preview
-and confirmed actions use the paired Platform `/v1/gh/repositories/preview` and
+Detail preview and confirmed actions use the paired Platform `/v1/gh/repositories/preview` and
 `/v1/gh/repositories/actions` boundaries. These gates do not prove a live GitHub service,
 connected provider account, Vault completion, physical device, or provider write.
 
@@ -129,9 +129,9 @@ integration-pending, explicit available, denied, and revoke paths. The shell-lev
 
 `PlatformLibraryApiTest` and `LibraryListStoreTest` cover the generated live recent/read-state
 boundary, capability gating, authorization, pessimistic mutations, and uncertain outcomes.
-`FixtureUserContentRepositoryTest` and `LibraryReaderStoreTest` cover reset-on-restart favorite,
-note, collection/tag membership, provenance, warnings, social authority, and AI archive
-completeness without Platform calls. `ContentRouteTableTest` accepts only the documented
+`AnalysisContentTest` covers the versions of a result and the kinds of a document block.
+`LibraryReaderStoreTest` and `LibraryOrganizeStoreTest` cover document paging, favorite, tags and
+collections, and that the screen changes only after Platform confirmed. `ContentRouteTableTest` accepts only the documented
 lowercase canonical UUID routes and rejects query, fragment, credentials, encoding ambiguity,
 traversal, unknown providers, and extra segments.
 

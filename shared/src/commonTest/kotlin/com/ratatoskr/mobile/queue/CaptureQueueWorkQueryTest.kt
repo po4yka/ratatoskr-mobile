@@ -1,7 +1,7 @@
 package com.ratatoskr.mobile.queue
 
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureSource
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -62,7 +62,8 @@ class CaptureQueueWorkQueryTest {
         }
 
     private fun terminalSnapshot() =
-        OperationSnapshot(
+        OperationView(
+            cancellable = false,
             acceptedAt = NOW,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",

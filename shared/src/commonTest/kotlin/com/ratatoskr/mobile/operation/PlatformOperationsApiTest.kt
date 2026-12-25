@@ -1,8 +1,8 @@
 package com.ratatoskr.mobile.operation
 
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.identity.Authorization
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -45,7 +45,7 @@ class PlatformOperationsApiTest {
             val statuses =
                 fixtures.map { fixture ->
                     val result = api(HttpStatusCode.OK, fixture).read(AUTHORIZATION, OPERATION_1)
-                    assertIs<PlatformOperationsResult.Success<OperationSnapshot>>(result).value.status
+                    assertIs<PlatformOperationsResult.Success<OperationView>>(result).value.status
                 }
 
             assertEquals(
@@ -76,7 +76,7 @@ class PlatformOperationsApiTest {
     fun invalid_snapshot_fails_closed() =
         runTest {
             val invalid =
-                """{"accepted_at":"2026-08-29T00:00:00Z","correlation_id":"operation:$OPERATION_1","kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"running","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}"""
+                """{"accepted_at":"2026-08-29T00:00:00Z","cancellable":true,"correlation_id":"operation:$OPERATION_1","kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"running","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}"""
 
             assertEquals(
                 PlatformOperationsResult.Unavailable(retryable = false),
@@ -86,6 +86,27 @@ class PlatformOperationsApiTest {
                 PlatformOperationsResult.Unavailable(retryable = false),
                 api(HttpStatusCode.OK, "{}").list(AUTHORIZATION),
             )
+        }
+
+    @Test
+    fun cancel_posts_to_the_operation_and_tells_the_outcomes_apart() =
+        runTest {
+            var requested = ""
+            val accepted =
+                api(HttpStatusCode.Accepted, observeUrl = { requested = it }).cancel(AUTHORIZATION, OPERATION_1)
+
+            assertEquals(PlatformOperationsResult.Success(OperationCancelOutcome.Requested), accepted)
+            assertEquals("https://platform.example.test/v1/operations/$OPERATION_1/cancel", requested)
+            mapOf(
+                HttpStatusCode.OK to PlatformOperationsResult.Success(OperationCancelOutcome.AlreadyFinished),
+                HttpStatusCode.Conflict to PlatformOperationsResult.Success(OperationCancelOutcome.NotCancellable),
+                HttpStatusCode.Unauthorized to PlatformOperationsResult.Unauthorized,
+                HttpStatusCode.NotFound to PlatformOperationsResult.NotFoundOrNotOwned,
+                HttpStatusCode.TooManyRequests to PlatformOperationsResult.Unavailable(retryable = true),
+                HttpStatusCode.GatewayTimeout to PlatformOperationsResult.Unavailable(retryable = true),
+            ).forEach { (status, expected) ->
+                assertEquals(expected, api(status).cancel(AUTHORIZATION, OPERATION_1), status.toString())
+            }
         }
 
     private fun api(
@@ -110,7 +131,7 @@ class PlatformOperationsApiTest {
         status: String,
         extra: String = "",
     ) =
-        """{"accepted_at":"2026-08-29T00:00:00Z","correlation_id":"operation:$OPERATION_1",$extra"kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"$status","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}"""
+        """{"accepted_at":"2026-08-29T00:00:00Z","cancellable":false,"correlation_id":"operation:$OPERATION_1",$extra"kind":"capture","operation_id":"$OPERATION_1","retryable":false,"status":"$status","status_changed_at":"2026-08-29T00:01:00Z","terminated_at":"2026-08-29T00:01:00Z"}"""
 
     private companion object {
         const val OPERATION_1 = "0198f4b0-8f9a-7000-8000-000000000001"

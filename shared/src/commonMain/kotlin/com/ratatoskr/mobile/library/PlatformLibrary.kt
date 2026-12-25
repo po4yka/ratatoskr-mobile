@@ -30,6 +30,10 @@ sealed interface PlatformLibraryResult<out T> {
 
     data object NotFoundOrNotOwned : PlatformLibraryResult<Nothing>
 
+    data class Refused(
+        val reason: LibraryRefusal,
+    ) : PlatformLibraryResult<Nothing>
+
     data class Unavailable(
         val retryable: Boolean,
         val outcomeUnknown: Boolean = false,
@@ -100,16 +104,7 @@ class KtorPlatformLibraryApi(
             } ?: return unavailable(retryable = true)
         if (response.status != HttpStatusCode.OK) return response.failure(nonEnumerating = false)
         val page = decode<LibraryPage>(response) ?: return unavailable(retryable = false)
-        return if (page.limit == limit &&
-            page.offset == offset &&
-            page.items.all { item ->
-                UUID_REGEX.matches(item.analysisId) &&
-                    UUID_REGEX.matches(item.documentId) &&
-                    item.title.scalarCount() <= 256 &&
-                    item.snippet?.scalarCount()?.let { it <= 512 } != false &&
-                    item.score?.let { it.isFinite() && it > 0f } != false
-            }
-        ) {
+        return if (page.isValid(limit, offset)) {
             PlatformLibraryResult.Success(page)
         } else {
             unavailable(retryable = false)
@@ -121,7 +116,7 @@ class KtorPlatformLibraryApi(
         analysisId: String,
         readState: ReadState,
     ): PlatformLibraryResult<ReadStateResource> {
-        if (!UUID_REGEX.matches(analysisId)) return unavailable(retryable = false)
+        if (!isLibraryId(analysisId)) return unavailable(retryable = false)
         val response =
             request {
                 client.put("${authorization.origin}/v1/library/items/$analysisId/read-state") {
@@ -170,10 +165,27 @@ class KtorPlatformLibraryApi(
     ): PlatformLibraryResult<T> = PlatformLibraryResult.Unavailable(retryable, outcomeUnknown)
 
     private companion object {
-        val UUID_REGEX = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
         val libraryJson = Json { ignoreUnknownKeys = true }
     }
 }
+
+private val UUID_REGEX = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+internal fun isLibraryId(value: String) = UUID_REGEX.matches(value)
+
+internal fun LibraryPage.isValid(
+    requestedLimit: Int,
+    requestedOffset: Int,
+): Boolean =
+    limit == requestedLimit &&
+        offset == requestedOffset &&
+        items.all { item ->
+            isLibraryId(item.analysisId) &&
+                isLibraryId(item.documentId) &&
+                item.title.scalarCount() <= 256 &&
+                item.snippet?.scalarCount()?.let { it <= 512 } != false &&
+                item.score?.let { it.isFinite() && it > 0f } != false
+        }
 
 internal fun String.scalarCount(): Int {
     var count = 0

@@ -123,7 +123,9 @@ class LibrarySearchStore(
                             active.copy(loadingMore = false, nextPageRetryable = false)
                         }
                     LibraryRepositoryResult.Unauthorized -> LibrarySearchState.RePairingRequired(current.query)
-                    LibraryRepositoryResult.NotFoundOrNotOwned ->
+                    LibraryRepositoryResult.NotFoundOrNotOwned,
+                    is LibraryRepositoryResult.Refused,
+                    ->
                         active.copy(loadingMore = false, nextPageRetryable = false)
                     is LibraryRepositoryResult.Unavailable ->
                         active.copy(loadingMore = false, nextPageRetryable = result.retryable)
@@ -163,7 +165,9 @@ class LibrarySearchStore(
                         }
                     }
                     LibraryRepositoryResult.Unauthorized -> LibrarySearchState.RePairingRequired(query)
-                    LibraryRepositoryResult.NotFoundOrNotOwned -> LibrarySearchState.Unavailable(query)
+                    LibraryRepositoryResult.NotFoundOrNotOwned,
+                    is LibraryRepositoryResult.Refused,
+                    -> LibrarySearchState.Unavailable(query)
                     is LibraryRepositoryResult.Unavailable ->
                         if (result.retryable) LibrarySearchState.Offline(query) else LibrarySearchState.Unavailable(query)
                 }
@@ -184,5 +188,4 @@ private fun searchPresentation(item: com.ratatoskr.mobile.api.generated.model.Li
         readState = item.readState,
         snippet = item.snippet,
         score = item.score,
-        authority = ContentAuthority.LivePlatform,
     )

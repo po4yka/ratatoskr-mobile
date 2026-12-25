@@ -1,7 +1,8 @@
-# Mobile GitHub catalog and actions
+# Mobile GitHub repository and actions
 
-Browsing GitHub repositories in the app, the detail of one repository, and the actions metadata, track and
-star. A paired user sees it when Platform offers GitHub support.
+The detail of one GitHub repository, and the actions metadata, track and star. A paired user sees it when Platform
+offers GitHub support. A repository link opens it. Platform has no public list or search of repositories, so the
+app has no list.
 
 ## Availability
 
@@ -11,19 +12,9 @@ star. A paired user sees it when Platform offers GitHub support.
   of known actions without repeats. Any other shape means unavailable.
 - Otherwise the screen shows that pairing is needed or that GitHub is unavailable, and offers no action.
 
-## Catalog
-
-- Platform has no public list or search contract. The catalog is a fixed set of fixture repositories in a fixed
-  order, labelled as not synchronized with Platform. Browsing and searching send no request.
-- Search ignores case and matches the repository name and description. An empty query shows the whole catalog.
-- A query is at most 128 characters. A longer one is refused, not cut, and the last accepted results stay.
-
-Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogStoreTest.kt`,
-`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogUiTest.kt`.
-
 ## Repository detail
 
-- Selecting a repository sends `POST /v1/gh/repositories/preview` to Platform with its canonical
+- Opening a repository sends `POST /v1/gh/repositories/preview` to Platform with its canonical
   `https://github.com/<owner>/<name>` address. The app never calls GitHub directly and follows no redirect.
 - A `401` causes one session refresh and one more request. Proven revocation erases the local session and leads
   to re-pairing.
@@ -41,6 +32,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogSt
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubContractCodecTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/PlatformGithubApiTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubDetailUiTest.kt`,
 `tooling/tests/github_contract_fixture_test.sh`.
 
 ## Confirmation

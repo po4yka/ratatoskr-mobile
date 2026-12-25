@@ -19,13 +19,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ratatoskr.mobile.MainActivity
 import com.ratatoskr.mobile.RatatoskrApplication
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.identity.AndroidKeystoreCredentialStorage
 import com.ratatoskr.mobile.identity.DeviceCredentials
 import com.ratatoskr.mobile.notification.CompletionNotificationEffectiveState
+import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
 import com.ratatoskr.mobile.presentation.MobileLocale
@@ -175,10 +176,13 @@ class AndroidShareSmokeTest {
                 override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
                     OperationRepositoryResult.Success(OperationList(emptyList()))
 
-                override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> {
+                override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> {
                     reads.incrementAndGet()
                     return OperationRepositoryResult.Success(runningSnapshot())
                 }
+
+                override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+                    OperationRepositoryResult.NotFoundOrNotOwned
             }
         val detailIntent =
             Intent(MainActivity.ACTION_VIEW_OPERATION)
@@ -219,8 +223,8 @@ class AndroidShareSmokeTest {
                     ),
                 )
                 assertEquals("abcdef01-0000-4000-8000-000000000001", it.pendingContentRouteId)
-                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/inbox"))
-                assertEquals("inbox", it.pendingContentRouteId)
+                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/abcdef01-0000-4000-8000-0000000000c1"))
+                assertEquals("abcdef01-0000-4000-8000-0000000000c1", it.pendingContentRouteId)
                 assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/repos/ratatoskr/mobile"))
                 assertEquals("ratatoskr/mobile", it.pendingContentRouteId)
             }
@@ -261,7 +265,8 @@ class AndroidShareSmokeTest {
     private fun button() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
     private fun terminalSnapshot() =
-        OperationSnapshot(
+        OperationView(
+            cancellable = false,
             acceptedAt = NOW,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",
@@ -275,7 +280,8 @@ class AndroidShareSmokeTest {
         )
 
     private fun runningSnapshot() =
-        OperationSnapshot(
+        OperationView(
+            cancellable = false,
             acceptedAt = NOW,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",
@@ -291,8 +297,11 @@ class AndroidShareSmokeTest {
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
             OperationRepositoryResult.Success(OperationList(emptyList()))
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
             OperationRepositoryResult.Success(terminalSnapshotStatic())
+
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+            OperationRepositoryResult.NotFoundOrNotOwned
     }
 
     companion object {
@@ -302,7 +311,8 @@ class AndroidShareSmokeTest {
         private val NOW = Instant.parse("2026-08-29T00:00:00Z")
 
         private fun terminalSnapshotStatic() =
-            OperationSnapshot(
+            OperationView(
+                cancellable = false,
                 acceptedAt = NOW,
                 correlationId = "operation:$OPERATION_ID",
                 kind = "capture",

@@ -10,7 +10,7 @@ class ContentRouteTableTest {
         val cases =
             mapOf(
                 "https://links.ratatoskr.test/analyses/$ID" to ArticleReaderRoute(ID),
-                "https://links.ratatoskr.test/collections/research" to CollectionRoute("research"),
+                "https://links.ratatoskr.test/collections/$ID" to CollectionRoute(ID),
                 "https://links.ratatoskr.test/repos/ratatoskr/mobile" to RepositoryRoute("ratatoskr", "mobile"),
             )
 
@@ -41,7 +41,7 @@ class ContentRouteTableTest {
                 "https://links.ratatoskr.test/analyses/$ID?query=private",
                 "https://links.ratatoskr.test/analyses/$ID#private",
                 "https://links.ratatoskr.test/analyses/${ID.uppercase()}",
-                "https://links.ratatoskr.test/collections/Research",
+                "https://links.ratatoskr.test/collections/research",
                 "https://links.ratatoskr.test/repos/-owner/mobile",
                 "https://links.ratatoskr.test/repos/ratatoskr/mobile/extra",
                 "https://foreign.example/analyses/$ID",
@@ -51,31 +51,12 @@ class ContentRouteTableTest {
     }
 
     @Test
-    fun article_social_and_ai_archive_matrix_maps_to_distinct_routes() {
-        val cases =
-            mapOf(
-                "ratatoskr://library/analyses/$ID" to ArticleReaderRoute(ID),
-                "ratatoskr://library/social/x/$ID" to SocialReaderRoute(SocialReaderProvider.X, ID),
-                "ratatoskr://library/social/instagram/$ID" to SocialReaderRoute(SocialReaderProvider.Instagram, ID),
-                "ratatoskr://library/social/threads/$ID" to SocialReaderRoute(SocialReaderProvider.Threads, ID),
-                "ratatoskr://library/ai-archives/chatgpt/$ID" to
-                    AiArchiveReaderRoute(AiArchiveReaderProvider.Chatgpt, ID),
-                "ratatoskr://library/ai-archives/claude/$ID" to
-                    AiArchiveReaderRoute(AiArchiveReaderProvider.Claude, ID),
-            )
-
-        cases.forEach { (input, expected) ->
-            assertEquals(ContentRouteResult.Accepted(expected), ContentRouteTable.parse(input), input)
-        }
-    }
-
-    @Test
-    fun unknown_providers_and_families_are_rejected() {
+    fun families_without_a_public_route_are_rejected() {
         val invalid =
             listOf(
                 "ratatoskr://library/repositories/$ID",
-                "ratatoskr://library/social/facebook/$ID",
-                "ratatoskr://library/ai-archives/gemini/$ID",
+                "ratatoskr://library/social/x/$ID",
+                "ratatoskr://library/ai-archives/claude/$ID",
             )
 
         invalid.forEach { assertEquals(ContentRouteResult.Invalid, ContentRouteTable.parse(it), it) }

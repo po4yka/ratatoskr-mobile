@@ -20,8 +20,10 @@ import com.ratatoskr.mobile.identity.KtorPlatformIdentityApi
 import com.ratatoskr.mobile.identity.MobileCapability
 import com.ratatoskr.mobile.library.AuthorizedLibraryRepository
 import com.ratatoskr.mobile.library.KtorPlatformLibraryApi
+import com.ratatoskr.mobile.library.KtorPlatformLibraryContentApi
 import com.ratatoskr.mobile.library.LibraryAccess
 import com.ratatoskr.mobile.library.LibraryApplicationGraph
+import com.ratatoskr.mobile.library.LibraryContentRequests
 import com.ratatoskr.mobile.notification.CompletionNotificationStore
 import com.ratatoskr.mobile.notification.CompletionSubscriptionAvailability
 import com.ratatoskr.mobile.notification.IntegrationPendingCompletionSubscriptionPort
@@ -242,11 +244,12 @@ class AndroidApplicationContainer(
         }.stateIn(appScope, SharingStarted.Eagerly, LibraryAccess.PairingRequired)
     val library =
         LibraryApplicationGraph(
-            liveRepository =
+            repository =
                 AuthorizedLibraryRepository(
                     KtorPlatformLibraryApi(client),
                     authorizedRequests,
                 ),
+            requests = LibraryContentRequests(KtorPlatformLibraryContentApi(client), authorizedRequests),
             access = libraryAccess,
             scope = appScope,
         )

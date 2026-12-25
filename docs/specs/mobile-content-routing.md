@@ -11,15 +11,12 @@ refused.
 | Link | Screen |
 |---|---|
 | `ratatoskr://library/analyses/<uuid>` | article reader |
-| `ratatoskr://library/social/<provider>/<uuid>` | social reader; `x`, `instagram` or `threads` |
-| `ratatoskr://library/ai-archives/<provider>/<uuid>` | AI-archive reader; `chatgpt` or `claude` |
 | `https://<host>/analyses/<uuid>` | article reader |
-| `https://<host>/collections/<slug>` | collection |
+| `https://<host>/collections/<uuid>` | collection |
 | `https://<host>/repos/<owner>/<name>` | GitHub repository |
 
 - A UUID is lowercase and canonical.
-- A collection slug has 1 to 64 lowercase letters, digits or inner hyphens.
-- A repository owner has 1 to 39 characters of the same kind. A repository name has 1 to 100, and may also
+- A repository owner has 1 to 39 lowercase letters, digits or inner hyphens. A repository name has 1 to 100, and may also
   contain inner `.` and `_`.
 - The host is one that the build configuration names, compared exactly.
 
@@ -27,7 +24,8 @@ refused.
 
 - Refused: another scheme or host, upper case in the scheme or host, user information, a port, a query, a
   fragment, percent encoding, dot segments, an empty or extra segment, a Unicode lookalike host, an unknown
-  provider or source family, and an invalid id, slug, owner or name.
+  source family, and an invalid id, owner or name. Social posts and AI archives have no public route, so their
+  links are refused too.
 - Every refusal gives the same invalid-link result. It causes no repository read and no network request, and the
   current screen does not change.
 - A link carries only the identity of a destination. It never carries a title, query, note, token, result text
@@ -37,19 +35,14 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/library/ContentRouteTa
 
 ## What a valid link opens
 
-- The source family, the provider and the id are passed on unchanged. Content of one family is never shown as
-  content of another.
-- An accepted link does not prove that the content exists or belongs to the user. The destination decides that:
-  - The social and AI-archive readers show only the built-in fixture items, because Platform has no public read
-    contract for them. They show the provider, the source, how the item was acquired or imported, its
-    completeness and its blocks in order. They never infer a native Saved state, the provider's authority or a
-    complete archive.
-  - A valid id without a matching item shows "This content is unavailable". The app makes no request, guesses
-    no endpoint and does not open the external source as if it were archived.
-  - An article link opens a fixture article, or an item that the list or the search has already loaded; the reader
-    then says that the full content is integration pending. Any other id shows the same unavailable text.
-  - A collection shows a fixture collection, or says that it is integration pending or unavailable.
+- An accepted link does not prove that the content exists or belongs to the user. Platform decides that for the
+  current session:
+  - An analysis link reads the analysis and its document; see `mobile-library-curation.md`.
+  - A collection link reads the collection and lists its items.
   - A repository opens the GitHub detail of `mobile-github-catalog-actions.md`.
+- An id that Platform does not know for this user shows "This is no longer available". The app guesses no
+  endpoint and never opens the external source.
+- When the link arrives before the session is ready, an analysis or a collection is read as soon as it is.
 - A link that starts the app and a link that reaches a running app open the same screen, without a second read
   when the screen is redrawn.
 
