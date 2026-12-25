@@ -139,16 +139,27 @@ private final class FakeExecution: IosBackgroundExecution, @unchecked Sendable {
   var expirationHandler: (() -> Void)?
   var success: Bool?
   private var completion: CheckedContinuation<Void, Never>?
+  /// The scheduler completes on another thread than the one that waits.
+  private let lock = NSLock()
 
   func complete(success: Bool) {
-    self.success = success
-    completion?.resume()
-    completion = nil
+    let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+      self.success = success
+      defer { completion = nil }
+      return completion
+    }
+    waiting?.resume()
   }
 
   func waitForCompletion() async {
-    if success != nil { return }
-    await withCheckedContinuation { completion = $0 }
+    await withCheckedContinuation { continuation in
+      let isComplete = lock.withLock { () -> Bool in
+        if success != nil { return true }
+        completion = continuation
+        return false
+      }
+      if isComplete { continuation.resume() }
+    }
   }
 }
 

@@ -388,7 +388,7 @@ Later feature coverage will add:
 8. Add GitHub mode selection and social URL recognition.
 9. Add library, reader, search, deep links, truthful notification settings, accessibility, and
    privacy polish.
-10. Add physical-device lifecycle, performance, release signing/store, and workspace E2E coverage.
+10. Add physical-device lifecycle, performance, and workspace E2E coverage. Release builds: `docs/RELEASE.md`.
 
 ## Workspace integration
 
