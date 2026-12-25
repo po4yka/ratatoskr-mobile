@@ -138,8 +138,9 @@ The pinned GitHub schema/fixture checker and mutation suite reject upstream drif
 cover strict preview/action decoding, current non-stale service-capability projection,
 authenticated `/v1/gh` transport, one-shot
 track/star confirmation, partial component outcomes, revocation, invalid responses, and same-key
-explicit uncertain retry. API 35 `GithubDetailUiTest` verifies shared Compose detail,
-confirmation, and non-happy states. The iOS Simulator graph test proves the same graph is hosted by
+explicit uncertain retry, and an answer that comes after a session refresh. The catalog tests cover cursor
+paging, late answers, each failure and the way to the analysis. API 35 `GithubDetailUiTest` verifies shared Compose detail,
+confirmation, and non-happy states, and `GithubCatalogUiTest` the catalog. The iOS Simulator graph test proves the same graph is hosted by
 the thin controller; hosted XCTest and unsigned Xcode builds cover shell linkage.
 
 All inputs are synthetic. No test claims a live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.

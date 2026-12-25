@@ -382,7 +382,7 @@ An in-memory current-session capabilities snapshot drives feature visibility:
 ```text
 content.submit
 content.submit_file
-github service: repository_preview + repository_actions
+github service: its section offers the catalog; repository_preview + repository_actions offer the actions
 vault.snapshots
 social.x
 social.instagram_capture
@@ -395,9 +395,10 @@ library.read_state
 
 The coordinator fetches capabilities after restoration, pairing, and device-root recovery. Unknown
 top-level names remain visible as data but cannot enable local behavior because feature checks
-accept only closed projections. The GitHub surface additionally requires exactly one current,
+accept only closed projections. The live views of a source service need only its section in `services`,
+and the last document counts after a failed read, because these views only read. The GitHub action surface additionally requires exactly one current,
 non-stale `github` service document with `repository_preview == true` and a duplicate-free closed
-`repository_actions` set. Missing or stale capability state returns false for every feature;
+`repository_actions` set. Missing or stale capability state returns false for every other feature;
 stale data may remain display-only context. A `401` receives one serialized session refresh/recovery
 and one capability retry. The client does not infer a backend service from an endpoint error alone.
 

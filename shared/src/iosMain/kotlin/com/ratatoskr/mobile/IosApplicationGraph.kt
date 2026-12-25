@@ -6,24 +6,22 @@ import com.ratatoskr.mobile.diagnostics.MobileDiagnosticEvent
 import com.ratatoskr.mobile.diagnostics.MobileDiagnosticOutcome
 import com.ratatoskr.mobile.diagnostics.MobileDiagnostics
 import com.ratatoskr.mobile.github.AuthorizedGithubRepository
-import com.ratatoskr.mobile.github.GithubAccess
 import com.ratatoskr.mobile.github.GithubActionIdentity
 import com.ratatoskr.mobile.github.GithubActionIdentityFactory
 import com.ratatoskr.mobile.github.GithubApplicationGraph
 import com.ratatoskr.mobile.github.KtorPlatformGithubApi
-import com.ratatoskr.mobile.identity.CapabilityState
 import com.ratatoskr.mobile.identity.DeviceIdentityState
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.IosKeychainCredentialStorage
 import com.ratatoskr.mobile.identity.KtorPlatformIdentityApi
-import com.ratatoskr.mobile.identity.MobileCapability
+import com.ratatoskr.mobile.identity.githubAccess
+import com.ratatoskr.mobile.identity.libraryAccess
 import com.ratatoskr.mobile.library.AuthorizedLibraryRepository
 import com.ratatoskr.mobile.library.ContentLinkConfiguration
 import com.ratatoskr.mobile.library.ContentRouteResult
 import com.ratatoskr.mobile.library.ContentRouteTable
 import com.ratatoskr.mobile.library.KtorPlatformLibraryApi
 import com.ratatoskr.mobile.library.KtorPlatformLibraryContentApi
-import com.ratatoskr.mobile.library.LibraryAccess
 import com.ratatoskr.mobile.library.LibraryApplicationGraph
 import com.ratatoskr.mobile.library.LibraryContentRequests
 import com.ratatoskr.mobile.library.routeIdOrNull
@@ -51,6 +49,7 @@ import com.ratatoskr.mobile.share.CurrentCaptureOwner
 import com.ratatoskr.mobile.share.ShareIntake
 import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.share.ShareStagingStore
+import com.ratatoskr.mobile.source.SourceApplicationGraph
 import com.ratatoskr.mobile.storage.ArtifactCleanupCoordinator
 import com.ratatoskr.mobile.storage.ArtifactRetentionPolicy
 import com.ratatoskr.mobile.storage.ClearDataResult
@@ -81,10 +80,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSUUID
@@ -253,40 +249,17 @@ class IosApplicationController(
             startRun = { beginReconcile(onComplete = {}, onFailure = {}) },
         )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)
-    private val libraryAccess =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            when {
-                identity !is DeviceIdentityState.Paired -> LibraryAccess.PairingRequired
-                capabilities !is CapabilityState.Ready ||
-                    MobileCapability.LibrarySearch.wireName !in capabilities.snapshot.names ->
-                    LibraryAccess.CapabilityUnavailable
-                else ->
-                    LibraryAccess.Available(
-                        canReplaceReadState =
-                            MobileCapability.LibraryReadState.wireName in capabilities.snapshot.names,
-                    )
-            }
-        }.stateIn(scope, SharingStarted.Eagerly, LibraryAccess.PairingRequired)
     internal val library =
         LibraryApplicationGraph(
             repository = AuthorizedLibraryRepository(KtorPlatformLibraryApi(client), authorizedRequests),
             requests = LibraryContentRequests(KtorPlatformLibraryContentApi(client), authorizedRequests),
-            access = libraryAccess,
+            access = sessions.libraryAccess(scope),
             scope = scope,
         )
-    private val githubAccess =
-        combine(sessions.state, sessions.capabilities) { identity, capabilities ->
-            val github = (capabilities as? CapabilityState.Ready)?.snapshot?.github
-            when {
-                identity !is DeviceIdentityState.Paired -> GithubAccess.PairingRequired
-                github == null -> GithubAccess.CapabilityUnavailable
-                else -> GithubAccess.Available(github)
-            }
-        }.stateIn(scope, SharingStarted.Eagerly, GithubAccess.PairingRequired)
     internal val github =
         GithubApplicationGraph(
             repository = AuthorizedGithubRepository(KtorPlatformGithubApi(client), authorizedRequests),
-            access = githubAccess,
+            access = sessions.githubAccess(scope),
             scope = scope,
             identityFactory =
                 GithubActionIdentityFactory {
@@ -296,6 +269,7 @@ class IosApplicationController(
                     )
                 },
         )
+    internal val sources = SourceApplicationGraph(sessions, client, authorizedRequests, scope)
     private val submission =
         CaptureSubmissionCoordinator(
             queue = queue,

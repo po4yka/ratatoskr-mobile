@@ -1,8 +1,8 @@
 # Mobile GitHub repository and actions
 
 The detail of one GitHub repository, and the actions metadata, track and star. A paired user sees it when Platform
-offers GitHub support. A repository link opens it. Platform has no public list or search of repositories, so the
-app has no list.
+offers GitHub support. A repository link opens it. The list of the repositories is another view that only reads, see
+`mobile-source-views.md`.
 
 ## Availability
 
@@ -10,6 +10,7 @@ app has no list.
   `github` service entry that is not stale and has an observation time.
 - That entry holds exactly the keys `repository_preview`, which must be `true`, and `repository_actions`, a list
   of known actions without repeats. Any other shape means unavailable.
+- While the session is renewed or the capabilities are read again, the last availability stays.
 - Otherwise the screen shows that pairing is needed or that GitHub is unavailable, and offers no action.
 
 ## Repository detail
@@ -58,8 +59,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubConfirmat
 - It never holds a GitHub token, a provider error text, a policy or hidden content.
 - When no answer arrives, the outcome is unknown. The user can retry, and the retry sends the same request with
   the same key. When the context has changed, the retry is no longer offered.
-- Known defect: a session refresh during a preview or an action changes the detail to "Pair this device again",
-  and the answer is dropped. The user has to open the repository again.
+- The answer of an action that was sent is shown also after a session refresh, and when GitHub is not available any more
+  when it comes. The screen then offers no action. Only the end of the pairing drops the answer.
 
 ## Outcome
 

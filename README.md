@@ -12,7 +12,8 @@
 > Extension, atomic protected App Group handoff, shared Compose confirmation/status, and Room queue
 > submission. The library shows live data only: recent analyses, search, the analysis with its
 > document, favorite, read state, tags and collections. A GitHub repository link opens the live
-> Platform preview with explicitly confirmed metadata/track/star actions. A shared PDF is staged privately and
+> Platform preview with explicitly confirmed metadata/track/star actions. The GitHub catalog of the
+> user, with its account and repositories, is shown from live reads and leads to the analyses. A shared PDF is staged privately and
 > uploaded in resumable chunks to the public file capture routes of Platform.
 > Full-text library search, exact App/Universal Link routing, EN/RU labels, accessible shared
 > controls, and content-free diagnostics are implemented. Completion notifications remain
@@ -317,7 +318,7 @@ A capability set may include:
 ```text
 content.submit
 content.submit_file
-github service: repository_preview + repository_actions
+github service: its section offers the catalog; repository_preview + repository_actions offer the actions
 vault.snapshots
 social.x
 social.instagram
@@ -402,7 +403,7 @@ pinned generated Platform models, device pairing/session behavior, native secure
 capability discovery, bounded capture/queue models, Room KMP persistence, Android URL share intake,
 offline submission, iOS Share Extension handoff, operation status, generic notifications, live
 recent/read-state library access, strict content routing, the live reader with
-favorite, tags and collections, the GitHub repository preview and confirmed Platform actions, protected file staging,
+favorite, tags and collections, the GitHub catalog, repository preview and confirmed Platform actions, protected file staging,
 resumable PDF upload, bounded retention, native scheduling, replay-safe local erasure,
 ranked library search, exact configured HTTPS routing, truthful notification availability, EN/RU
 labels, accessible shared primitives, content-free diagnostics, and lint/test/build CI exist. Evidence

@@ -57,6 +57,8 @@ data class CapabilitySnapshot(
     val apiVersion: String,
     val minimumMobileVersion: String,
     val names: Set<String>,
+    /** The services that this deployment routes, also those that do not answer now. */
+    val services: Set<String>,
     val staleServices: Set<String>,
     val github: GithubServiceCapability? = null,
 )
@@ -418,6 +420,7 @@ class DeviceSessionManager(
             apiVersion = apiVersion,
             minimumMobileVersion = minimumClientVersions.mobile,
             names = capabilities.sorted().toSet(),
+            services = services.map { it.service }.toSet(),
             staleServices = services.filter { it.stale }.map { it.service }.toSet(),
             github = services.githubCapability(),
         )
