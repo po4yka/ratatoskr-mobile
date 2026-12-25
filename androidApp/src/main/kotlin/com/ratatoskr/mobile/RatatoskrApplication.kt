@@ -67,9 +67,10 @@ import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.SubmissionRuns
 import com.ratatoskr.mobile.submission.WorkManagerSubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.hasWork
+import com.ratatoskr.mobile.submission.kindsForRun
 import com.ratatoskr.mobile.submission.readyToSubmit
 import com.ratatoskr.mobile.submission.resumeWith
-import com.ratatoskr.mobile.submission.submittableKinds
 import com.ratatoskr.mobile.transfer.FileStagedArtifactSource
 import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
 import io.ktor.client.HttpClient
@@ -257,10 +258,10 @@ class AndroidApplicationContainer(
                 ?: return QueueDrainOutcome.AuthRequired.also {
                     if (sessions.state.value.isUnsettled()) nextAt(clock.now() + OPERATION_REFRESH_INTERVAL)
                 }
-        val kinds = sessions.submittableKinds()
         val owner = CaptureOwner(paired.origin, paired.userId)
+        val kinds = sessions.kindsForRun(queue, owner) ?: return QueueDrainOutcome.AuthRequired
         if (kinds.isEmpty()) {
-            if (hasWork(owner)) nextAt(clock.now() + OPERATION_REFRESH_INTERVAL)
+            if (queue.hasWork(owner)) nextAt(clock.now() + OPERATION_REFRESH_INTERVAL)
             return QueueDrainOutcome.Idle
         }
         val run = submission.drain(owner, kinds)
@@ -292,9 +293,6 @@ class AndroidApplicationContainer(
         )
         return if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
     }
-
-    private suspend fun hasWork(owner: CaptureOwner): Boolean =
-        queue.nextWakeAt(owner) != null || queue.pendingOperationRefreshes(owner, 1).isNotEmpty()
 
     /** The session is being read or renewed, so it can be there a moment later. */
     private fun DeviceIdentityState.isUnsettled(): Boolean = this == DeviceIdentityState.Restoring || this == DeviceIdentityState.Refreshing

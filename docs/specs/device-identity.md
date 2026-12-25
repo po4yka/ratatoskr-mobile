@@ -90,7 +90,8 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/storage/AndroidLo
 
 ## Capabilities
 
-- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`.
+- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`. A submission
+  run that has work reads it too when no document is ready; see `capture-queue.md`.
   The result lives in memory and only for the current session. A recovery discards the earlier result first.
 - The capability state is empty, loading, ready or stale. Only a ready document enables a feature. A document
   that could not be refreshed may be shown as stale context, but it enables nothing except the reads of

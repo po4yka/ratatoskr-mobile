@@ -112,7 +112,7 @@ class ShareStagingStore(
                 is ShareIntake.UnsupportedText -> return
             }
         val access = submissionAccess.value
-        if (!ready.canSubmit || access != ShareSubmissionAccess.Available) {
+        if (!ready.canSubmit || !initialIntake.readyState(access).canSubmit) {
             mutableState.value = initialIntake.readyState(access)
             return
         }
@@ -160,8 +160,14 @@ class ShareStagingStore(
                 ShareStagingState.Ready(
                     originalText = originalText,
                     url = url,
-                    canSubmit = access == ShareSubmissionAccess.Available,
-                    message = access.message("URL capture is unavailable for this Platform session."),
+                    // The queue keeps a link until the server answers. A file can be more than the server takes.
+                    canSubmit = access == ShareSubmissionAccess.Available || access == ShareSubmissionAccess.ServerNotReached,
+                    message =
+                        if (access == ShareSubmissionAccess.ServerNotReached) {
+                            "Ratatoskr has not reached your server yet. The link is saved on this device and sent when it answers."
+                        } else {
+                            access.message("URL capture is unavailable for this Platform session.")
+                        },
                 )
             is ShareIntake.UnsupportedText ->
                 ShareStagingState.Ready(

@@ -113,11 +113,14 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/SessionGran
 | anything else | `InvalidResponse` |
 
 - A file goes through the upload in `mobile-file-transfer-lifecycle.md`, which has its own table of answers.
-- A drain runs only for a paired session, and only for the kinds that have a current capability. It makes at most 8
+- A drain runs only for a paired session, and only for the kinds that have a current capability. When there is work and
+  the capabilities are not ready, the run reads them once and goes on with what it got. A run without work reads nothing.
+- A drain makes at most 8
   submissions and 8 operation refreshes, and stops submitting after the first retryable failure or a refused
   authorization. The captures behind it go in the next run, which starts 15 seconds later at the earliest.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionCoordinatorTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureRunTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/PlatformCaptureApiTest.kt`.
 
 ## Operation binding
@@ -155,7 +158,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueReso
 - iOS starts a run as soon as the person confirms a capture while the app is in front. The background request stays, in
   case that run does not finish.
 - On Android a new request does not stop the run that is active. It waits for the end of the run, and the earliest
-  time that was asked for counts. A run that finds the session or the capabilities not ready asks for another one 15
+  time that was asked for counts. A run that finds the session not ready asks for another one 15 minutes later.
+- When the capabilities could not be read, or Platform takes no capture, a run on either platform asks for another one 15
   minutes later, if there is work for it.
 - A lost or duplicated native schedule is harmless: the next app activation reads the queue again.
 

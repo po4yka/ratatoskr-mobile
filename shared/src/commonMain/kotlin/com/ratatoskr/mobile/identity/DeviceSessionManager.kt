@@ -208,6 +208,13 @@ class DeviceSessionManager(
             discoverCapabilities(existing)
         }
 
+    /** Reads them only when none are ready. A caller that waited for another read uses that one. */
+    suspend fun ensureCapabilities() {
+        mutationMutex.withLock {
+            if (mutableCapabilities.value !is CapabilityState.Ready) currentCredentials?.let { discoverCapabilities(it) }
+        }
+    }
+
     fun isCapabilityAvailable(capability: MobileCapability): Boolean =
         (mutableCapabilities.value as? CapabilityState.Ready)
             ?.snapshot

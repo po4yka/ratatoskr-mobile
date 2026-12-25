@@ -41,11 +41,12 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/share/AndroidStag
 - The review screen shows the URL or the file with its name, type and size, the original text, the current
   state and its reason, and the actions to confirm and to cancel. Notes, tags and collections are not
   offered, because the pinned Platform contract has no field for them.
-- Confirmation needs a paired device and a current capability: `content.submit` for a URL,
+- Confirmation needs a paired device and, once the server was reached, a capability: `content.submit` for a URL,
   `content.submit_file` for a file. Otherwise the screen offers no confirmation and gives the reason: "Pair this
   device before submitting.", "URL capture is unavailable for this Platform session.", or "This Ratatoskr server
-  does not take files, so this PDF cannot be saved." While the capabilities are not known, it says that the
-  server was not reached.
+  does not take files, so this PDF cannot be saved."
+- While the capabilities are not known, the screen says that the server was not reached. A link can still be confirmed,
+  and the queue sends it when the server answers. A file cannot, because the server may take none.
 - Confirmation commits one queue record with the source `android_share_target`, the current owner and a
   stable idempotency key. Only after the commit does the screen report it as queued and ask for background
   work.
