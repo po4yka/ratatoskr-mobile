@@ -58,6 +58,9 @@ their own workflows; see `mobile-release-builds.md`.
 
 - `tooling/tests/gate_parity_test.sh` compares `DEVELOPMENT.md` with the workflow. It fails and names the missing
   command or test when one of them leaves out a required part. No required suite can be dropped from one side.
+- Every CI run restores the dependencies from the cache of `main`, and only a run on `main` saves one. The key covers
+  the files that name a version. After a change of a version the last cache of `main` is used, and only what is
+  missing is downloaded.
 - CI keeps the Android and iOS test reports. When an instrumentation test fails, the log names the class, the test
   and the first lines of the message.
 
