@@ -67,6 +67,7 @@ import com.ratatoskr.mobile.submission.QueueDrainerProvider
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.WorkManagerSubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.resumeWith
 import com.ratatoskr.mobile.submission.submittableKinds
 import com.ratatoskr.mobile.transfer.FileStagedArtifactSource
 import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
@@ -156,6 +157,7 @@ class AndroidApplicationContainer(
         DeviceSessionManager(
             KtorPlatformIdentityApi(client),
             credentials,
+            onSessionGranted = queue::resumeWith,
             onProvenRevocation = { eraser.begin("proven_remote_revocation") },
         )
     private val authorizedRequests = DeviceAuthorizedRequestExecutor(sessions)

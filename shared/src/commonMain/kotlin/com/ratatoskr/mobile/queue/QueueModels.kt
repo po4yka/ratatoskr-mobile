@@ -490,6 +490,19 @@ class CaptureQueue(
             }
         }
 
+    /** The captures of [owner] that wait for an authorization are tried again after [delay], as they were. */
+    suspend fun resumeAuthRequired(
+        owner: CaptureOwner,
+        delay: Duration,
+    ) = mutex.withLock {
+        persistence.transaction {
+            val eligibleAt = clock.now() + delay
+            records()
+                .filter { it.request.owner == owner && it.state == QueueState.AuthRequired }
+                .forEach { update(it.copy(state = QueueState.Queued, failure = null, nextEligibleAt = eligibleAt)) }
+        }
+    }
+
     suspend fun recordAccepted(
         localId: String,
         operationId: String,

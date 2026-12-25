@@ -22,6 +22,8 @@ the session may do. The user sees it on the pairing screen; every other part of 
 | no trustworthy answer | uncertain; the user needs a new code, because this one may be spent |
 
 - Every failed answer stores nothing.
+- After a successful pairing the captures of this account that waited for an authorization are sent; see
+  `capture-queue.md`.
 - A failed new pairing on a paired device changes nothing: the device stays paired with its credentials and
   capabilities, and the session screen shows why the new pairing failed. The same holds when the new
   credentials cannot be stored.

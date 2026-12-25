@@ -64,6 +64,8 @@ import com.ratatoskr.mobile.submission.KtorPlatformCaptureApi
 import com.ratatoskr.mobile.submission.SubmissionDrainResult
 import com.ratatoskr.mobile.submission.SubmissionScheduler
 import com.ratatoskr.mobile.submission.captureAccess
+import com.ratatoskr.mobile.submission.readyToSubmit
+import com.ratatoskr.mobile.submission.resumeWith
 import com.ratatoskr.mobile.submission.submittableKinds
 import com.ratatoskr.mobile.transfer.IosStagedArtifactSource
 import com.ratatoskr.mobile.transfer.KtorFileCaptureTransport
@@ -190,14 +192,6 @@ class IosApplicationController(
     private val diagnostics = MobileDiagnostics()
     private val clock = QueueClock { now() }
     private val client = HttpClient(Darwin) { followRedirects = false }
-    val sessions =
-        DeviceSessionManager(
-            api = KtorPlatformIdentityApi(client),
-            storage = IosKeychainCredentialStorage(accessGroup = keychainAccessGroup),
-            onProvenRevocation = { onProvenRevocation() },
-        )
-    private val linkAccess = sessions.captureAccess(CaptureKind.Link, scope)
-    private val fileAccess = sessions.captureAccess(CaptureKind.File, scope)
     private val queue =
         CaptureQueue(
             persistence = createIosQueuePersistence(queuePath),
@@ -205,6 +199,15 @@ class IosApplicationController(
             keyGenerator = QueueKeyGenerator { NSUUID.UUID().UUIDString.lowercase() },
             jitter = QueueJitter { Random.nextDouble() },
         )
+    val sessions =
+        DeviceSessionManager(
+            api = KtorPlatformIdentityApi(client),
+            storage = IosKeychainCredentialStorage(accessGroup = keychainAccessGroup),
+            onSessionGranted = queue::resumeWith,
+            onProvenRevocation = { onProvenRevocation() },
+        )
+    private val linkAccess = sessions.captureAccess(CaptureKind.Link, scope)
+    private val fileAccess = sessions.captureAccess(CaptureKind.File, scope)
     private val artifactLedger = IosArtifactLedger(queue, localArtifactRoots)
     private val artifactCleanup = ArtifactCleanupCoordinator(artifactLedger)
     val localStorageStore =
@@ -345,6 +348,12 @@ class IosApplicationController(
         scope.launch {
             sessions.restore()
             reconcile()
+        }
+        scope.launch {
+            sessions.readyToSubmit().collect {
+                // A closed store after an erasure ends this run, not the app.
+                beginReconcile(onComplete = {}, onFailure = {})
+            }
         }
         scope.launch {
             sessions.state.collect { identity ->

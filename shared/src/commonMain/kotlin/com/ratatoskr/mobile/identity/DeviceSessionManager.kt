@@ -3,6 +3,7 @@ package com.ratatoskr.mobile.identity
 import com.ratatoskr.mobile.api.generated.model.CapabilityDocument
 import com.ratatoskr.mobile.api.generated.model.ServiceCapabilities
 import com.ratatoskr.mobile.github.GithubActionMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,9 +88,17 @@ enum class MobileCapability(
     Search("search"),
 }
 
+/** How an account got the session that it has now. */
+enum class SessionGrant {
+    Pairing,
+    Refresh,
+}
+
 class DeviceSessionManager(
     private val api: PlatformIdentityApi,
     private val storage: SecureCredentialStorage,
+    /** Hears of each new session after it is stored and before anything uses it. */
+    private val onSessionGranted: suspend (DeviceIdentityState.Paired, SessionGrant) -> Unit = { _, _ -> },
     /** Erases the local data of the account and answers whether nothing is left. */
     private val onProvenRevocation: suspend () -> Boolean = { true },
 ) {
@@ -153,6 +162,7 @@ class DeviceSessionManager(
                         )
                     }
                     currentCredentials = result.value
+                    announce(result.value, SessionGrant.Pairing)
                     mutableState.value = result.value.pairedState()
                     discoverCapabilities(result.value)
                     IdentityResult.Success(Unit)
@@ -311,7 +321,21 @@ class DeviceSessionManager(
             IdentityResult.Failure(IdentityFailure.SecureStorage)
         }
 
-    private fun replaceSession(
+    /** The session is stored and works. A listener that fails cannot take it back. */
+    private suspend fun announce(
+        credentials: DeviceCredentials,
+        grant: SessionGrant,
+    ) {
+        try {
+            onSessionGranted(credentials.pairedState(), grant)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The next session announces itself again.
+        }
+    }
+
+    private suspend fun replaceSession(
         existing: DeviceCredentials,
         session: SessionCredentials,
     ): IdentityResult<Authorization> {
@@ -323,6 +347,7 @@ class DeviceSessionManager(
             return IdentityResult.Failure(IdentityFailure.SecureStorage)
         }
         currentCredentials = replacement
+        announce(replacement, SessionGrant.Refresh)
         mutableState.value = replacement.pairedState()
         return IdentityResult.Success(replacement.authorization())
     }

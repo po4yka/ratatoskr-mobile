@@ -78,10 +78,14 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueOrde
 - A server retry time counts when it is later than the local delay. It is capped at 24 hours from now.
 - The twelfth counted failure makes the record a `PermanentFailure`.
 - A permanent failure is never claimed again. Only a new user action can create new work.
-- Known defect: nothing moves a record out of `AuthRequired`, not even a new pairing, so it stays
-  there until local data is erased.
+- A new session of the same origin and account moves its `AuthRequired` records back to `Queued`, with their old
+  keys. Records of another owner stay as they are.
+  - After a pairing they are ready at once, and a run starts when the server has a capture capability.
+  - After a refresh or a recovery they are ready 15 minutes later. Platform refused these records with a session that
+    was just renewed, so a server that refuses every session is not asked in a loop.
 
-Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTest.kt`,
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/SessionGrantsTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/BackoffPolicyTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueRetryTest.kt`.
 
 ## Submission
