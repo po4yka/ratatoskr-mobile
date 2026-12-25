@@ -158,7 +158,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueReso
 - iOS starts a run as soon as the person confirms a capture while the app is in front. The background request stays, in
   case that run does not finish.
 - On Android a new request does not stop the run that is active. It waits for the end of the run, and the earliest
-  time that was asked for counts. A run that finds the session not ready asks for another one 15 minutes later.
+  time that was asked for counts.
+- A run that finds the session being read or renewed asks for another one 15 minutes later, on either platform.
 - When the capabilities could not be read, or Platform takes no capture, a run on either platform asks for another one 15
   minutes later, if there is work for it.
 - A lost or duplicated native schedule is harmless: the next app activation reads the queue again.
