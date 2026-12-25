@@ -127,7 +127,8 @@ One of Claude also shows its state there and the way to its Artifacts.
   there, says that this can be another branch, and offers another try. A choice of the reader comes before the branch
   of ChatGPT. When the service names no message, or one that the archive does not have, the newest message counts as
   for Claude.
-- The first 100 messages of a branch come on the screen, and "Show more messages" adds the next ones.
+- Only the messages near the screen are drawn, so a long branch scrolls to its end without a stop. What the reader
+  unfolded and the texts that were loaded stay until the conversation is left.
 - A place in the messages that the service does not know any more is a `400`, and the next try starts from the first
   page.
 - An export without any parent is one line. A message whose parent is not loaded is an alternative for the start.
@@ -148,4 +149,5 @@ that are not proven to have arrived, and every count that is not zero. Without a
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/archive/AiArchiveTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/archive/ChatGptArchiveTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/archive/ArchiveBranchTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/archive/ArchiveReadingsTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/archive/AiArchiveUiTest.kt`.
