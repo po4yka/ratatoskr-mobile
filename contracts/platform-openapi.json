@@ -792,6 +792,538 @@
         "title": "ChannelUsername",
         "type": "string"
       },
+      "ChatGptConversation": {
+        "description": "One conversation in the listing.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the conversation began, as the export says."
+          },
+          "project_id": {
+            "description": "The `source_id` of the project, or `null` while the project is not imported.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "description": "The identity of the conversation, also for the way to its analysis.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title that the provider gave, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last changed, as the export says."
+          }
+        },
+        "required": [
+          "created_at",
+          "project_id",
+          "source_id",
+          "title",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ChatGptConversationDetail": {
+        "description": "One conversation.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the conversation began, as the export says."
+          },
+          "current_message_id": {
+            "description": "The last message of the branch that the provider showed: its parents up to the start are the visible\nconversation. `null` when the export names no message there.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_count": {
+            "description": "How many messages the archive holds, all branches together.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "project_id": {
+            "description": "The `source_id` of the project, or `null` while the project is not imported.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "description": "The identity of the conversation, also for the way to its analysis.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title that the provider gave, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last changed, as the export says."
+          }
+        },
+        "required": [
+          "created_at",
+          "current_message_id",
+          "message_count",
+          "project_id",
+          "source_id",
+          "title",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ChatGptConversationPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptConversation"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ChatGptImport": {
+        "description": "One import of an archive.",
+        "properties": {
+          "acquisition": {
+            "description": "How the archive was obtained, for example `consumer_export`.",
+            "type": "string"
+          },
+          "archive_id": {
+            "description": "The identity of the archive.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "completeness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatGptImportCompleteness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the import found, or `null` until there is a report."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the import ended."
+          },
+          "import_id": {
+            "description": "The identity of the import.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the archive arrived. The listing follows this time."
+          },
+          "size_bytes": {
+            "description": "The size of the archive.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "description": "`pending` until the import ended, then `completed`, `partial`, `failed`, `quarantined` or\n`cancelled`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acquisition",
+          "archive_id",
+          "completeness",
+          "finished_at",
+          "import_id",
+          "received_at",
+          "size_bytes",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ChatGptImportCompleteness": {
+        "description": "What an import found.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "The counts of the report by name, for example `conversations`, `messages` or `missing_parts`.\nA later release of the service can add a name.",
+            "type": "object"
+          },
+          "status": {
+            "description": "How much of the archive was read, for example `structurally_partial`.",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Codes of what is missing or was not understood.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "status",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "ChatGptImportPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptImport"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ChatGptMessage": {
+        "description": "One message.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was written, as the export says."
+          },
+          "message_id": {
+            "description": "The identity of the message.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "parent_message_id": {
+            "description": "The message that this one follows. Messages with the same parent are alternatives.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "part_count": {
+            "description": "How many parts the message has.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "parts": {
+            "description": "The first parts: all of them, unless the message fills the page alone. The route of a part\ngives the others by their `index`.",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptMessagePart"
+            },
+            "type": "array"
+          },
+          "role": {
+            "description": "`user`, `assistant`, `system`, `tool`, `internal` or `unknown`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "message_id",
+          "parent_message_id",
+          "part_count",
+          "parts",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ChatGptMessagePage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptMessage"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ChatGptMessagePart": {
+        "description": "One part of a message.",
+        "properties": {
+          "format": {
+            "description": "`plain`, or `json` when `text` is the value as the provider wrote it. That parses only when it is\nread to its end.",
+            "type": "string"
+          },
+          "index": {
+            "description": "The place of the part in its message, from zero.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "`text`, `thinking`, `tool_call`, `tool_result`, `context`, `image`, `file`, `attachment` or\n`unknown`. `context` is the standing instructions that repeat in every conversation. An\n`attachment` is a file that the user added; its text is what the export says about it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The file of an `attachment`, or the tool that a `tool_call` goes to or that wrote a `tool_result`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page of the text at the route of this part, or `null` at its end.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The text or its first page, as plain text that can contain markup.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "format",
+          "index",
+          "kind",
+          "name",
+          "next_cursor",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ChatGptProject": {
+        "description": "One project in the listing.",
+        "properties": {
+          "description": {
+            "description": "The description, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the archive first saw it. The listing follows this time."
+          },
+          "source_id": {
+            "description": "The identity of the project, also for the way to its analysis.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "The name of the project, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "description",
+          "first_seen_at",
+          "source_id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ChatGptProjectDetail": {
+        "description": "One project.",
+        "properties": {
+          "conversation_count": {
+            "description": "How many conversations the archive holds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "description": "The description, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the archive first saw it."
+          },
+          "instructions": {
+            "description": "The instructions or a page of them, or `null` when the project has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page of the instructions, or `null` at their end.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "description": "The identity of the project, also for the way to its analysis.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "The name of the project, as plain text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "conversation_count",
+          "description",
+          "first_seen_at",
+          "instructions",
+          "next_cursor",
+          "source_id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ChatGptProjectPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/ChatGptProject"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
       "ClaudeArtifact": {
         "description": "One Artifact.",
         "properties": {
@@ -1599,6 +2131,16 @@
         ],
         "type": "object"
       },
+      "ConfirmationEvidenceRef": {
+        "description": "Opaque bounded reference to the caller's completed confirmation evidence.",
+        "examples": [
+          "telegram-confirmation:018f0000-0000-7000-8000-000000000605"
+        ],
+        "maxLength": 161,
+        "pattern": "^[a-z][a-z0-9_-]{0,31}:[A-Za-z0-9][A-Za-z0-9._~:@+-]{0,127}$",
+        "title": "ConfirmationEvidenceRef",
+        "type": "string"
+      },
       "ContentDigest": {
         "additionalProperties": false,
         "description": "A content digest with an explicit algorithm.",
@@ -1929,6 +2471,16 @@
         "type": "object",
         "x-ratatoskr-unknown-policy": "preserve"
       },
+      "GitHubAccountRef": {
+        "description": "Opaque reference to one connected GitHub account; never a credential.",
+        "examples": [
+          "github-account:018f0000-0000-7000-8000-000000000604"
+        ],
+        "maxLength": 51,
+        "pattern": "^github-account:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "title": "GitHubAccountRef",
+        "type": "string"
+      },
       "GitHubRepositoryBinding": {
         "additionalProperties": false,
         "description": "One repository whose signed builds the owner approves for a site.\n\nBoth fields are part of the manifest digest and the approval event. A changed name or id needs\na new owner approval. Absence in a legacy manifest grants no deploy authority.",
@@ -1968,9 +2520,39 @@
         "title": "GitHubRepositoryName",
         "type": "string"
       },
+      "GitHubRepositoryNumericId": {
+        "description": "Stable positive GitHub numeric repository identity.",
+        "examples": [
+          42
+        ],
+        "minimum": 1,
+        "title": "GitHubRepositoryNumericId",
+        "type": "integer"
+      },
+      "GitHubRepositoryUrl": {
+        "description": "Canonical HTTPS GitHub repository URL with exactly an owner and repository path.",
+        "examples": [
+          "https://github.com/owner/repository"
+        ],
+        "maxLength": 220,
+        "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$",
+        "title": "GitHubRepositoryUrl",
+        "type": "string"
+      },
       "GithubAccount": {
         "description": "The GitHub account of the user and the state of its synchronization.",
         "properties": {
+          "account_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value for `account_ref` of a `star` or an `unstar`. It is `null` unless `status` is\n`connected`."
+          },
           "login": {
             "description": "The login at GitHub.",
             "type": [
@@ -2002,6 +2584,7 @@
           }
         },
         "required": [
+          "account_ref",
           "login",
           "missing_permissions",
           "status",
@@ -2281,6 +2864,70 @@
         "required": [
           "items",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "GithubRepositoryPreview": {
+        "description": "A repository at GitHub, before the user acts on it.",
+        "properties": {
+          "account_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account that would give the star. It is there exactly when `available_actions` has `star`."
+          },
+          "available_actions": {
+            "description": "What the user can do with the repository now: `metadata`, `track` and `star`. It never names\n`untrack` or `unstar`.",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryActionCapability"
+            },
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryDescription"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The description at GitHub, as plain text that can contain markup."
+          },
+          "primary_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The main language."
+          },
+          "stargazer_count": {
+            "description": "Stars now.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "target": {
+            "$ref": "#/components/schemas/RepositoryPreviewTarget",
+            "description": "The repository. An action names it with the same three members."
+          }
+        },
+        "required": [
+          "account_ref",
+          "available_actions",
+          "description",
+          "primary_language",
+          "stargazer_count",
+          "target"
         ],
         "type": "object"
       },
@@ -4542,38 +5189,6 @@
         ],
         "type": "object"
       },
-      "RelayedCallback": {
-        "description": "What the owning service gets, once.",
-        "properties": {
-          "code": {
-            "description": "The authorization code. Present exactly once, in this response, and nowhere else.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "error": {
-            "description": "The provider's error, when the user refused.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider": {
-            "description": "Which provider redirected.",
-            "type": "string"
-          },
-          "state": {
-            "description": "The `state` this service issued, so it can match the callback to its own flow.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider",
-          "state"
-        ],
-        "type": "object"
-      },
       "RelocateFile": {
         "additionalProperties": false,
         "description": "`rename` and `move`: give a file a new path. Links to the file are rewritten.",
@@ -4611,6 +5226,658 @@
           "read_state"
         ],
         "type": "object"
+      },
+      "RepositoryActionAggregate": {
+        "description": "Aggregate truth derived from the repository-action components that are there.",
+        "oneOf": [
+          {
+            "const": "succeeded",
+            "description": "Every applicable attempted component reached a positive state.",
+            "type": "string"
+          },
+          {
+            "const": "partial",
+            "description": "Positive and negative component facts both exist.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "No component reached a positive state.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepositoryActionCapability": {
+        "description": "What a caller can ask for a repository.\n\nThe preview and the capability document announce only `metadata`, `track` and `star`, because the\nreleased clients read both as closed lists. A client offers `untrack` and `unstar` from the\n`tracked` and `starred` of the read routes of `ratatoskr-github`.",
+        "oneOf": [
+          {
+            "const": "metadata",
+            "description": "Catalog metadata only.",
+            "type": "string"
+          },
+          {
+            "const": "track",
+            "description": "Catalog metadata plus desired backup tracking.",
+            "type": "string"
+          },
+          {
+            "const": "star",
+            "description": "Provider star plus the catalog and desired backup steps.",
+            "type": "string"
+          },
+          {
+            "const": "untrack",
+            "description": "Undoes `track`: removes the watch of the user. The star at GitHub stays.",
+            "type": "string"
+          },
+          {
+            "const": "unstar",
+            "description": "Undoes `star`: removes the star at GitHub.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepositoryActionFailureReason": {
+        "description": "Safe failure classes for an attempted repository-action component.",
+        "oneOf": [
+          {
+            "const": "dependency_unavailable",
+            "description": "A required internal dependency was unavailable.",
+            "type": "string"
+          },
+          {
+            "const": "provider_unavailable",
+            "description": "GitHub did not complete the provider request.",
+            "type": "string"
+          },
+          {
+            "const": "outcome_unknown",
+            "description": "The provider outcome may exist but no final response was observed.",
+            "type": "string"
+          },
+          {
+            "const": "catalog_persistence_failed",
+            "description": "Catalog could not persist the observed metadata truth.",
+            "type": "string"
+          },
+          {
+            "const": "policy_publication_failed",
+            "description": "The desired backup policy could not be accepted for publication.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepositoryActionIdempotencyKey": {
+        "description": "Bounded opaque identity of one logical repository action.",
+        "examples": [
+          "telegram-github-action.018f0000-0000-7000-8000-000000000606"
+        ],
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._~:@+-]{0,127}$",
+        "title": "RepositoryActionIdempotencyKey",
+        "type": "string"
+      },
+      "RepositoryActionRefusalReason": {
+        "description": "Safe reasons why a repository-action component was refused.",
+        "oneOf": [
+          {
+            "const": "not_authorized",
+            "description": "The authenticated user is not authorized for the target or account.",
+            "type": "string"
+          },
+          {
+            "const": "account_required",
+            "description": "No connected account can perform the requested provider action.",
+            "type": "string"
+          },
+          {
+            "const": "account_selection_required",
+            "description": "More than one account is available and a richer selection flow is required.",
+            "type": "string"
+          },
+          {
+            "const": "scope_missing",
+            "description": "The connected account lacks the required provider scope.",
+            "type": "string"
+          },
+          {
+            "const": "target_changed",
+            "description": "The stable target no longer matches the provider repository.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepositoryActionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "account_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Acting connected account. `star` and `unstar` need it, and every other mode refuses it."
+          },
+          "confirmation_evidence_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmationEvidenceRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque reference proving the caller completed its confirmation flow. Every mode needs it but\n`untrack`, which refuses it."
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/RepositoryActionIdempotencyKey",
+            "description": "Opaque key that gives one logical action a stable request identity."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RepositoryActionCapability",
+            "description": "Requested repository mode."
+          },
+          "target": {
+            "$ref": "#/components/schemas/RepositoryPreviewTarget",
+            "description": "Exact stable target returned by preview."
+          }
+        },
+        "required": [
+          "mode",
+          "target",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "RepositoryActionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "$ref": "#/components/schemas/RepositoryActionAggregate",
+            "description": "Aggregate outcome derived from the component facts that are there."
+          },
+          "desired_backup": {
+            "$ref": "#/components/schemas/RepositoryDesiredBackupOutcome",
+            "description": "Desired-backup component fact."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/RepositoryMetadataOutcome",
+            "description": "Metadata component fact."
+          },
+          "provider_star": {
+            "$ref": "#/components/schemas/RepositoryProviderStarOutcome",
+            "description": "Provider-star component fact."
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryWatchOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Watch component fact. Only the answer to `untrack` has it. In every other answer it is\nabsent, because the released clients refuse an unknown member."
+          }
+        },
+        "required": [
+          "aggregate",
+          "metadata",
+          "provider_star",
+          "desired_backup"
+        ],
+        "type": "object"
+      },
+      "RepositoryActionSkipReason": {
+        "description": "Safe reasons why a repository-action component was not attempted.",
+        "oneOf": [
+          {
+            "const": "not_applicable",
+            "description": "The selected mode does not include this component.",
+            "type": "string"
+          },
+          {
+            "const": "prerequisite_failed",
+            "description": "A prerequisite component did not establish the state required to continue.",
+            "type": "string"
+          },
+          {
+            "const": "still_held",
+            "description": "Only for the desired backup after `untrack` or `unstar`: the user keeps the repository in\nanother way, for example with a star, so the policy stays as it is.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepositoryDescription": {
+        "description": "Bounded repository description supplied as analysis input.",
+        "examples": [
+          "A small repository description."
+        ],
+        "maxLength": 1024,
+        "pattern": "^[^\\x00-\\x1f\\x7f]{1,1024}$",
+        "title": "RepositoryDescription",
+        "type": "string"
+      },
+      "RepositoryDesiredBackupOutcome": {
+        "description": "Truthful outcome of desired-backup-policy handling.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The change of the desired policy was accepted for publication. It never means that a backup\nwas made, or that a backup or a mirror ended.",
+            "properties": {
+              "status": {
+                "const": "accepted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The same desired policy had already been accepted.",
+            "properties": {
+              "status": {
+                "const": "already_applied",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Policy refused the component before accepting desired state.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionRefusalReason",
+                "description": "Safe refusal class."
+              },
+              "status": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The attempted desired-policy component failed.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionFailureReason",
+                "description": "Safe failure class."
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The component was not attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionSkipReason",
+                "description": "Safe skip class."
+              },
+              "status": {
+                "const": "skipped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RepositoryFullName": {
+        "description": "GitHub owner/name alias observed for the repository revision.",
+        "examples": [
+          "owner/repository"
+        ],
+        "maxLength": 201,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$",
+        "title": "RepositoryFullName",
+        "type": "string"
+      },
+      "RepositoryLanguage": {
+        "description": "Bounded primary-language label supplied as analysis input.",
+        "examples": [
+          "Rust"
+        ],
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9+.# -]{0,63}$",
+        "title": "RepositoryLanguage",
+        "type": "string"
+      },
+      "RepositoryMetadataOutcome": {
+        "description": "Truthful outcome of the metadata component.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Metadata was observed and persisted for this action.",
+            "properties": {
+              "status": {
+                "const": "succeeded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The same metadata state had already been applied.",
+            "properties": {
+              "status": {
+                "const": "already_applied",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Policy refused the component before it was attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionRefusalReason",
+                "description": "Safe refusal class."
+              },
+              "status": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The attempted component failed.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionFailureReason",
+                "description": "Safe failure class."
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The component was not attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionSkipReason",
+                "description": "Safe skip class."
+              },
+              "status": {
+                "const": "skipped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RepositoryPreviewRequest": {
+        "additionalProperties": false,
+        "description": "A read-only repository preview request.",
+        "properties": {
+          "repository_url": {
+            "$ref": "#/components/schemas/GitHubRepositoryUrl",
+            "description": "Canonical GitHub repository URL supplied by the caller."
+          }
+        },
+        "required": [
+          "repository_url"
+        ],
+        "type": "object"
+      },
+      "RepositoryPreviewTarget": {
+        "additionalProperties": false,
+        "description": "Stable provider identity and current display alias returned by a preview.",
+        "properties": {
+          "canonical_url": {
+            "$ref": "#/components/schemas/GitHubRepositoryUrl",
+            "description": "Canonical HTTPS GitHub repository URL."
+          },
+          "github_repository_numeric_id": {
+            "$ref": "#/components/schemas/GitHubRepositoryNumericId",
+            "description": "Stable positive GitHub numeric repository identity."
+          },
+          "repository_full_name": {
+            "$ref": "#/components/schemas/RepositoryFullName",
+            "description": "Current GitHub owner/name alias."
+          }
+        },
+        "required": [
+          "github_repository_numeric_id",
+          "repository_full_name",
+          "canonical_url"
+        ],
+        "type": "object"
+      },
+      "RepositoryProviderStarOutcome": {
+        "description": "Truthful outcome of the provider-star component.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "GitHub acknowledged the change: the star is there after `star` and gone after `unstar`.",
+            "properties": {
+              "status": {
+                "const": "succeeded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "GitHub already had the wanted state for the acting account: a star for `star`, none for\n`unstar`.",
+            "properties": {
+              "status": {
+                "const": "already_applied",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Policy refused the component before a provider mutation was attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionRefusalReason",
+                "description": "Safe refusal class."
+              },
+              "status": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The attempted provider component failed.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionFailureReason",
+                "description": "Safe failure class."
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The component was not attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionSkipReason",
+                "description": "Safe skip class."
+              },
+              "status": {
+                "const": "skipped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "RepositoryWatchOutcome": {
+        "description": "Truthful outcome of the watch component, which only `untrack` has.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The watch of the user was removed.",
+            "properties": {
+              "status": {
+                "const": "succeeded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The user had no watch on the repository.",
+            "properties": {
+              "status": {
+                "const": "already_applied",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Policy refused the component before it was attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionRefusalReason",
+                "description": "Safe refusal class."
+              },
+              "status": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The attempted component failed.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionFailureReason",
+                "description": "Safe failure class."
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The component was not attempted.",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/RepositoryActionSkipReason",
+                "description": "Safe skip class."
+              },
+              "status": {
+                "const": "skipped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "RequestRun": {
         "additionalProperties": false,
@@ -5621,6 +6888,13 @@
           "saved_authority": {
             "$ref": "#/components/schemas/SavedAuthority",
             "description": "Must be `explicit_user_capture`; this path never claims provider Saved state."
+          },
+          "text": {
+            "description": "The plain text of the captured post, as the browser of the user showed it: no comments, no\nmarkup and nothing else of the page. At most 65536 bytes of UTF-8, and no control character\nexcept tab, line feed and carriage return. A text of white space only counts as absent.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6361,6 +7635,693 @@
         "title": "UserId",
         "type": "string"
       },
+      "VaultCheck": {
+        "description": "A check of the stored bytes of a snapshot.",
+        "properties": {
+          "failure_code": {
+            "description": "Why it failed, for example `hash_mismatch` or `timed_out`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it ended."
+          },
+          "outcome": {
+            "description": "`passed` or `failed`.",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "The snapshot.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "failure_code",
+          "finished_at",
+          "outcome",
+          "snapshot_id"
+        ],
+        "type": "object"
+      },
+      "VaultCopy": {
+        "description": "The copy of a snapshot in an S3 storage.",
+        "properties": {
+          "copied_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When its last object was there."
+          },
+          "snapshot_id": {
+            "description": "The snapshot.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "verified_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "The oldest time at which one of its objects was last read back and compared."
+          }
+        },
+        "required": [
+          "copied_at",
+          "snapshot_id",
+          "verified_at"
+        ],
+        "type": "object"
+      },
+      "VaultDrill": {
+        "description": "One restore drill: Vault restored a snapshot and compared the result.",
+        "properties": {
+          "drill_id": {
+            "description": "The drill.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "expected_refs": {
+            "description": "The number of refs that the snapshot has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failure_code": {
+            "description": "Why it failed, for example `ref_mismatch` or `disk_full`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it ended. The listing follows this time."
+          },
+          "full_name": {
+            "description": "Owner and name, or `null` when no policy named them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`repository` or `wiki`.",
+            "type": "string"
+          },
+          "lfs_restored": {
+            "description": "Whether the LFS objects came back, or `null` when the snapshot has none.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mirror_id": {
+            "description": "The mirror of the snapshot.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "`passed` or `failed`.",
+            "type": "string"
+          },
+          "restored_refs": {
+            "description": "The number of refs that came back.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "description": "The snapshot. It can be deleted since.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "description": "Where the bytes came from: `local`, or `replica` for the S3 storage.",
+            "type": "string"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it began."
+          }
+        },
+        "required": [
+          "drill_id",
+          "expected_refs",
+          "failure_code",
+          "finished_at",
+          "full_name",
+          "kind",
+          "lfs_restored",
+          "mirror_id",
+          "outcome",
+          "restored_refs",
+          "snapshot_id",
+          "source",
+          "started_at"
+        ],
+        "type": "object"
+      },
+      "VaultDrillPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/VaultDrill"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VaultLastDrill": {
+        "description": "The newest restore drill of a mirror or a snapshot.",
+        "properties": {
+          "drill_id": {
+            "description": "The drill.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "failure_code": {
+            "description": "Why it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it ended."
+          },
+          "outcome": {
+            "description": "`passed` or `failed`.",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "The snapshot that it restored.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drill_id",
+          "failure_code",
+          "finished_at",
+          "outcome",
+          "snapshot_id"
+        ],
+        "type": "object"
+      },
+      "VaultLastSnapshot": {
+        "description": "The newest snapshot of a mirror.",
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it was built."
+          },
+          "includes_lfs": {
+            "description": "Whether it has LFS objects.",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "description": "Its bytes, with the LFS objects and without the manifest.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "description": "The snapshot.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "includes_lfs",
+          "size_bytes",
+          "snapshot_id"
+        ],
+        "type": "object"
+      },
+      "VaultMirror": {
+        "description": "One repository or wiki that Vault keeps for the user.",
+        "properties": {
+          "added_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When Vault first heard of the repository. The listing follows this time."
+          },
+          "failure_code": {
+            "description": "Why the state is `degraded`, a code that starts with `vault.`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "full_name": {
+            "description": "Owner and name, or `null` when no policy named them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`repository` or `wiki`.",
+            "type": "string"
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest check of a snapshot, passed or failed. The snapshot can be deleted since."
+          },
+          "last_copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultCopy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest kept snapshot that is complete in an S3 storage."
+          },
+          "last_drill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultLastDrill"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest restore drill, passed or failed. The snapshot can be deleted since."
+          },
+          "last_fetch_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end of the last fetch that succeeded. It is not the age of the backup."
+          },
+          "last_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultLastSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest kept snapshot, checked or not."
+          },
+          "last_verified_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultVerifiedSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest kept snapshot whose last check passed. Show this one as the age of the backup."
+          },
+          "mirror_id": {
+            "description": "The identity in Vault. It stays when the repository gets another name.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "parent_mirror_id": {
+            "description": "For a wiki, the mirror of its repository.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "policy": {
+            "$ref": "#/components/schemas/VaultPolicy",
+            "description": "What the user wants to be kept."
+          },
+          "repository_id": {
+            "description": "The `id` of the repository below `/v1/gh/repositories`. A wiki has the one of its repository.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_bytes": {
+            "description": "The space of the mirror on the host, without its snapshots.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "The state, for example `cloning`, `healthy`, `degraded` or `paused`. Only `healthy` means that\nthe policy is met.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "added_at",
+          "failure_code",
+          "full_name",
+          "kind",
+          "last_check",
+          "last_copy",
+          "last_drill",
+          "last_fetch_at",
+          "last_snapshot",
+          "last_verified_snapshot",
+          "mirror_id",
+          "parent_mirror_id",
+          "policy",
+          "repository_id",
+          "size_bytes",
+          "state"
+        ],
+        "type": "object"
+      },
+      "VaultMirrorPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/VaultMirror"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VaultOverview": {
+        "description": "The mirrors of the user by state, and the space of Vault.",
+        "properties": {
+          "mirrors": {
+            "description": "The mirrors of the user, with the wikis.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "space": {
+            "$ref": "#/components/schemas/VaultSpace",
+            "description": "The space of all users together, not only of this one."
+          },
+          "states": {
+            "additionalProperties": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "How many of them are in each state. Every state is there, also with 0.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "mirrors",
+          "space",
+          "states"
+        ],
+        "type": "object"
+      },
+      "VaultPin": {
+        "description": "What protects a snapshot from deletion.",
+        "properties": {
+          "pin_id": {
+            "description": "The pin. The command of the operator that releases it takes this identity.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "pinned_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "Since when it protects the snapshot."
+          },
+          "source": {
+            "description": "`operator`, `user` or `replaced_history`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin_id",
+          "pinned_at",
+          "source"
+        ],
+        "type": "object"
+      },
+      "VaultPolicy": {
+        "description": "What the user wants to be kept of a repository.",
+        "properties": {
+          "cadence": {
+            "description": "How often the mirror is fetched, for example `daily`.",
+            "type": "string"
+          },
+          "include_issues": {
+            "description": "Whether the issues are wanted.",
+            "type": "boolean"
+          },
+          "include_releases": {
+            "description": "Whether the releases are wanted.",
+            "type": "boolean"
+          },
+          "include_wiki": {
+            "description": "Whether the wiki is wanted.",
+            "type": "boolean"
+          },
+          "level": {
+            "description": "How much is kept, for example `git_mirror`. `none` when the repository left the policy.",
+            "type": "string"
+          },
+          "pinned": {
+            "description": "Whether the user pinned the repository.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cadence",
+          "include_issues",
+          "include_releases",
+          "include_wiki",
+          "level",
+          "pinned"
+        ],
+        "type": "object"
+      },
+      "VaultSnapshot": {
+        "description": "One kept snapshot of a mirror.",
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it was built. The listing follows this time."
+          },
+          "includes_lfs": {
+            "description": "Whether it has LFS objects.",
+            "type": "boolean"
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its newest check, passed or failed."
+          },
+          "last_copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultCopy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its copy, when it is complete in an S3 storage."
+          },
+          "last_drill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VaultLastDrill"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its newest restore drill, passed or failed."
+          },
+          "pins": {
+            "description": "What protects it from deletion now, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/VaultPin"
+            },
+            "type": "array"
+          },
+          "size_bytes": {
+            "description": "Its bytes, with the LFS objects and without the manifest.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "description": "The snapshot.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "state": {
+            "description": "The state, for example `built` or `restorable`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "includes_lfs",
+          "last_check",
+          "last_copy",
+          "last_drill",
+          "pins",
+          "size_bytes",
+          "snapshot_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "VaultSnapshotPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/VaultSnapshot"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VaultSpace": {
+        "description": "The space that Vault uses for all users together, because they share the budgets.",
+        "properties": {
+          "mirrors": {
+            "$ref": "#/components/schemas/VaultUsage",
+            "description": "The mirrors of all users."
+          },
+          "snapshots": {
+            "$ref": "#/components/schemas/VaultUsage",
+            "description": "The snapshots of all users. Equal bytes count once."
+          }
+        },
+        "required": [
+          "mirrors",
+          "snapshots"
+        ],
+        "type": "object"
+      },
+      "VaultUsage": {
+        "description": "Used and allowed space, for all users together.",
+        "properties": {
+          "budget_bytes": {
+            "description": "The budget, or `null` when none is configured.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "used_bytes": {
+            "description": "The space in use, without the reservations of running work.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "budget_bytes",
+          "used_bytes"
+        ],
+        "type": "object"
+      },
+      "VaultVerifiedSnapshot": {
+        "description": "A snapshot that passed its last check.",
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When it was built."
+          },
+          "includes_lfs": {
+            "description": "Whether it has LFS objects.",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "description": "Its bytes, with the LFS objects and without the manifest.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "description": "The snapshot.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "verified_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When its last check passed."
+          }
+        },
+        "required": [
+          "created_at",
+          "includes_lfs",
+          "size_bytes",
+          "snapshot_id",
+          "verified_at"
+        ],
+        "type": "object"
+      },
       "VaultWritePath": {
         "description": "A path that a write may change: a [`crate::VaultPath`] whose first segment is not\n`.obsidian` in any ASCII case.\n\nNot empty, at most 1024 UTF-8 bytes, segments separated by `/`, no leading or trailing\n`/`, no empty, `.` or `..` segment, no colon or backslash, and no C0 or DEL control\ncharacter. No segment ends in a dot or an ASCII space. These rules keep names portable\nacross the supported vault adapters. A path can never name a file outside the vault. `.obsidian/` is the vault configuration, and\nRatatoskr never writes it; a case-insensitive file system maps `.OBSIDIAN/` to the same\nfolder, so every case is refused. The pattern spells the first segment without\nlook-ahead: any segment, except one that starts with `.o` and continues with exactly\n`bsidian`.\n\nThe path is in Unicode NFC. This contract does not check NFC: the producer normalises\nevery path before it sends one.",
         "examples": [
@@ -6536,6 +8497,263 @@
             "type": "object"
           }
         ]
+      },
+      "XAcquisition": {
+        "description": "How a post came into the archive, and what that proves.",
+        "properties": {
+          "method": {
+            "description": "`official_api` for a bookmark, `browser_extension` or `sent_link` for a captured post.",
+            "type": "string"
+          },
+          "saved_authority": {
+            "description": "`authoritative_platform_state` for a bookmark, `explicit_user_capture` for a captured post. The\nsecond does not say that the post is a bookmark at X.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "saved_authority"
+        ],
+        "type": "object"
+      },
+      "XAvailability": {
+        "description": "The newest observation of a post. It does not say that the post is there now.",
+        "properties": {
+          "observed_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was observed."
+          },
+          "state": {
+            "description": "`available`, or `unknown` for a link that nobody has read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at",
+          "state"
+        ],
+        "type": "object"
+      },
+      "XBookmark": {
+        "description": "What the scans of the bookmark list saw. X does not say when the user saved a bookmark.",
+        "properties": {
+          "first_observed_saved_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When a scan saw the bookmark for the first time."
+          },
+          "last_observed_saved_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When a scan saw it for the last time."
+          },
+          "observed_removed_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a scan saw that the bookmark is gone, or `null` while it is there. The post stays in the\nlisting."
+          }
+        },
+        "required": [
+          "first_observed_saved_at",
+          "last_observed_saved_at",
+          "observed_removed_at"
+        ],
+        "type": "object"
+      },
+      "XListedPost": {
+        "description": "One post in the listing.",
+        "properties": {
+          "acquisition": {
+            "$ref": "#/components/schemas/XAcquisition",
+            "description": "How the post came into the archive."
+          },
+          "author": {
+            "description": "The handle that X or the captured link gave.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "availability": {
+            "$ref": "#/components/schemas/XAvailability",
+            "description": "The newest observation of the post at X."
+          },
+          "bookmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XBookmark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the scans saw of the bookmark, or `null` for a captured post."
+          },
+          "collected_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When the post came into the archive. For a bookmark it is the start of the scan that found it, not\nthe time when the user saved it. The listing follows this time."
+          },
+          "excerpt": {
+            "description": "The first 280 characters of the text, or `null` for a link that nobody has read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media": {
+            "description": "Always empty today, because the service records no media of a post yet.",
+            "items": true,
+            "type": "array"
+          },
+          "permalink": {
+            "description": "The link to the post.",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the author published the post, or `null` when X did not say it to this user."
+          },
+          "source_id": {
+            "description": "The identity of the post, also for the way to its analysis. A post that the user bookmarked and\nalso captured is two entries with two identities.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acquisition",
+          "author",
+          "availability",
+          "bookmark",
+          "collected_at",
+          "excerpt",
+          "media",
+          "permalink",
+          "published_at",
+          "source_id"
+        ],
+        "type": "object"
+      },
+      "XListedPostPage": {
+        "description": "One page of a listing, the first entry first.",
+        "properties": {
+          "items": {
+            "description": "The entries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/XListedPost"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The `cursor` of the next page, or `null` on the last one. It has no meaning for a client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "XPost": {
+        "description": "One post.",
+        "properties": {
+          "acquisition": {
+            "$ref": "#/components/schemas/XAcquisition",
+            "description": "How the post came into the archive."
+          },
+          "author": {
+            "description": "The handle that X or the captured link gave.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "availability": {
+            "$ref": "#/components/schemas/XAvailability",
+            "description": "The newest observation of the post at X."
+          },
+          "bookmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XBookmark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the scans saw of the bookmark, or `null` for a captured post."
+          },
+          "collected_at": {
+            "$ref": "#/components/schemas/WireTimestamp",
+            "description": "When the post came into the archive. For a bookmark it is the start of the scan that found it, not\nthe time when the user saved it. The listing follows this time."
+          },
+          "media": {
+            "description": "Always empty today, because the service records no media of a post yet.",
+            "items": true,
+            "type": "array"
+          },
+          "permalink": {
+            "description": "The link to the post.",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WireTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the author published the post, or `null` when X did not say it to this user."
+          },
+          "source_id": {
+            "description": "The identity of the post, also for the way to its analysis. A post that the user bookmarked and\nalso captured is two entries with two identities.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "text": {
+            "description": "The whole text, as plain text and not as markup, or `null` for a link that nobody has read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "acquisition",
+          "author",
+          "availability",
+          "bookmark",
+          "collected_at",
+          "media",
+          "permalink",
+          "published_at",
+          "source_id",
+          "text"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7235,7 +9453,7 @@
                 }
               }
             },
-            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. An open or a chunk also gets `409` when it contradicts what is stored."
+            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`, or it has ended in another way and would need a new session, with the code `platform.ai_archive.ended`. Both are permanent for this operation, and the operation says how it ended. An open also gets `409` when it contradicts the session that lives."
           },
           "503": {
             "content": {
@@ -7355,7 +9573,7 @@
                 }
               }
             },
-            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. An open or a chunk also gets `409` when it contradicts what is stored."
+            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
           },
           "413": {
             "content": {
@@ -7475,7 +9693,7 @@
                 }
               }
             },
-            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. An open or a chunk also gets `409` when it contradicts what is stored."
+            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
           },
           "502": {
             "content": {
@@ -7575,7 +9793,7 @@
                 }
               }
             },
-            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. An open or a chunk also gets `409` when it contradicts what is stored."
+            "description": "The import was cancelled, with the code `platform.ai_archive.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
           }
         },
         "security": [
@@ -7653,7 +9871,7 @@
     },
     "/v1/captures": {
       "post": {
-        "description": "Accepts the address durably and returns the operation that tracks it. It does NOT return a result: the work happens elsewhere, and `GET /v1/operations/{operation_id}` is where its outcome appears.\n\n`Idempotency-Key` is required, not optional. A capture is a replayable mutation, and a retry without a key is a second operation that looks like the first. Retrying with the same key and the same body returns the ORIGINAL operation; the same key with a different body is refused, because honouring it would silently replace the meaning of a request already sent.\n\nA link to a post of X, Instagram or Threads can go to the service of that provider. Then the operation has a result of the kind `social.post` in place of `content.document`. A client sends only the link; `social` is for the browser extension.\n\nThe address is checked only for a usable scheme and host. Fetching it, following its redirects and bounding what it returns belong to the service that opens the connection, not to this one.",
+        "description": "Accepts the address durably and returns the operation that tracks it. It does NOT return a result: the work happens elsewhere, and `GET /v1/operations/{operation_id}` is where its outcome appears.\n\n`Idempotency-Key` is required, not optional. A capture is a replayable mutation, and a retry without a key is a second operation that looks like the first. Retrying with the same key and the same body returns the ORIGINAL operation for 31 days; the same key with a different body is refused, because honouring it would silently replace the meaning of a request already sent.\n\nA link to a post of X, Instagram or Threads can go to the service of that provider. Then the operation has a result of the kind `social.post` in place of `content.document`. A client sends only the link; `social` is for the browser extension.\n\nThe extension can add the text of the post in `social.text`. A link to a post of Instagram or Threads without a text is saved in the library of its service, but nothing analyses it until the extension sends the same post with its text. The same holds for a link to a post of X that its service could not read. Then the operation ends as `succeeded` with the stage `capture_preserved`.\n\nThe address is checked only for a usable scheme and host. Fetching it, following its redirects and bounding what it returns belong to the service that opens the connection, not to this one.",
         "operationId": "submitCapture",
         "parameters": [
           {
@@ -7695,7 +9913,7 @@
                 }
               }
             },
-            "description": "No `Idempotency-Key`, a body that is not readable, or an address this API will not accept. The `code` in the envelope distinguishes them."
+            "description": "No `Idempotency-Key`, a body that is not readable, an address this API will not accept, or a `social.text` that is too long or holds a control character. The `code` in the envelope distinguishes them."
           },
           "401": {
             "content": {
@@ -7715,7 +9933,7 @@
                 }
               }
             },
-            "description": "The key is in use for a different body, or an earlier attempt with it has not finished."
+            "description": "The key is in use for a different body or on another capture route, or an earlier attempt with it has not finished."
           },
           "429": {
             "content": {
@@ -7763,7 +9981,7 @@
     },
     "/v1/captures/blobs": {
       "post": {
-        "description": "Accepts, durably, a request to extract a document from bytes another service already stored, named by reference rather than carried. It returns the operation that tracks the work and no result: `GET /v1/operations/{operation_id}` is where the outcome appears.\n\nOnly the Telegram bot's session may call this route, and only for bytes the Telegram service owns (`owner_service` must be `ratatoskr-telegram`). The blob must declare between 1 byte and 50 MiB. Platform does not judge whether the media type can be extracted; the extractor reports that on the operation.\n\n`Idempotency-Key` is required, exactly as on `POST /v1/captures`: the same key and body return the ORIGINAL operation, and the same key with a different body is refused. Members of the body other than `blob` are ignored.",
+        "description": "Accepts, durably, a request to extract a document from bytes another service already stored, named by reference rather than carried. It returns the operation that tracks the work and no result: `GET /v1/operations/{operation_id}` is where the outcome appears.\n\nOnly the Telegram bot's session may call this route, and only for bytes the Telegram service owns (`owner_service` must be `ratatoskr-telegram`). The blob must declare between 1 byte and 50 MiB. Platform does not judge whether the media type can be extracted; the extractor reports that on the operation.\n\n`Idempotency-Key` is required, exactly as on `POST /v1/captures`: the same key and body return the ORIGINAL operation for 31 days, and the same key with a different body is refused. Members of the body other than `blob` are ignored.",
         "operationId": "submitBlobCapture",
         "parameters": [
           {
@@ -7835,7 +10053,7 @@
                 }
               }
             },
-            "description": "The key is in use for a different body, or an earlier attempt with it has not finished."
+            "description": "The key is in use for a different body or on another capture route, or an earlier attempt with it has not finished."
           },
           "429": {
             "content": {
@@ -7887,7 +10105,7 @@
         "operationId": "openFileCapture",
         "parameters": [
           {
-            "description": "A client-chosen key of 1 to 255 characters. One key makes one capture.",
+            "description": "A client-chosen key of 1 to 255 characters. One key makes one capture, and is known for 31 days after it.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
@@ -8847,6 +11065,1068 @@
         "summary": "Subscribe to or unsubscribe from a public channel",
         "tags": [
           "channel-digests"
+        ]
+      }
+    },
+    "/v1/chatgpt/conversations": {
+      "get": {
+        "description": "The conversations of the user, newest first.",
+        "operationId": "listChatGptConversations",
+        "parameters": [
+          {
+            "description": "Only the conversations of the project with this `source_id`.",
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptConversationPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such project."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the archived conversations",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/conversations/{source_id}": {
+      "get": {
+        "description": "One conversation, without its messages.",
+        "operationId": "readChatGptConversation",
+        "parameters": [
+          {
+            "description": "The `source_id` of a conversation.",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptConversationDetail"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such conversation."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one conversation",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/conversations/{source_id}/messages": {
+      "get": {
+        "description": "The messages, each after its parent, all branches together. A page ends early when it is full, so only a `next_cursor` of `null` is the end. Each part brings the start of its text. When the message of a cursor has another place now or is gone, the cursor is `400`; read from the start then.",
+        "operationId": "listChatGptMessages",
+        "parameters": [
+          {
+            "description": "The `source_id` of a conversation.",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptMessagePage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such conversation."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the messages of a conversation",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/conversations/{source_id}/messages/{message_id}/parts/{index}": {
+      "get": {
+        "description": "One part with its text in pages. A cursor of a text that changed since is `400`; read from the start then.",
+        "operationId": "readChatGptMessagePart",
+        "parameters": [
+          {
+            "description": "The `source_id` of a conversation.",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The identity of a message.",
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The place of the part.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the answer before, for the next page of a long text.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptMessagePart"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such part of a message."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one part of a message",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/imports": {
+      "get": {
+        "description": "The imports of the user, the archive that arrived last first.",
+        "operationId": "listChatGptImports",
+        "parameters": [
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptImportPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the imports of archives",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/imports/{import_id}": {
+      "get": {
+        "description": "One import and what it found.",
+        "operationId": "readChatGptImport",
+        "parameters": [
+          {
+            "description": "The identity of an import.",
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptImport"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such import."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one import",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/projects": {
+      "get": {
+        "description": "The projects of the user, the newest in the archive first.",
+        "operationId": "listChatGptProjects",
+        "parameters": [
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptProjectPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the archived projects",
+        "tags": [
+          "chatgpt"
+        ]
+      }
+    },
+    "/v1/chatgpt/projects/{source_id}": {
+      "get": {
+        "description": "One project with its instructions in pages.",
+        "operationId": "readChatGptProject",
+        "parameters": [
+          {
+            "description": "The `source_id` of a project.",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the answer before, for the next page of a long text.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatGptProjectDetail"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such project."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one project",
+        "tags": [
+          "chatgpt"
         ]
       }
     },
@@ -11123,6 +14403,274 @@
           }
         ],
         "summary": "List the user's repositories",
+        "tags": [
+          "github"
+        ]
+      }
+    },
+    "/v1/gh/repositories/actions": {
+      "post": {
+        "description": "Applies one `mode` to one repository:\n\n- `metadata` brings it into the catalog.\n- `track` also watches it for the user and asks for its backup.\n- `star` stars it at GitHub and asks for its backup.\n- `untrack` ends the watch of the user. The star at GitHub stays.\n- `unstar` removes the star at GitHub. The watch stays.\n\nOffer `untrack` and `unstar` from `tracked` and `starred` of the read routes, because neither the preview nor the capabilities name them. `target` is the one of the preview, or comes from `github_repository_numeric_id` and `full_name` of a read, with the URL `https://github.com/<full_name>`. `account_ref` comes from the preview or from `GET /v1/gh/account`, for `star` and `unstar` only.\n\nSend every mode but `untrack` only after the user confirmed that repository: `confirmation_evidence_ref` names this confirmation, for example `web-confirmation:<uuid>`. `untrack` changes nothing outside Ratatoskr and refuses the member.\n\nThe idempotency key is the member `idempotency_key` of the body, not a header. The same request with the same key gives the recorded result again, also one whose steps failed, so a new attempt after such a result needs a new key. After a `503`, a `504` or a lost answer, repeat with the same key.\n\nThe answer tells what became of each step. A step has a `reason` only when its `status` is `refused`, `failed` or `skipped`. An `accepted` backup is a change of the wish that was taken: it never says that a backup exists or that one ended. After an undo, `desired_backup` is `skipped` with `still_held` when the user still keeps the repository in another way. `watch` is there only after `untrack`.",
+        "operationId": "actOnGithubRepository",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryActionResult"
+                }
+              }
+            },
+            "description": "What became of each step. This is the answer also when steps were refused or failed, so read `aggregate`."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The body breaks its rules. `star` and `unstar` need `account_ref`, and the other modes refuse it. Every mode needs `confirmation_evidence_ref` but `untrack`, which refuses it."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The `idempotency_key` belongs to another request. A repeat does not help: a new request needs a new key."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The body is larger than Edge relays."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot use its database now, or the same request still runs, with the code `github.action.in_progress`. Try again later with the same key."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time. The action goes on all the same. Repeat the request with the same key: it gives the recorded result, or `503` while the action still runs."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Add, track or star a repository, or undo it",
+        "tags": [
+          "github"
+        ]
+      }
+    },
+    "/v1/gh/repositories/preview": {
+      "post": {
+        "description": "Reads the repository at GitHub and changes nothing. The URL is exactly `https://github.com/<owner>/<repository>`. Show the answer to the user and ask for a confirmation before an action.",
+        "operationId": "previewGithubRepository",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubRepositoryPreview"
+                }
+              }
+            },
+            "description": "The repository."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The body breaks its rules, or the URL is not one of a repository."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "GitHub shows no such repository to the user, or it has another name now."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The body is larger than Edge relays."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller or the GitHub account has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service, its database or GitHub is not there now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Look at a repository before an action",
         "tags": [
           "github"
         ]
@@ -14498,171 +18046,6 @@
         ]
       }
     },
-    "/v1/oauth/relays/{relay_id}": {
-      "post": {
-        "description": "For the service that owns the provider, and for nobody else. Returns the authorization code once and destroys it in the same statement, so a second claim returns nothing and no copy remains.\n\nRequires a SERVICE session whose principal holds the claim capability for that provider, for example `oauth.claim.github`. A person's session is refused as if the relay did not exist. So is an unknown relay, an expired one, one already claimed, and one whose capability the caller does not hold — one answer for all five, because which relays exist and what each needs is not a caller's business.",
-        "operationId": "claimOauthRelay",
-        "parameters": [
-          {
-            "description": "The relay, as named in the command the owning service received.",
-            "in": "path",
-            "name": "relay_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RelayedCallback"
-                }
-              }
-            },
-            "description": "The callback. Its code appears in this response and nowhere else."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "No credential, or one that does not authenticate here."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "No claimable relay of that identity for this caller."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "This caller has spent its request allowance. Retryable: the allowance refills continuously, so waiting is the fix.",
-            "headers": {
-              "Retry-After": {
-                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
-                "schema": {
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "A dependency did not answer in time."
-          }
-        },
-        "security": [
-          {
-            "sessionBearer": []
-          },
-          {
-            "browserSessionCookie": []
-          }
-        ],
-        "summary": "Claim a relayed callback",
-        "tags": [
-          "oauth"
-        ]
-      }
-    },
-    "/v1/oauth/{provider}/callback": {
-      "get": {
-        "description": "The public endpoint a provider redirects a browser back to. It records the callback for the service that owns the provider and sends the browser to this deployment's completion page.\n\nPlatform does not exchange the authorization code, does not validate the `state`, and holds no client secret — all three belong to the owning service, which is the only party that can tell a real callback from a forged one. The code is handed to that service over an authenticated route and appears in no command, no log and no redirect.\n\nUnauthenticated by construction: a browser arriving from a provider carries no credential of ours. The same completion page is returned whether the provider authorized or refused, because the person is finished here either way.",
-        "operationId": "receiveOauthCallback",
-        "parameters": [
-          {
-            "description": "The provider that redirected. A closed vocabulary; anything else is 404.",
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "The opaque value the owning service issued, carried back verbatim.",
-            "in": "query",
-            "name": "state",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "The authorization code, when the user authorized. Exactly one of `code` and `error` must be present.",
-            "in": "query",
-            "name": "code",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "The provider's error code, when the user refused.",
-            "in": "query",
-            "name": "error",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "303": {
-            "description": "Recorded. The browser is sent to the configured completion page."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Neither a `code` nor an `error`, both, or a value outside its bound."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "No such provider."
-          }
-        },
-        "security": [],
-        "summary": "Receive a provider's OAuth redirect",
-        "tags": [
-          "oauth"
-        ]
-      }
-    },
     "/v1/operations": {
       "get": {
         "description": "Answers with your operations, newest accepted first, in pages you size. Filter them by lifecycle `state`, by exact `kind`, or both at once; follow `next_cursor` for the rest. The cursor is opaque: pages cannot shift while you walk them, and passing `null` back means you are done.\n\nRows carry identification and lifecycle facts but not result references, errors or warnings - read those from `GET /v1/operations/{operation_id}`, which stays the place an outcome lives.",
@@ -14873,7 +18256,7 @@
     },
     "/v1/operations/{operation_id}/cancel": {
       "post": {
-        "description": "Records a request to stop one of your operations and delivers it to the service executing the work, which stops cooperatively and reports the outcome like any other progress report. The response carries the operation's CURRENT state, never the requested one: between the request and the confirmation the operation keeps whatever status its work has actually reached.\n\nThe route is idempotent without an `Idempotency-Key`. Cancelling twice queues one stop request, and cancelling an operation that already finished answers with its outcome as plain truth - a `succeeded` capture stays `succeeded`.\n\nUntil an archive is on its way to its importer, Platform ends the import itself: the answer is `200` with the operation `cancelled`, and the upload is gone.\n\nNot every service can stop its work. Offer this only while the operation says `cancellable`; a request for a running operation that does not answers `409`.",
+        "description": "Records a request to stop one of your operations and delivers it to the service executing the work, which stops cooperatively and reports the outcome like any other progress report. The response carries the operation's CURRENT state, never the requested one: between the request and the confirmation the operation keeps whatever status its work has actually reached.\n\nThe route is idempotent without an `Idempotency-Key`. Cancelling twice queues one stop request, and cancelling an operation that already finished answers with its outcome as plain truth - a `succeeded` capture stays `succeeded`.\n\nUntil an archive or a Data Export is on its way to its service, Platform ends the import itself: the answer is `200` with the operation `cancelled`, and the upload is gone.\n\nNot every service can stop its work. Offer this only while the operation says `cancellable`; a request for a running operation that does not answers `409`.",
         "operationId": "cancelOperation",
         "parameters": [
           {
@@ -14896,7 +18279,7 @@
                 }
               }
             },
-            "description": "The operation has ended. Either it had finished before, and the body carries its outcome unchanged, or this request ended the upload of an archive."
+            "description": "The operation has ended. Either it had finished before, and the body carries its outcome unchanged, or this request ended the upload of an archive or of a Data Export."
           },
           "202": {
             "content": {
@@ -17898,6 +21281,732 @@
         ]
       }
     },
+    "/v1/social-exports/{provider}": {
+      "post": {
+        "description": "Accepts the size and the digest of a Data Export that the user downloaded from the provider, and returns the path that takes its bytes.\n\nOffer this only while `GET /v1/capabilities` names `social_exports.instagram` or `social_exports.threads`.\n\nMake the idempotency key from the provider and the digest, for example `instagram:<sha256>`. A page that was closed then goes on when the user chooses the same file again: this route returns the same operation, the open returns the same session, and its status names the chunks that arrived. When the import has ended or was cancelled, use another key.",
+        "operationId": "prepareSocialExport",
+        "parameters": [
+          {
+            "description": "`instagram` or `threads`.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 255 characters. Known for 24 hours.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareArchive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivePrepared"
+                }
+              }
+            },
+            "description": "The metadata is stored. Send the bytes to the returned path."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The metadata or the idempotency key is invalid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a browser session and the session of a phone or of the browser extension send an export."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The provider is unknown."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The idempotency key is in use for other metadata."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The export is larger than 536870912 bytes or than this deployment accepts, with the code `platform.social_export.too_large`. Tell the user to export only the saved posts, as JSON and without media."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This caller has spent its request allowance. Each chunk counts. Retryable after `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service of this provider takes no exports now, or the host has no room, with the code `platform.social_export.storage_full`. Nothing was created, so the same request can succeed later."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Prepare the import of a Data Export",
+        "tags": [
+          "social-exports"
+        ]
+      }
+    },
+    "/v1/social-exports/{provider}/{operation_id}/uploads": {
+      "post": {
+        "description": "Opens a session for the prepared bytes, or returns the one that lives. The media type is `application/zip`, and the size and the digest are those of the preparation.",
+        "operationId": "openSocialExportTransfer",
+        "parameters": [
+          {
+            "description": "`instagram` or `threads`.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operation of the preparation.",
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionOpened"
+                }
+              }
+            },
+            "description": "The session."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The declaration is invalid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a browser session and the session of a phone or of the browser extension send an export."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has no such operation, or the declaration is not the prepared one."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The import was cancelled, with the code `platform.social_export.cancelled`, or it has ended in another way, with the code `platform.social_export.ended`. Both are permanent for this operation and for its idempotency key. An open also gets `409` when it contradicts the session that lives."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This caller has spent its request allowance. Each chunk counts. Retryable after `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The host has no room, with the code `platform.social_export.storage_full`. The operation stays, so the same request can succeed later."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Open the transfer of a Data Export",
+        "tags": [
+          "social-exports"
+        ]
+      }
+    },
+    "/v1/social-exports/{provider}/{operation_id}/uploads/{token}/chunks/{index}": {
+      "put": {
+        "description": "Stores the bytes of one chunk. The same chunk may be sent again.",
+        "operationId": "putSocialExportTransferChunk",
+        "parameters": [
+          {
+            "description": "`instagram` or `threads`.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operation of the preparation.",
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The token of the session.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The position of the chunk, from zero.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadChunkReceipt"
+                }
+              }
+            },
+            "description": "The chunk is stored."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The chunk does not match the declared plan."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a browser session and the session of a phone or of the browser extension send an export."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has no such session, or the provider is unknown."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The import was cancelled, with the code `platform.social_export.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The chunk is larger than 16777216 bytes."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This caller has spent its request allowance. Each chunk counts. Retryable after `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Store one chunk of a Data Export",
+        "tags": [
+          "social-exports"
+        ]
+      }
+    },
+    "/v1/social-exports/{provider}/{operation_id}/uploads/{token}/finalize": {
+      "post": {
+        "description": "Checks the bytes and hands them to the service of the provider. The delivery does not end with the request: a repeat joins it or returns its result. The import itself ends in the operation, whose result names the record at `GET /v1/{provider}/data-exports/{data_export_id}`.",
+        "operationId": "finalizeSocialExportTransfer",
+        "parameters": [
+          {
+            "description": "`instagram` or `threads`.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operation of the preparation.",
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The token of the session.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadFinalizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadCompletionOutcome"
+                }
+              }
+            },
+            "description": "The service has the export, or the bytes do not have the declared digest. The second one ends the session."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Chunks are missing or the request is invalid. The service can also refuse the export with this or another client error. It is relayed unchanged, and the operation has failed then."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a browser session and the session of a phone or of the browser extension send an export."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has no such session, or the provider is unknown."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The import was cancelled, with the code `platform.social_export.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This caller has spent its request allowance. Each chunk counts. Retryable after `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service answered something that Edge cannot relay. Nothing has ended: finalize may be repeated."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The delivery goes on after this request, with the code `platform.social_export.finalize_running`, or the service is not available. Finalize may be repeated."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Finalize the transfer of a Data Export",
+        "tags": [
+          "social-exports"
+        ]
+      }
+    },
+    "/v1/social-exports/{provider}/{operation_id}/uploads/{token}/status": {
+      "get": {
+        "description": "Names the stored chunks, so that a client sends only the missing ones.",
+        "operationId": "readSocialExportTransferStatus",
+        "parameters": [
+          {
+            "description": "`instagram` or `threads`.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operation of the preparation.",
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The token of the session.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatusResponse"
+                }
+              }
+            },
+            "description": "The stored chunks."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a browser session and the session of a phone or of the browser extension send an export."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has no such session, or the provider is unknown."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The import was cancelled, with the code `platform.social_export.cancelled`. Permanent for this operation. A chunk also gets `409` when it contradicts what is stored."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This caller has spent its request allowance. Each chunk counts. Retryable after `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read which chunks of a Data Export arrived",
+        "tags": [
+          "social-exports"
+        ]
+      }
+    },
     "/v1/status": {
       "get": {
         "description": "Projects four sanitized public component groups from cached observations. It performs no request-time dependency probes and is not the operator health surface.",
@@ -18420,6 +22529,887 @@
         "summary": "Read one post",
         "tags": [
           "threads"
+        ]
+      }
+    },
+    "/v1/vault/drills": {
+      "get": {
+        "description": "The restore drills of the user's mirrors, the one that ended last first. A drill stays in the list after its snapshot was deleted.",
+        "operationId": "listVaultDrills",
+        "parameters": [
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultDrillPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the restore drills",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/v1/vault/mirrors": {
+      "get": {
+        "description": "The repositories and wikis that Vault keeps for the user, the one that it heard of last first. A repository that left the policy can stay in the list with the level `none`.",
+        "operationId": "listVaultMirrors",
+        "parameters": [
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultMirrorPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the backed up repositories",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/v1/vault/mirrors/{mirror_id}": {
+      "get": {
+        "description": "One mirror of the user, with its newest snapshot, check, copy and restore drill. A successful fetch is not a backup: `last_verified_snapshot` is the age of the backup.",
+        "operationId": "readVaultMirror",
+        "parameters": [
+          {
+            "description": "The `mirror_id` of a mirror.",
+            "in": "path",
+            "name": "mirror_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultMirror"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such mirror."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one backed up repository",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/v1/vault/mirrors/{mirror_id}/snapshots": {
+      "get": {
+        "description": "The snapshots of one mirror whose bytes Vault keeps, newest first. Failed, quarantined, expired and deleted ones are not in the list.",
+        "operationId": "listVaultSnapshots",
+        "parameters": [
+          {
+            "description": "The `mirror_id` of a mirror.",
+            "in": "path",
+            "name": "mirror_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultSnapshotPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such mirror."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the snapshots of a repository",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/v1/vault/overview": {
+      "get": {
+        "description": "The number of the user's mirrors in each state, and the space of Vault. The space counts the mirrors and snapshots of ALL users, because they share the budgets.",
+        "operationId": "readVaultOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultOverview"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read the state of the backups",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/v1/x/posts": {
+      "get": {
+        "description": "The bookmarked and captured posts, the one that came into the archive last first.",
+        "operationId": "listXPosts",
+        "parameters": [
+          {
+            "description": "Page size from 1 through 100; defaults to 25.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before, with the same filters.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XListedPostPage"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This deployment does not serve the route."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "List the archived posts",
+        "tags": [
+          "x"
+        ]
+      }
+    },
+    "/v1/x/posts/{source_id}": {
+      "get": {
+        "description": "One archived post of the user.",
+        "operationId": "readXPost",
+        "parameters": [
+          {
+            "description": "The `source_id` of a post.",
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XPost"
+                }
+              }
+            },
+            "description": "The answer of the service."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A parameter is unknown, is there twice or breaks its rule, or a cursor is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No credential, or one that does not authenticate here."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The user has no such post."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The caller has spent its allowance.",
+            "headers": {
+              "Retry-After": {
+                "description": "The whole seconds after which the same request passes. Absent when Edge does not know the time.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service gave an answer that Edge cannot relay."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service is not there or cannot read its database now. Try again later."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The service did not answer in time."
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "browserSessionCookie": []
+          }
+        ],
+        "summary": "Read one post",
+        "tags": [
+          "x"
         ]
       }
     }
