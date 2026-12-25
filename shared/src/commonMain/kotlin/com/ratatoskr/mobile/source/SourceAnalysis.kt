@@ -10,6 +10,7 @@ enum class SourceFamily(
     val wireName: String,
 ) {
     Repository("repository"),
+    Social("social"),
 }
 
 data class SourceReference(
@@ -35,8 +36,10 @@ fun sourceAnalysisStore(
             .single()
     }
 
-internal fun <T> SourceResult<T>.single(): SourceResult<SourcePage<T>> =
+internal fun <T> SourceResult<T>.single(): SourceResult<SourcePage<T>> = page { SourcePage(listOf(it)) }
+
+internal fun <P, T> SourceResult<P>.page(convert: (P) -> SourcePage<T>): SourceResult<SourcePage<T>> =
     when (this) {
-        is SourceResult.Success -> SourceResult.Success(SourcePage(listOf(value)))
+        is SourceResult.Success -> SourceResult.Success(convert(value))
         is SourceResult.Failed -> this
     }

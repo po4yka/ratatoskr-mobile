@@ -13,6 +13,11 @@ import com.ratatoskr.mobile.github.GithubRepositorySurface
 import com.ratatoskr.mobile.identity.DeviceSessionManager
 import com.ratatoskr.mobile.identity.analysisAccess
 import com.ratatoskr.mobile.identity.serviceAccess
+import com.ratatoskr.mobile.social.SocialArchive
+import com.ratatoskr.mobile.social.SocialArchiveActions
+import com.ratatoskr.mobile.social.SocialArchiveSurface
+import com.ratatoskr.mobile.social.SocialPostSurface
+import com.ratatoskr.mobile.social.SocialProvider
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -27,13 +32,56 @@ class SourceApplicationGraph(
     private val requests = SourceRequests(client, authorizedRequests)
     private val analysis = sourceAnalysisStore(requests, sessions.analysisAccess(scope), scope)
     val github = GithubCatalog(requests, sessions.serviceAccess(scope, "github"), analysis, scope)
+    val social =
+        SocialProvider.entries.associateWith {
+            SocialArchive(it, requests, sessions.serviceAccess(scope, it.service), analysis, scope)
+        }
 }
+
+/** One way from the start screen into a service. [open] reads it again and gives its route. */
+internal class SourceStart(
+    val label: String,
+    val open: () -> SourceRoute,
+)
+
+/** The services that Platform offers now. */
+@Composable
+internal fun SourceApplicationGraph.starts(): List<SourceStart> =
+    buildList {
+        if (github.access.collectAsState().value == SourceAccess.Available) {
+            add(
+                SourceStart("GitHub") {
+                    github.refresh()
+                    GithubCatalogRoute
+                },
+            )
+        }
+        social.values.forEach { archive ->
+            if (archive.access.collectAsState().value == SourceAccess.Available) {
+                add(
+                    SourceStart(archive.provider.label) {
+                        archive.refresh()
+                        SocialArchiveRoute(archive.provider)
+                    },
+                )
+            }
+        }
+    }
 
 sealed interface SourceRoute : NavKey
 
 data object GithubCatalogRoute : SourceRoute
 
 data class GithubCatalogRepositoryRoute(
+    val id: String,
+) : SourceRoute
+
+data class SocialArchiveRoute(
+    val provider: SocialProvider,
+) : SourceRoute
+
+data class SocialPostRoute(
+    val provider: SocialProvider,
     val id: String,
 ) : SourceRoute
 
@@ -48,6 +96,9 @@ internal fun SourceScreen(
     when (route) {
         GithubCatalogRoute -> GithubCatalogScreen(graph.github, onRoute)
         is GithubCatalogRepositoryRoute -> GithubRepositoryScreen(graph.github, route.id, onRoute, onOpenAnalysis)
+        is SocialArchiveRoute -> SocialArchiveScreen(graph.social.getValue(route.provider), onRoute)
+        is SocialPostRoute ->
+            SocialPostScreen(graph.social.getValue(route.provider), route.id, onRoute, onOpenAnalysis)
     }
 }
 
@@ -105,6 +156,61 @@ private fun GithubRepositoryScreen(
         onBack = { onRoute(GithubCatalogRoute) },
         onRetry = catalog.repository::more,
         onRetryAnalysis = catalog.analysis::more,
+        onOpenAnalysis = onOpenAnalysis,
+    )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun SocialArchiveScreen(
+    archive: SocialArchive,
+    onRoute: (SourceRoute?) -> Unit,
+) {
+    val posts by archive.posts.state.collectAsState()
+    val exports by archive.exports.state.collectAsState()
+    LaunchedEffect(archive) {
+        archive.posts.show(Unit)
+        archive.exports.show(Unit)
+    }
+    SocialArchiveSurface(
+        provider = archive.provider,
+        posts = posts,
+        exports = exports,
+        actions =
+            SocialArchiveActions(
+                onBack = { onRoute(null) },
+                onRefresh = archive::refresh,
+                onMorePosts = archive.posts::more,
+                onMoreExports = archive.exports::more,
+                onOpen = {
+                    archive.openPost(it)
+                    onRoute(SocialPostRoute(archive.provider, it))
+                },
+            ),
+    )
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun SocialPostScreen(
+    archive: SocialArchive,
+    id: String,
+    onRoute: (SourceRoute?) -> Unit,
+    onOpenAnalysis: (String) -> Unit,
+) {
+    val post by archive.post.state.collectAsState()
+    val analysis by archive.analysis.state.collectAsState()
+    LaunchedEffect(archive, id) { archive.post.show(id) }
+    // The state of the record before stays until the new one is open.
+    val shown = if (post.key == id) post else SourceState(id, loading = true)
+    LaunchedEffect(shown.record) { shown.record?.let(archive::showAnalysis) }
+    SocialPostSurface(
+        provider = archive.provider,
+        state = shown,
+        analysis = if (analysis.key?.sourceId == id) analysis else SourceState(loading = true),
+        onBack = { onRoute(SocialArchiveRoute(archive.provider)) },
+        onRetry = archive.post::more,
+        onRetryAnalysis = archive.analysis::more,
         onOpenAnalysis = onOpenAnalysis,
     )
 }

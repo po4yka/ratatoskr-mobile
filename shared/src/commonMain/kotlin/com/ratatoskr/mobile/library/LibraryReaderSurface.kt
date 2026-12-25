@@ -130,7 +130,7 @@ private fun AnalysisSection(analysis: AnalysisPresentation) {
 /** The whole address is always readable, so that the user sees which host the browser opens. */
 @Composable
 @Suppress("ktlint:standard:function-naming")
-private fun SourceAddress(address: String) {
+internal fun SourceAddress(address: String) {
     val browser = LocalUriHandler.current
     var notOpened by remember(address) { mutableStateOf(false) }
     BasicText("${libraryString(MobileStringKey.ReaderSource)}: $address")
