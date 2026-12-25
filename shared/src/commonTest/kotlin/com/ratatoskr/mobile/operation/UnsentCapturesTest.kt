@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.operation
 
 import com.ratatoskr.mobile.capture.CapturePayload
+import com.ratatoskr.mobile.presentation.MobileLocale
 import com.ratatoskr.mobile.queue.MutableQueueClock
 import com.ratatoskr.mobile.queue.NOW
 import com.ratatoskr.mobile.queue.OWNER_A
@@ -54,6 +55,37 @@ class UnsentCapturesTest {
 
                 assertEquals(reason, single.reason(), failure.name)
             }
+        }
+
+    @Test
+    fun a_refused_capture_says_that_it_was_not_saved_and_can_be_shared_again() {
+        assertEquals(
+            "Your server refused it, so it was not saved. You can share it again.",
+            UnsentReason.Refused.text(MobileLocale.English),
+        )
+        assertEquals(
+            "Сервер отказал, поэтому это не сохранено. Можно поделиться ещё раз.",
+            UnsentReason.Refused.text(MobileLocale.Russian),
+        )
+    }
+
+    /** An acceptance that the app cannot read is such an answer, so "not saved" would be a guess. */
+    @Test
+    fun an_answer_that_cannot_be_read_is_not_called_a_refusal() =
+        runTest {
+            val claim =
+                checkNotNull(
+                    queue.run {
+                        enqueue(captureRequest())
+                        claimReady(OWNER_A, 1.minutes)
+                    },
+                )
+            queue.recordFailure(claim.record.localId, claim.token, QueueFailure.InvalidResponse)
+
+            assertEquals(
+                "The app could not read the answer of your server. Check the operations before you share it again.",
+                queue.reason().text(MobileLocale.English),
+            )
         }
 
     @Test

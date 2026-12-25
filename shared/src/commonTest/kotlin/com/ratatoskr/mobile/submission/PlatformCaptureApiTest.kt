@@ -60,10 +60,27 @@ class PlatformCaptureApiTest {
                 PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable),
                 apiResponding(HttpStatusCode.GatewayTimeout).submit(AUTHORIZATION, URL, "key"),
             )
+        }
+
+    @Test
+    fun a_key_that_another_body_has_is_refused_for_good() =
+        runTest {
             assertEquals(
-                PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable),
-                apiResponding(HttpStatusCode.Conflict).submit(AUTHORIZATION, URL, "key"),
+                PlatformCaptureResult.Permanent(CaptureTransportFailure.Validation),
+                apiResponding(HttpStatusCode.Conflict, conflict(retryable = false)).submit(AUTHORIZATION, URL, "key"),
             )
+        }
+
+    @Test
+    fun a_conflict_that_does_not_say_that_it_is_final_is_tried_again() =
+        runTest {
+            listOf(conflict(retryable = true), "{}", "", "<html></html>").forEach { body ->
+                assertEquals(
+                    PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable),
+                    apiResponding(HttpStatusCode.Conflict, body).submit(AUTHORIZATION, URL, "key"),
+                    body,
+                )
+            }
         }
 
     @Test
@@ -105,6 +122,9 @@ class PlatformCaptureApiTest {
                 ),
             now = { NOW },
         )
+
+    private fun conflict(retryable: Boolean) =
+        """{"code":"platform.request.idempotency_conflict","message":"In use.","retryable":$retryable}"""
 
     private companion object {
         const val URL = "https://example.test/article"

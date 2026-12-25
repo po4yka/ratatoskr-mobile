@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.submission
 
 import com.ratatoskr.mobile.api.generated.model.CaptureAccepted
+import com.ratatoskr.mobile.api.generated.model.ErrorEnvelope
 import com.ratatoskr.mobile.api.generated.model.SubmitCapture
 import com.ratatoskr.mobile.identity.Authorization
 import io.ktor.client.HttpClient
@@ -53,9 +54,13 @@ class KtorPlatformCaptureApi(
                     CaptureTransportFailure.RateLimited,
                     response.retryAfter(now()),
                 )
-            HttpStatusCode.Conflict,
-            HttpStatusCode.GatewayTimeout,
-            -> PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
+            HttpStatusCode.Conflict ->
+                if (saysFinal(response.bodyAsText())) {
+                    permanent(CaptureTransportFailure.Validation)
+                } else {
+                    PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
+                }
+            HttpStatusCode.GatewayTimeout -> PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
             else ->
                 if (response.status.value >= 500) {
                     PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
@@ -75,6 +80,14 @@ class KtorPlatformCaptureApi(
         return accepted.validatedOperationId()?.let { PlatformCaptureResult.Accepted(it) }
             ?: permanent(CaptureTransportFailure.InvalidResponse)
     }
+
+    /** An answer that the app cannot read says nothing, so the capture is not given up for it. */
+    private fun saysFinal(body: String): Boolean =
+        try {
+            !json.decodeFromString<ErrorEnvelope>(body).retryable
+        } catch (_: SerializationException) {
+            false
+        }
 
     private fun permanent(failure: CaptureTransportFailure) = PlatformCaptureResult.Permanent(failure)
 

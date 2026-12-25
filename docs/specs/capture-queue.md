@@ -108,7 +108,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/SessionGran
 | `401` after the refresh | `Authentication` |
 | `403` | `Policy` |
 | `429` | `RateLimited`; `Retry-After` counts in seconds, up to 86,400 |
-| `409`, `504` or another `5xx` | `ServerUnavailable` |
+| `409` with `retryable: false`: the key came with another body | `Validation` |
+| any other `409`, `504` or another `5xx` | `ServerUnavailable` |
 | no answer | `Connectivity` |
 | anything else | `InvalidResponse` |
 
