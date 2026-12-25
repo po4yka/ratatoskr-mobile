@@ -37,6 +37,9 @@
 		100000000000000000000096 /* IosNotificationPermissionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000098 /* IosNotificationPermissionAdapter.swift */; };
 		100000000000000000000097 /* IosNotificationPermissionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000098 /* IosNotificationPermissionAdapter.swift */; };
 		10000000000000000000009A /* IosNotificationPermissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000099 /* IosNotificationPermissionTests.swift */; };
+		10000000000000000000009B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000009C /* Assets.xcassets */; };
+		10000000000000000000009D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000009E /* PrivacyInfo.xcprivacy */; };
+		10000000000000000000009F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1000000000000000000000A0 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +69,9 @@
 		100000000000000000000095 /* IosLibraryRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosLibraryRoutingTests.swift; sourceTree = "<group>"; };
 		100000000000000000000098 /* IosNotificationPermissionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNotificationPermissionAdapter.swift; sourceTree = "<group>"; };
 		100000000000000000000099 /* IosNotificationPermissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNotificationPermissionTests.swift; sourceTree = "<group>"; };
+		10000000000000000000009C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		10000000000000000000009E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1000000000000000000000A0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -168,6 +174,8 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000033 /* App */,
+				10000000000000000000009C /* Assets.xcassets */,
+				10000000000000000000009E /* PrivacyInfo.xcprivacy */,
 			);
 			path = Ratatoskr;
 			sourceTree = "<group>";
@@ -218,6 +226,7 @@
 				100000000000000000000017 /* ShareExtensionParser.swift */,
 				100000000000000000000019 /* ShareViewController.swift */,
 				10000000000000000000001A /* Info.plist */,
+				1000000000000000000000A0 /* PrivacyInfo.xcprivacy */,
 			);
 			path = RatatoskrShare;
 			sourceTree = "<group>";
@@ -390,6 +399,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10000000000000000000009B /* Assets.xcassets in Resources */,
+				10000000000000000000009D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -411,6 +422,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10000000000000000000009F /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -564,7 +576,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -593,7 +605,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ARCHS = arm64;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
