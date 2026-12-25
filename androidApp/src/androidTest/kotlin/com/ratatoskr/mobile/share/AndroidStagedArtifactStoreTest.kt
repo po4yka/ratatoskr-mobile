@@ -68,7 +68,9 @@ class AndroidStagedArtifactStoreTest {
     fun the_signature_must_lie_in_the_first_1024_bytes() {
         val candidate = AndroidFileCandidate(uri, "application/pdf")
 
-        assertTrue(store(ByteArray(1019) { 32 } + PDF, "application/pdf", "x.pdf").stage(candidate) is AndroidStagingResult.Staged)
+        val inside = store(ByteArray(1019) { 32 } + PDF, "application/pdf", "x.pdf")
+        assertTrue(inside.stage(candidate) is AndroidStagingResult.Staged)
+        assertTrue(inside.deleteUnreferenced("artifact-1"))
         assertEquals(
             AndroidStagingResult.Rejected(AndroidStagingFailure.TypeMismatch),
             store(ByteArray(1020) { 32 } + PDF, "application/pdf", "x.pdf").stage(candidate),
