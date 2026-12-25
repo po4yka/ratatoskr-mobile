@@ -11,6 +11,8 @@ enum class SourceFamily(
 ) {
     Repository("repository"),
     Social("social"),
+    Conversation("ai_archive_conversation"),
+    Project("ai_archive_project"),
 }
 
 data class SourceReference(
