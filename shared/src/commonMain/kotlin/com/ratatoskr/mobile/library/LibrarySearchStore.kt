@@ -7,7 +7,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 sealed interface LibrarySearchState {
     val query: String
@@ -53,6 +56,10 @@ sealed interface LibrarySearchState {
     ) : LibrarySearchState
 }
 
+/**
+ * The search and its results. Answers come on other threads than the questions, so an answer is compared with
+ * the last question in the same step that shows it.
+ */
 class LibrarySearchStore(
     private val repository: LibraryRepository,
     private val access: StateFlow<LibraryAccess>,
@@ -61,7 +68,8 @@ class LibrarySearchStore(
 ) {
     private val mutableState = MutableStateFlow<LibrarySearchState>(LibrarySearchState.Idle())
     val state: StateFlow<LibrarySearchState> = mutableState.asStateFlow()
-    private var generation = 0L
+
+    @Volatile private var generation = 0
 
     fun updateQuery(value: String) {
         generation += 1
@@ -100,39 +108,40 @@ class LibrarySearchStore(
     }
 
     fun loadMore() {
+        val requestGeneration = generation
         val current = mutableState.value as? LibrarySearchState.Content ?: return
         if (!current.hasMore || current.loadingMore) return
-        val requestGeneration = generation
         val expectedOffset = current.items.size
-        mutableState.value = current.copy(loadingMore = true, nextPageRetryable = false)
+        if (!mutableState.compareAndSet(current, current.copy(loadingMore = true, nextPageRetryable = false))) return loadMore()
         scope.launch {
             val result = repository.search(current.query, PAGE_SIZE, expectedOffset)
-            if (generation != requestGeneration) return@launch
-            val active = mutableState.value as? LibrarySearchState.Content ?: return@launch
-            if (active.query != current.query || active.items.size != expectedOffset) return@launch
-            mutableState.value =
-                when (result) {
-                    is LibraryRepositoryResult.Success ->
-                        if (result.value.offset == expectedOffset && result.value.limit == PAGE_SIZE) {
-                            active.copy(
-                                items = active.items + result.value.items.map(::searchPresentation),
-                                hasMore = result.value.hasMore,
-                                loadingMore = false,
-                            )
-                        } else {
+            val shown =
+                mutableState.updateAndGet { active ->
+                    if (generation != requestGeneration || active !is LibrarySearchState.Content) return@updateAndGet active
+                    when (result) {
+                        is LibraryRepositoryResult.Success ->
+                            if (result.value.offset == expectedOffset && result.value.limit == PAGE_SIZE) {
+                                active.copy(
+                                    items = active.items + result.value.items.map(::searchPresentation),
+                                    hasMore = result.value.hasMore,
+                                    loadingMore = false,
+                                )
+                            } else {
+                                active.copy(loadingMore = false, nextPageRetryable = false)
+                            }
+                        LibraryRepositoryResult.Unauthorized -> LibrarySearchState.RePairingRequired(current.query)
+                        LibraryRepositoryResult.NotFoundOrNotOwned,
+                        is LibraryRepositoryResult.Refused,
+                        ->
                             active.copy(loadingMore = false, nextPageRetryable = false)
-                        }
-                    LibraryRepositoryResult.Unauthorized -> LibrarySearchState.RePairingRequired(current.query)
-                    LibraryRepositoryResult.NotFoundOrNotOwned,
-                    is LibraryRepositoryResult.Refused,
-                    ->
-                        active.copy(loadingMore = false, nextPageRetryable = false)
-                    is LibraryRepositoryResult.Unavailable ->
-                        active.copy(loadingMore = false, nextPageRetryable = result.retryable)
+                        is LibraryRepositoryResult.Unavailable ->
+                            active.copy(loadingMore = false, nextPageRetryable = result.retryable)
+                    }
                 }
+            if (generation != requestGeneration) return@launch
             diagnostics.record(
                 MobileDiagnosticEvent.SearchCompleted,
-                when (mutableState.value) {
+                when (shown) {
                     is LibrarySearchState.Content,
                     is LibrarySearchState.Empty,
                     -> MobileDiagnosticOutcome.Succeeded
@@ -148,8 +157,8 @@ class LibrarySearchStore(
         mutableState.value = LibrarySearchState.Loading(query)
         scope.launch {
             val result = repository.search(query, PAGE_SIZE, 0)
-            if (generation != requestGeneration) return@launch
-            mutableState.value =
+            mutableState.update { current ->
+                if (generation != requestGeneration) return@update current
                 when (result) {
                     is LibraryRepositoryResult.Success -> {
                         val page = result.value
@@ -171,6 +180,7 @@ class LibrarySearchStore(
                     is LibraryRepositoryResult.Unavailable ->
                         if (result.retryable) LibrarySearchState.Offline(query) else LibrarySearchState.Unavailable(query)
                 }
+            }
         }
     }
 

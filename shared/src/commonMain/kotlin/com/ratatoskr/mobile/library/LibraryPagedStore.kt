@@ -4,7 +4,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /** Why a live library screen has nothing to show. */
 enum class LibraryUnavailability {
@@ -39,7 +41,10 @@ sealed interface LibraryPagedState<out T> {
     ) : LibraryPagedState<T>
 }
 
-/** One live list of the library that is read page by page. */
+/**
+ * One live list of the library that is read page by page. Answers come on other threads than the questions, so
+ * an answer is compared with the last question in the same step that shows it.
+ */
 class LibraryPagedStore<T>(
     private val access: StateFlow<LibraryAccess>,
     private val scope: CoroutineScope,
@@ -48,39 +53,42 @@ class LibraryPagedStore<T>(
     private val mutableState = MutableStateFlow<LibraryPagedState<T>>(LibraryPagedState.Idle)
     val state: StateFlow<LibraryPagedState<T>> = mutableState.asStateFlow()
 
-    private var generation = 0
+    @Volatile private var generation = 0
 
     /** Reads the list from its start. Rows that are already shown stay until the answer replaces them. */
     fun refresh() {
         generation += 1
+        val requested = generation
         val unavailability = access.value.unavailability()
         if (unavailability != null) {
             mutableState.value = LibraryPagedState.Unavailable(unavailability)
             return
         }
-        if (mutableState.value !is LibraryPagedState.Content) mutableState.value = LibraryPagedState.Loading
-        val requested = generation
+        mutableState.update { current ->
+            if (requested != generation || current is LibraryPagedState.Content) current else LibraryPagedState.Loading
+        }
         scope.launch {
             val result = load(0)
-            if (requested != generation) return@launch
-            mutableState.value =
-                when (result) {
-                    is LibraryRepositoryResult.Success ->
+            mutableState.update { current ->
+                when {
+                    requested != generation -> current
+                    result is LibraryRepositoryResult.Success ->
                         LibraryPagedState.Content(result.value.title, result.value.items, result.value.hasMore)
                     else -> LibraryPagedState.Unavailable(result.unavailability())
                 }
+            }
         }
     }
 
     fun loadMore() {
+        val requested = generation
         val shown = mutableState.value as? LibraryPagedState.Content ?: return
         if (!shown.hasMore || shown.loadingMore) return
-        mutableState.value = shown.copy(loadingMore = true, nextPageFailed = false)
-        val requested = generation
+        if (!mutableState.compareAndSet(shown, shown.copy(loadingMore = true, nextPageFailed = false))) return loadMore()
         scope.launch {
             val result = load(shown.items.size)
-            if (requested != generation) return@launch
-            mutableState.value =
+            mutableState.update { current ->
+                if (requested != generation || current !is LibraryPagedState.Content) return@update current
                 when (result) {
                     is LibraryRepositoryResult.Success ->
                         shown.copy(
@@ -93,6 +101,7 @@ class LibraryPagedStore<T>(
                         LibraryPagedState.Unavailable(LibraryUnavailability.RePairingRequired)
                     else -> shown.copy(nextPageFailed = true)
                 }
+            }
         }
     }
 

@@ -7,8 +7,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlin.concurrent.Volatile
 
 data class AnalysisPresentation(
     val analysisId: String,
@@ -50,7 +52,10 @@ sealed interface LibraryReaderState {
     ) : LibraryReaderState
 }
 
-/** One analysis with its document, and what the user keeps about it. */
+/**
+ * One analysis with its document, and what the user keeps about it. Answers come on other threads than the
+ * questions, so an answer is compared with the open analysis in the same step that shows it.
+ */
 class LibraryReaderStore(
     private val requests: LibraryContentRequests,
     private val repository: LibraryRepository,
@@ -61,48 +66,46 @@ class LibraryReaderStore(
     private val mutableState = MutableStateFlow<LibraryReaderState>(LibraryReaderState.Idle)
     val state: StateFlow<LibraryReaderState> = mutableState.asStateFlow()
 
-    private var generation = 0
-    private var entries = emptyList<JsonObject>()
-    private var nextOffset: Long? = null
+    @Volatile private var opened = OpenedDocument()
 
     fun load(analysisId: String) {
-        generation += 1
-        entries = emptyList()
-        nextOffset = 0
+        val asked = OpenedDocument()
+        opened = asked
         val unavailability = access.value.unavailability()
         if (unavailability != null) {
             mutableState.value = LibraryReaderState.Unavailable(unavailability)
             return
         }
         mutableState.value = LibraryReaderState.Loading
-        val requested = generation
         scope.launch {
             val result = requests.call { analysis(it, analysisId) }
-            if (requested != generation) return@launch
-            if (result is LibraryRepositoryResult.Success) {
-                mutableState.value =
-                    LibraryReaderState.Content(
-                        analysis = result.value.presentation(),
-                        document = ReaderDocument(),
-                        canReplaceReadState =
-                            (access.value as? LibraryAccess.Available)?.canReplaceReadState == true,
-                    )
-                loadDocumentPage(analysisId, requested)
-            } else {
-                mutableState.value = LibraryReaderState.Unavailable(result.unavailability())
+            mutableState.update { current ->
+                when {
+                    asked !== opened -> current
+                    result is LibraryRepositoryResult.Success ->
+                        LibraryReaderState.Content(
+                            analysis = result.value.presentation(),
+                            document = ReaderDocument(),
+                            canReplaceReadState =
+                                (access.value as? LibraryAccess.Available)?.canReplaceReadState == true,
+                        )
+                    else -> LibraryReaderState.Unavailable(result.unavailability())
+                }
             }
+            if (asked === opened && result is LibraryRepositoryResult.Success) loadDocumentPage(analysisId, asked)
         }
     }
 
     /** Reads the next part of the document, or the same part again after the network failed. */
     fun loadMoreDocument() {
+        val asked = opened
         val shown = mutableState.value as? LibraryReaderState.Content ?: return
         val phase = shown.document.phase
-        val wanted = phase == ReaderDocumentPhase.Offline || (phase == ReaderDocumentPhase.Ready && nextOffset != null)
+        val wanted = phase == ReaderDocumentPhase.Offline || (phase == ReaderDocumentPhase.Ready && shown.document.hasMore)
         if (!wanted) return
-        mutableState.value = shown.copy(document = shown.document.copy(phase = ReaderDocumentPhase.Loading))
-        val requested = generation
-        scope.launch { loadDocumentPage(shown.analysis.analysisId, requested) }
+        val loading = shown.copy(document = shown.document.copy(phase = ReaderDocumentPhase.Loading))
+        if (!mutableState.compareAndSet(shown, loading)) return loadMoreDocument()
+        scope.launch { loadDocumentPage(shown.analysis.analysisId, asked) }
     }
 
     fun replaceFavorite(favorite: Boolean) =
@@ -129,10 +132,10 @@ class LibraryReaderStore(
 
     /** Creates the tag and adds it. When only the second step fails, the tag stays in the list of tags. */
     fun createTag(name: String) {
-        val shown = mutableState.value as? LibraryReaderState.Content ?: return
+        val asked = opened
         val valid = tagName(name)
         if (valid == null) {
-            mutableState.value = shown.copy(error = LibraryMutationError.InvalidName)
+            updateContent(asked) { it.copy(error = LibraryMutationError.InvalidName) }
             return
         }
         change<LibraryTag>(
@@ -152,34 +155,30 @@ class LibraryReaderStore(
 
     /** Removes what the ended session read. A reader that was never opened stays idle. */
     fun endSession() {
-        generation += 1
-        entries = emptyList()
-        nextOffset = null
+        opened = OpenedDocument()
         if (mutableState.value == LibraryReaderState.Idle) return
         mutableState.value = LibraryReaderState.Unavailable(LibraryUnavailability.RePairingRequired)
     }
 
     private suspend fun loadDocumentPage(
         analysisId: String,
-        requested: Int,
+        asked: OpenedDocument,
     ) {
-        val offset = nextOffset ?: return
+        val offset = asked.nextOffset ?: return
         val result = requests.call { document(it, analysisId, offset) }
-        if (requested != generation) return
         val phase =
             when (result) {
                 is LibraryRepositoryResult.Success -> {
-                    entries = entries + result.value.entries
-                    nextOffset = result.value.nextOffset
+                    asked.entries += result.value.entries
+                    asked.nextOffset = result.value.nextOffset
                     ReaderDocumentPhase.Ready
                 }
                 is LibraryRepositoryResult.Unavailable ->
                     if (result.retryable) ReaderDocumentPhase.Offline else ReaderDocumentPhase.Failed
                 else -> ReaderDocumentPhase.Failed
             }
-        updateContent {
-            it.copy(document = ReaderDocument(documentBlocks(entries), hasMore = nextOffset != null, phase))
-        }
+        val document = ReaderDocument(documentBlocks(asked.entries), hasMore = asked.nextOffset != null, phase)
+        updateContent(asked) { it.copy(document = document) }
     }
 
     /** One change at a time. The screen shows the new value only after Platform confirmed it. */
@@ -187,14 +186,13 @@ class LibraryReaderStore(
         request: suspend (analysisId: String) -> LibraryRepositoryResult<T>,
         confirmed: AnalysisPresentation.(T) -> AnalysisPresentation,
     ) {
+        val asked = opened
         val shown = mutableState.value as? LibraryReaderState.Content ?: return
         if (shown.changing) return
-        mutableState.value = shown.copy(changing = true, error = null)
-        val requested = generation
+        if (!mutableState.compareAndSet(shown, shown.copy(changing = true, error = null))) return change(request, confirmed)
         scope.launch {
             val result = request(shown.analysis.analysisId)
-            if (requested != generation) return@launch
-            updateContent {
+            updateContent(asked) {
                 it.copy(
                     analysis =
                         if (result is LibraryRepositoryResult.Success) it.analysis.confirmed(result.value) else it.analysis,
@@ -205,9 +203,17 @@ class LibraryReaderStore(
         }
     }
 
-    private fun updateContent(update: (LibraryReaderState.Content) -> LibraryReaderState.Content) {
-        val shown = mutableState.value as? LibraryReaderState.Content ?: return
-        mutableState.value = update(shown)
+    private fun updateContent(
+        asked: OpenedDocument,
+        change: (LibraryReaderState.Content) -> LibraryReaderState.Content,
+    ) = mutableState.update { current ->
+        if (asked === opened && current is LibraryReaderState.Content) change(current) else current
+    }
+
+    /** What was read of the document since the analysis opened. An answer for an earlier one changes only that one. */
+    private class OpenedDocument {
+        var entries = emptyList<JsonObject>()
+        var nextOffset: Long? = 0
     }
 }
 
