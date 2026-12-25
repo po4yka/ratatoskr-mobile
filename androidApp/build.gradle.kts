@@ -4,6 +4,10 @@ plugins {
 
 val ratatoskrLinkHost = providers.gradleProperty("ratatoskr.linkHost").orElse("links.ratatoskr.test")
 
+// A release names its version. Every other build keeps the version of the convention plugin.
+val releaseVersionName = providers.gradleProperty("ratatoskr.versionName")
+val releaseVersionCode = providers.gradleProperty("ratatoskr.versionCode").map(String::toInt)
+
 android {
     namespace = "com.ratatoskr.mobile"
 
@@ -13,6 +17,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ratatoskr.mobile"
+        releaseVersionName.orNull?.let { versionName = it }
+        releaseVersionCode.orNull?.let { versionCode = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["ratatoskrLinkHost"] = ratatoskrLinkHost.get()
         buildConfigField("String", "RATATOSKR_LINK_HOST", "\"${ratatoskrLinkHost.get()}\"")

@@ -43,7 +43,8 @@ Tests: `tooling/tests/contract_drift_test.sh`, `tooling/tests/blob_transfer_cont
 
 ## CI gate
 
-The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no private capture.
+The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no private capture. Release builds have
+their own workflows; see `mobile-release-builds.md`.
 
 | Area | What runs |
 |---|---|

@@ -41,6 +41,7 @@ required_commands=(
     './tooling/tests/platform_library_contract_test.sh'
     './tooling/tests/app_link_shell_test.sh'
     './tooling/tests/privacy_source_gate_test.sh'
+    './tooling/tests/release_build_test.sh'
     './tooling/tests/instrumentation_failures_test.sh'
     ':androidApp:assembleDebug'
     ':shared:connectedAndroidDeviceTest'
