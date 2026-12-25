@@ -33,7 +33,7 @@ fun GithubDetailSurface(
         GithubAction("Back", onClick = onBack)
         when (state) {
             GithubDetailState.Idle -> BasicText("No repository is open")
-            GithubDetailState.Loading -> BasicText("Loading live repository preview…")
+            is GithubDetailState.Loading -> BasicText("Loading live repository preview…")
             GithubDetailState.RePairingRequired -> BasicText("Pair this device again")
             is GithubDetailState.Failed -> {
                 BasicText(

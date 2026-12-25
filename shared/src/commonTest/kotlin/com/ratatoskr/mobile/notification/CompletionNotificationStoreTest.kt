@@ -1,5 +1,6 @@
 package com.ratatoskr.mobile.notification
 
+import com.ratatoskr.mobile.diagnostics.MobileDiagnostics
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -99,10 +100,40 @@ class CompletionNotificationStoreTest {
             assertEquals(listOf("fixture-handle"), fixture.subscriptions.unsubscribed)
         }
 
+    @Test
+    fun a_subscription_that_comes_after_the_session_ended_is_given_back() =
+        runTest {
+            lateinit var store: CompletionNotificationStore
+            var ends = false
+            val fixture =
+                fixture(
+                    scope = this,
+                    availability = CompletionSubscriptionAvailability.Available,
+                    permission = NativeNotificationPermissionState.Granted,
+                    diagnostics =
+                        MobileDiagnostics {
+                            // The session ends right after the screen says that the subscription is under way.
+                            if (!ends && store.state.value.effective == CompletionNotificationEffectiveState.Enabling) {
+                                ends = true
+                                store.updatePaired(false)
+                            }
+                        },
+                )
+            store = fixture.store
+
+            store.enable()
+            advanceUntilIdle()
+
+            assertEquals(listOf("fixture-handle"), fixture.subscriptions.unsubscribed)
+            assertFalse(store.state.value.subscriptionHandlePresent)
+            assertEquals(CompletionNotificationEffectiveState.Unpaired, store.state.value.effective)
+        }
+
     private fun fixture(
         scope: kotlinx.coroutines.CoroutineScope,
         availability: CompletionSubscriptionAvailability,
         permission: NativeNotificationPermissionState = NativeNotificationPermissionState.NotDetermined,
+        diagnostics: MobileDiagnostics = MobileDiagnostics(),
     ): Fixture {
         val native = FakeNativePermission(permission)
         val subscriptions = FakeSubscriptions()
@@ -114,6 +145,7 @@ class CompletionNotificationStoreTest {
                 native = native,
                 subscriptions = subscriptions,
                 scope = scope,
+                diagnostics = diagnostics,
             )
         return Fixture(store, native, subscriptions)
     }

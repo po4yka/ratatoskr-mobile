@@ -21,6 +21,8 @@ offers GitHub support. A repository link opens it. The list of the repositories 
   to re-pairing.
 - `429`, `503`, `504` and a missing answer count as temporary, other failures do not. The screen has no retry
   button for either: the user opens the repository again.
+- When another repository opens, a late answer for the one before is dropped, and so is an answer that comes after the
+  access ended.
 - The detail shows the name, the canonical address, the star count, and the description, language and connected
   account when present. The account is an opaque reference.
 - The answer must fit the pinned contract, or the screen says that Platform returned an invalid response and
@@ -33,6 +35,7 @@ offers GitHub support. A repository link opens it. The list of the repositories 
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubContractCodecTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/PlatformGithubApiTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubLateAnswerTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubDetailUiTest.kt`,
 `tooling/tests/github_contract_fixture_test.sh`.
 
@@ -60,7 +63,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubConfirmat
 - When no answer arrives, the outcome is unknown. The user can retry, and the retry sends the same request with
   the same key. When the context has changed, the retry is no longer offered.
 - The answer of an action that was sent is shown also after a session refresh, and when GitHub is not available any more
-  when it comes. The screen then offers no action. Only the end of the pairing drops the answer.
+  when it comes. The screen then offers no action. The end of the pairing drops the answer, and
+  so does a newer action: an earlier answer never ends the action that runs now.
 
 ## Outcome
 

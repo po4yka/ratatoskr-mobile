@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 fun interface CurrentCaptureOwner {
@@ -77,9 +78,7 @@ class ShareStagingStore(
     private val submissionAccessJob =
         scope.launch {
             submissionAccess.collectLatest { access ->
-                if (mutableState.value is ShareStagingState.Ready) {
-                    mutableState.value = initialIntake.readyState(access)
-                }
+                mutableState.update { if (it is ShareStagingState.Ready) initialIntake.readyState(access) else it }
             }
         }
 

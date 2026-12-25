@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface DeviceIdentityUiState {
@@ -82,23 +83,11 @@ class DeviceIdentityStore(
     fun dispatch(action: DeviceIdentityAction) {
         when (action) {
             is DeviceIdentityAction.OriginChanged ->
-                pairingForm.value =
-                    pairingForm.value.copy(
-                        origin = action.value,
-                        error = null,
-                    )
+                pairingForm.update { it.copy(origin = action.value, error = null) }
             is DeviceIdentityAction.CodeChanged ->
-                pairingForm.value =
-                    pairingForm.value.copy(
-                        code = action.value,
-                        error = null,
-                    )
+                pairingForm.update { it.copy(code = action.value, error = null) }
             is DeviceIdentityAction.DisplayNameChanged ->
-                pairingForm.value =
-                    pairingForm.value.copy(
-                        displayName = action.value,
-                        error = null,
-                    )
+                pairingForm.update { it.copy(displayName = action.value, error = null) }
             DeviceIdentityAction.SubmitPairing -> submitPairing()
             DeviceIdentityAction.RetryAuthorization -> scope.launch { manager.refreshSession() }
             DeviceIdentityAction.RefreshCapabilities -> scope.launch { manager.refreshCapabilities() }
@@ -117,7 +106,7 @@ class DeviceIdentityStore(
                     displayName = submitted.displayName.ifBlank { null },
                 )
             if (result is IdentityResult.Failure) {
-                pairingForm.value = pairingForm.value.copy(error = result.error)
+                pairingForm.update { it.copy(error = result.error) }
             }
         }
     }

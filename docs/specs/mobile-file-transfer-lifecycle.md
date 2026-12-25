@@ -87,6 +87,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/transfer/FileCaptureUp
   existing file stays. Unfinished content is never removed to make room.
 - The Local storage screen shows the number of files, and the total, queued, uploading and
   reclaimable bytes with both limits. No file name or content reaches diagnostics.
+- A cleanup that ends late changes the numbers only. The question to erase the local data, and the outcome of the
+  erasure, stay on the screen.
 - The copy of an accepted file is deleted at once. Cleanup runs when the user asks for it on that screen:
 
 | File | Removed |

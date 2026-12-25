@@ -82,7 +82,7 @@ class GithubDetailUiTest {
         compose.onNodeWithText("GitHub repository preview is unavailable").assertIsDisplayed()
         compose.runOnIdle { detail = GithubDetailState.RePairingRequired }
         compose.onNodeWithText("Pair this device again").assertIsDisplayed()
-        compose.runOnIdle { detail = GithubDetailState.Loading }
+        compose.runOnIdle { detail = GithubDetailState.Loading("https://github.com/owner/repository") }
         compose.onNodeWithText("Loading live repository preview…").assertIsDisplayed()
         compose.runOnIdle { detail = GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, false) }
         compose.onNodeWithText("Platform returned an invalid GitHub response").assertIsDisplayed()

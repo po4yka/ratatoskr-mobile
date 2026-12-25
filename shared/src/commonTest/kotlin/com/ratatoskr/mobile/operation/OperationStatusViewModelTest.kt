@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.operation
 
 import app.cash.turbine.test
+import com.ratatoskr.mobile.ImmediateDispatcher
 import com.ratatoskr.mobile.api.generated.model.ErrorEnvelope
 import com.ratatoskr.mobile.api.generated.model.OperationList
 import com.ratatoskr.mobile.api.generated.model.OperationResultRef
@@ -8,8 +9,10 @@ import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.api.generated.model.OperationSummary
 import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.api.generated.model.WarningEnvelope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -286,6 +289,44 @@ class OperationStatusViewModelTest {
 
             assertEquals(0, repository.cancelCount)
             store.setVisible(false)
+        }
+
+    @Test
+    fun a_status_does_not_come_back_after_the_session_ends_meanwhile() =
+        runTest {
+            val running = snapshot(OperationStatus.RUNNING, 1).copy(cancellable = true)
+            val refusal = CompletableDeferred<OperationRepositoryResult<OperationCancelOutcome>>()
+            val nextRead = CompletableDeferred<Unit>()
+            val delays = mutableListOf(nextRead, CompletableDeferred())
+            // The refused request to stop answers while the store reads the next status.
+            val warnings =
+                object : AbstractList<WarningEnvelope>() {
+                    override val size: Int
+                        get() {
+                            refusal.complete(OperationRepositoryResult.Unauthorized)
+                            return 0
+                        }
+
+                    override fun get(index: Int) = error("empty")
+                }
+            val reads = mutableListOf(running, running.copy(warnings = warnings))
+            val repository =
+                object : OperationStatusRepository {
+                    override suspend fun list(cursor: String?) = error("not used")
+
+                    override suspend fun read(operationId: String) = OperationRepositoryResult.Success(reads.removeAt(0))
+
+                    override suspend fun cancel(operationId: String) = refusal.await()
+                }
+            val store =
+                OperationDetailStore(OPERATION_ID, repository, backgroundScope + ImmediateDispatcher, { delays.removeAt(0).await() })
+            store.setVisible(true)
+            store.cancel()
+
+            nextRead.complete(Unit)
+
+            assertTrue(refusal.isCompleted)
+            assertEquals(OperationDetailState.RePairingRequired, store.state.value)
         }
 
     private fun cancellation(store: OperationDetailStore) = assertIs<OperationDetailState.Content>(store.state.value).cancellation

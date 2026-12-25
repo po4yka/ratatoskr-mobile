@@ -7,8 +7,11 @@ import com.ratatoskr.mobile.diagnostics.MobileDiagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 
 @Serializable
 data object NotificationSettingsRoute : NavKey
@@ -72,6 +75,10 @@ object IntegrationPendingCompletionSubscriptionPort : CompletionSubscriptionPort
     override suspend fun unsubscribe(handle: String) = Unit
 }
 
+/**
+ * The way to a subscription: the choice of the person, the permission of the system, then the server. Answers come
+ * on other threads than the questions, so an answer is compared with the current attempt in the step that shows it.
+ */
 class CompletionNotificationStore(
     availability: CompletionSubscriptionAvailability,
     paired: Boolean,
@@ -81,10 +88,8 @@ class CompletionNotificationStore(
     private val scope: CoroutineScope,
     private val diagnostics: MobileDiagnostics = MobileDiagnostics(),
 ) {
-    private var subscriptionHandle: String? = null
-    private var operationInFlight = false
-    private var settingsOpened = false
-    private var generation = 0L
+    /** Another one after each change of the pairing, the availability or the choice of the person. */
+    @Volatile private var attempt = Attempt()
     private val mutableState =
         MutableStateFlow(
             CompletionNotificationState(
@@ -99,7 +104,7 @@ class CompletionNotificationStore(
                         availability = availability,
                         enabled = false,
                         permission = permission,
-                        handle = null,
+                        subscribed = false,
                         inFlight = false,
                     ),
             ),
@@ -107,119 +112,97 @@ class CompletionNotificationStore(
     val state: StateFlow<CompletionNotificationState> = mutableState
 
     fun enable() {
+        val asked = attempt
         val current = mutableState.value
         if (!current.paired) return
-        if (!current.enabledByUser) publish(enabled = true)
-        if (current.availability == CompletionSubscriptionAvailability.IntegrationPending) return
-        when (mutableState.value.permission) {
-            NativeNotificationPermissionState.NotDetermined -> requestPermission()
-            NativeNotificationPermissionState.Granted -> subscribe()
-            NativeNotificationPermissionState.Denied -> openSettingsOnce()
-        }
+        if (!current.enabledByUser && !show(current, current.with(enabled = true))) return enable()
+        proceed(asked)
     }
 
-    fun disable() {
-        generation += 1
-        operationInFlight = false
-        settingsOpened = false
-        val staleHandle = subscriptionHandle
-        subscriptionHandle = null
-        publish(enabled = false)
-        if (staleHandle != null) scope.launch { subscriptions.unsubscribe(staleHandle) }
-    }
+    fun disable() = startAgain { it.with(enabled = false) }
 
     fun updateAvailability(value: CompletionSubscriptionAvailability) {
         if (mutableState.value.availability == value) return
-        generation += 1
-        operationInFlight = false
-        settingsOpened = false
-        val staleHandle = subscriptionHandle
-        subscriptionHandle = null
-        publish(availability = value)
-        if (staleHandle != null) scope.launch { subscriptions.unsubscribe(staleHandle) }
-        if (value == CompletionSubscriptionAvailability.Available && mutableState.value.enabledByUser) enable()
+        startAgain { it.with(availability = value) }
+        proceed(attempt)
     }
 
     fun updatePaired(value: Boolean) {
         if (mutableState.value.paired == value) return
-        generation += 1
-        operationInFlight = false
-        settingsOpened = false
-        val staleHandle = subscriptionHandle
-        subscriptionHandle = null
-        publish(paired = value, enabled = false)
-        if (!value) {
-            scope.launch {
-                if (staleHandle != null) subscriptions.unsubscribe(staleHandle)
-                native.clearNotifications()
-            }
-        }
+        startAgain(ended = { if (!value) native.clearNotifications() }) { it.with(paired = value, enabled = false) }
     }
 
-    private fun requestPermission() {
-        if (operationInFlight) return
-        operationInFlight = true
-        publish()
-        val expectedGeneration = generation
+    /** Ends the attempt and gives its subscription back. Nothing that still runs for it can change the state. */
+    private fun startAgain(
+        ended: suspend () -> Unit = {},
+        change: (CompletionNotificationState) -> CompletionNotificationState,
+    ) {
+        val old = attempt
+        attempt = Attempt()
+        record(mutableState.updateAndGet(change))
         scope.launch {
-            val result = native.requestPermission()
-            if (generation != expectedGeneration) return@launch
-            operationInFlight = false
-            publish(permission = result)
-            if (result == NativeNotificationPermissionState.Granted) subscribe()
+            giveBack(old)
+            ended()
         }
     }
 
-    private fun subscribe() {
-        if (operationInFlight || subscriptionHandle != null) return
+    /** Takes the next step, unless one is under way or nothing is left to do. */
+    private fun proceed(asked: Attempt) {
         val current = mutableState.value
-        if (!current.paired ||
+        if (asked !== attempt ||
+            !current.paired ||
             !current.enabledByUser ||
             current.availability != CompletionSubscriptionAvailability.Available ||
-            current.permission != NativeNotificationPermissionState.Granted
+            current.subscriptionHandlePresent ||
+            current.effective == CompletionNotificationEffectiveState.Enabling
         ) {
             return
         }
-        operationInFlight = true
-        publish()
-        val expectedGeneration = generation
+        if (current.permission == NativeNotificationPermissionState.Denied) {
+            if (asked.settingsOpened.compareAndSet(expect = false, update = true)) scope.launch { native.openSettings() }
+            return
+        }
+        if (!show(current, current.with(inFlight = true))) return proceed(asked)
         scope.launch {
-            val newHandle = subscriptions.subscribe()
-            if (generation != expectedGeneration) {
-                subscriptions.unsubscribe(newHandle)
-                return@launch
-            }
-            subscriptionHandle = newHandle
-            operationInFlight = false
-            publish()
+            if (current.permission == NativeNotificationPermissionState.Granted) subscribe(asked) else requestPermission(asked)
         }
     }
 
-    private fun openSettingsOnce() {
-        if (settingsOpened) return
-        settingsOpened = true
-        publish()
-        scope.launch { native.openSettings() }
+    private suspend fun requestPermission(asked: Attempt) {
+        val result = native.requestPermission()
+        answer(asked) { it.with(permission = result) }
+        if (result == NativeNotificationPermissionState.Granted) proceed(asked)
     }
 
-    private fun publish(
-        paired: Boolean = mutableState.value.paired,
-        availability: CompletionSubscriptionAvailability = mutableState.value.availability,
-        permission: NativeNotificationPermissionState = mutableState.value.permission,
-        enabled: Boolean = mutableState.value.enabledByUser,
+    private suspend fun subscribe(asked: Attempt) {
+        asked.subscription.value = subscriptions.subscribe()
+        answer(asked) { it.with(subscribed = true) }
+        // The attempt can end at any moment. Whoever comes last gives the subscription back.
+        if (asked !== attempt) giveBack(asked)
+    }
+
+    private suspend fun giveBack(ended: Attempt) {
+        ended.subscription.getAndUpdate { null }?.let { subscriptions.unsubscribe(it) }
+    }
+
+    private fun answer(
+        asked: Attempt,
+        change: (CompletionNotificationState) -> CompletionNotificationState,
     ) {
-        mutableState.value =
-            CompletionNotificationState(
-                paired = paired,
-                availability = availability,
-                permission = permission,
-                enabledByUser = enabled,
-                subscriptionHandlePresent = subscriptionHandle != null,
-                effective = effective(paired, availability, enabled, permission, subscriptionHandle, operationInFlight),
-            )
+        val shown = mutableState.updateAndGet { if (asked === attempt) change(it) else it }
+        if (asked === attempt) record(shown)
+    }
+
+    /** False when [current] is not the state any more. Then the caller looks again. */
+    private fun show(
+        current: CompletionNotificationState,
+        next: CompletionNotificationState,
+    ): Boolean = mutableState.compareAndSet(current, next).also { if (it) record(next) }
+
+    private fun record(state: CompletionNotificationState) {
         diagnostics.record(
             MobileDiagnosticEvent.NotificationStateChanged,
-            when (mutableState.value.effective) {
+            when (state.effective) {
                 CompletionNotificationEffectiveState.Enabled -> MobileDiagnosticOutcome.Succeeded
                 CompletionNotificationEffectiveState.PermissionDenied -> MobileDiagnosticOutcome.Rejected
                 CompletionNotificationEffectiveState.IntegrationPending -> MobileDiagnosticOutcome.Unavailable
@@ -228,13 +211,34 @@ class CompletionNotificationStore(
         )
     }
 
+    private class Attempt {
+        val subscription = MutableStateFlow<String?>(null)
+        val settingsOpened = MutableStateFlow(false)
+    }
+
     private companion object {
+        fun CompletionNotificationState.with(
+            paired: Boolean = this.paired,
+            availability: CompletionSubscriptionAvailability = this.availability,
+            permission: NativeNotificationPermissionState = this.permission,
+            enabled: Boolean = enabledByUser,
+            subscribed: Boolean = false,
+            inFlight: Boolean = false,
+        ) = CompletionNotificationState(
+            paired = paired,
+            availability = availability,
+            permission = permission,
+            enabledByUser = enabled,
+            subscriptionHandlePresent = subscribed,
+            effective = effective(paired, availability, enabled, permission, subscribed, inFlight),
+        )
+
         fun effective(
             paired: Boolean,
             availability: CompletionSubscriptionAvailability,
             enabled: Boolean,
             permission: NativeNotificationPermissionState,
-            handle: String?,
+            subscribed: Boolean,
             inFlight: Boolean,
         ): CompletionNotificationEffectiveState =
             when {
@@ -242,7 +246,7 @@ class CompletionNotificationStore(
                 availability == CompletionSubscriptionAvailability.IntegrationPending ->
                     CompletionNotificationEffectiveState.IntegrationPending
                 !enabled -> CompletionNotificationEffectiveState.Disabled
-                handle != null -> CompletionNotificationEffectiveState.Enabled
+                subscribed -> CompletionNotificationEffectiveState.Enabled
                 inFlight -> CompletionNotificationEffectiveState.Enabling
                 permission == NativeNotificationPermissionState.Denied ->
                     CompletionNotificationEffectiveState.PermissionDenied
