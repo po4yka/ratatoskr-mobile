@@ -20,7 +20,7 @@ and no screen.
 
 ## Toolchain
 
-- JDK 25 (CI uses Azul Zulu) and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
+- JDK 25 (CI and the release builds use Azul Zulu) and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
   consumes;
 - Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
@@ -49,6 +49,8 @@ underlying commands directly.
 ./tooling/tests/app_link_shell_test.sh
 ./tooling/tests/android_share_manifest_test.sh
 ./tooling/tests/privacy_source_gate_test.sh
+./tooling/tests/store_assets_test.sh
+./tooling/tests/release_build_test.sh
 ./tooling/tests/instrumentation_failures_test.sh
 
 build-gate -- ./gradlew --no-daemon ktlintCheck
@@ -204,3 +206,16 @@ git config core.hooksPath .githooks
    services.
 5. Add platform lifecycle, offline, failure, accessibility, privacy, and performance evidence with
    the features that introduce those behaviors.
+
+## Release builds
+
+The owner starts `.github/workflows/release-android.yml` and `.github/workflows/release-ios.yml` by hand. Their
+secrets are in two protected GitHub environments, and no pull request can read them:
+
+| Environment | Secrets |
+|---|---|
+| `android-release` | `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` |
+| `ios-release` | `IOS_DISTRIBUTION_CERTIFICATE_BASE64`, `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_BASE64` |
+
+When one is missing, the job that needs it stops and names it. There is then no draft release and no upload, so an
+unsigned file is never published. [docs/RELEASE.md](docs/RELEASE.md) has the steps.
