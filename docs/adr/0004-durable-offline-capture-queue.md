@@ -54,7 +54,8 @@ mutate the newer attempt.
 
 Retryable connectivity, server, and rate-limit failures use capped exponential backoff with equal jitter.
 The first ceiling is 30 seconds, the local ceiling is six hours, and a later server hint is
-bounded to 24 hours. Automatic attempts stop after 12 by default. Authentication pauses the record;
+bounded to 24 hours. No number of these failures ends a
+capture: a server that is away says nothing about it. Automatic attempts stop 30 days after its creation. Authentication pauses the record;
 validation, policy, size, and unrecoverable local-file failures are permanent.
 
 Generated Platform `OperationSnapshot` values are reduced to a minimized projection. Older or
@@ -96,7 +97,7 @@ contract and adds no public API field or endpoint.
 ## Validation
 
 - Common tests cover model bounds, exact serialization, idempotent enqueue, owner isolation,
-  independent captures, leases and stale tokens, equal-jitter backoff, server hints, exhaustion,
+  independent captures, leases and stale tokens, equal-jitter backoff, server hints, the end by age,
   resolution conflict, and monotonic operation projection.
 - Android instrumentation and iOS Simulator tests create the current Room schema from an empty
   file, close it, reopen it, and compare payload, local ID, and idempotency key.

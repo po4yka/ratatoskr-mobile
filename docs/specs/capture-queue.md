@@ -76,7 +76,11 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/queue/CaptureQueueOrde
 - The delay ceiling starts at 30 seconds and doubles up to 6 hours. The delay is a random point between
   half the ceiling and the ceiling.
 - A server retry time counts when it is later than the local delay. It is capped at 24 hours from now.
-- The twelfth counted failure makes the record a `PermanentFailure`.
+- No number of retried failures ends a record, because they say nothing about the capture. The first such failure 30 days
+  or more after the creation time makes it a `PermanentFailure`. The attempt count only sets the delay.
+- An accepted capture shows that the server answers. The records of the same owner in `RetryWait` are then ready at
+  once, or at the server retry time when that has not come yet. A record that waits because the server has no room keeps
+  its time.
 - A permanent failure is never claimed again. Only a new user action can create new work.
 - A new session of the same origin and account moves its `AuthRequired` records back to `Queued`, with their old
   keys. Records of another owner stay as they are.

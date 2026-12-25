@@ -22,7 +22,7 @@ no device token, personal URL, note, archive or private file in a commit.
 
 Common tests cover bounded URL/text/file-reference models, exact serialization, enqueue convergence
 and conflict, owner isolation, independent captures, lease expiry and stale tokens, equal-jitter backoff,
-server retry hints, exhaustion, permanent failures, authoritative operation binding, resolution
+server retry hints, the end by age, permanent failures, authoritative operation binding, resolution
 conflict, and monotonic generated-contract projections.
 
 `AndroidCaptureQueuePersistenceTest` and `IosCaptureQueuePersistenceTest` create the Room database
