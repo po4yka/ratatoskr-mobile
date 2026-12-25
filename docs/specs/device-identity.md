@@ -18,12 +18,15 @@ the session may do. The user sees it on the pairing screen; every other part of 
 | `201` | paired |
 | `400` | validation failure |
 | `401` | pairing refused; an unknown, expired, used, replaced or wrong-kind code all look the same |
-| `504` | unavailable, can be retried; Platform wrote nothing |
+| `429`, `504` or another `5xx` | unavailable, can be retried |
 | no trustworthy answer | uncertain; the user needs a new code, because this one may be spent |
 
 - Every failed answer stores nothing.
-- Known defect: a failed new pairing on a paired device drops the credentials from memory, but the stored
-  ones stay and are used again after a restart.
+- After a successful pairing the captures of this account that waited for an authorization are sent; see
+  `capture-queue.md`.
+- A failed new pairing on a paired device changes nothing: the device stays paired with its credentials and
+  capabilities, and the session screen shows why the new pairing failed. The same holds when the new
+  credentials cannot be stored.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/PlatformIdentityApiTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/DeviceIdentityStoreTest.kt`.
@@ -53,12 +56,15 @@ Tests: `shared/src/androidDeviceTest/kotlin/com/ratatoskr/mobile/identity/Androi
 - After any failed refresh, including an uncertain one, the app makes one recovery with the stored device id
   and root secret. The recovered session must belong to the same user and device.
 - When recovery succeeds, the device stays paired. A refused recovery proves revocation. Any other recovery
-  failure leads to the failed state and keeps the stored credentials.
-- Known defect: when the refresh and the recovery fail for a temporary reason, the waiting request is still
-  reported as unauthorized. Its screen then asks for a new pairing, and a claimed capture moves to
-  `AuthRequired`.
+  failure keeps the stored credentials.
+- No answer, `429`, `504` and another `5xx` are temporary. After such a recovery failure the device stays
+  paired, and the next request makes a new recovery. Any other failure, such as an unreadable answer, leads to
+  the failed state.
+- The waiting request counts as unauthorized only when the revocation is proven. After every other failure it
+  ends as unavailable and can be retried: a screen offers a retry, and a claimed capture moves to `RetryWait`.
 
-Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/DeviceSessionManagerTest.kt`.
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/DeviceSessionManagerTest.kt`,
+`shared/src/commonTest/kotlin/com/ratatoskr/mobile/submission/CaptureSubmissionCoordinatorTest.kt`.
 
 ## Revocation and sign-out
 
@@ -66,8 +72,11 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/identity/DeviceSession
   recovery with `401`. The app then erases all local data as `mobile-file-transfer-lifecycle.md` describes, and
   only after that shows that pairing is needed. No content or credential of the earlier account can be
   recovered. The app has to be restarted before a new pairing.
-- Known gap: when that erasure fails, the app still shows that pairing is needed and does not report the
-  failure. The marker stays, and the next start repeats the erasure.
+- When that erasure fails, the app shows that some local data could not be erased and that the next start
+  repeats the erasure. It has no authorization in this state. The erasure marker stays; when the marker itself
+  could not be written, the credential record stays, so the next start proves the revocation again.
+- Known gap: when the repeated erasure at the start of the app fails too, the app stops there without a
+  message, because no store may open on data that has to go.
 - Signing out on this device deletes the credential record and the capability state. It keeps the queued
   captures and does not claim that Platform revoked anything. To delete the captures too, the user has to
   confirm clearing local data.
@@ -76,19 +85,22 @@ Tests: `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/storage/AndroidLo
 
 ## States
 
-`SignedOut`, `Restoring`, `Pairing`, `Refreshing`, `Paired`, `RePairingRequired` and `Failed`. Only `Paired`
-gives other parts of the app an owner.
+`SignedOut`, `Restoring`, `Pairing`, `Refreshing`, `Paired`, `RePairingRequired`, `ErasureIncomplete` and
+`Failed`. Only `Paired` gives other parts of the app an owner.
 
 ## Capabilities
 
-- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`.
+- After pairing, on restoring a stored session and after a recovery, the app reads `GET /v1/capabilities`. A submission
+  run that has work reads it too when no document is ready; see `capture-queue.md`.
   The result lives in memory and only for the current session. A recovery discards the earlier result first.
 - The capability state is empty, loading, ready or stale. Only a ready document enables a feature. A document
-  that could not be refreshed may be shown as stale context, but it enables nothing.
+  that could not be refreshed may be shown as stale context, but it enables nothing except the reads of
+  `mobile-source-views.md`.
 - A missing capability means that the feature is unavailable. An unfamiliar name enables nothing.
 - The app sees the sorted names, the API version, the minimum mobile version and the services that Platform
   marks as stale.
-- Names the app knows: `content.submit`, `vault.snapshots`, `social.x`, `social.instagram`, `social.threads`,
+- Names the app knows: `content.submit`, `content.submit_file`, `vault.snapshots`, `social.x`, `social.instagram`, `social.threads`,
   `archive.chatgpt`, `archive.claude`, `library.search`, `library.read_state`, `telegram.integration` and
   `search`.
-- GitHub support comes from the `github` service entry; see `mobile-github-catalog-actions.md`.
+- The GitHub catalog needs only a `github` service entry; see `mobile-source-views.md`. The GitHub actions also need the
+  document of that entry; see `mobile-github-catalog-actions.md`.

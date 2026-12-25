@@ -19,13 +19,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ratatoskr.mobile.MainActivity
 import com.ratatoskr.mobile.RatatoskrApplication
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.identity.AndroidKeystoreCredentialStorage
 import com.ratatoskr.mobile.identity.DeviceCredentials
 import com.ratatoskr.mobile.notification.CompletionNotificationEffectiveState
+import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
 import com.ratatoskr.mobile.presentation.MobileLocale
@@ -60,8 +61,7 @@ class AndroidShareSmokeTest {
             application.container.sessions.signOut()
             AndroidKeystoreCredentialStorage(application).save(credentials())
             application.container.sessions.restore()
-            application.container.shareSubmissionAccess =
-                MutableStateFlow(ShareSubmissionAccess.Available)
+            application.container.shareSubmissionAccess = { MutableStateFlow(ShareSubmissionAccess.Available) }
             application.container.operationRepository = FixtureOperationsRepository
             val intent =
                 Intent(Intent.ACTION_SEND)
@@ -125,13 +125,26 @@ class AndroidShareSmokeTest {
     }
 
     @Test
+    fun a_shared_image_says_that_images_are_not_taken() {
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, Uri.parse("content://com.ratatoskr.mobile.test.synthetic-share/synthetic.png"))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        compose.activityRule.scenario.onActivity { it.acceptIntent(intent) }
+
+        compose.onNodeWithText("Images cannot be saved", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun share_file_stages_private_bytes_and_queues_opaque_reference() =
         runBlocking {
             val application = compose.activity.application as RatatoskrApplication
             application.container.sessions.signOut()
             AndroidKeystoreCredentialStorage(application).save(credentials())
             application.container.sessions.restore()
-            application.container.shareSubmissionAccess = MutableStateFlow(ShareSubmissionAccess.Available)
+            application.container.shareSubmissionAccess = { MutableStateFlow(ShareSubmissionAccess.Available) }
             val intent =
                 Intent(Intent.ACTION_SEND)
                     .setType("application/pdf")
@@ -142,11 +155,11 @@ class AndroidShareSmokeTest {
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithText("synthetic.pdf").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("integration pending", substring = true, ignoreCase = true).assertIsDisplayed()
+            compose.onNodeWithText("uploads the whole file to your server", substring = true).assertIsDisplayed()
             compose.onNodeWithText("Confirm capture").performClick()
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose
-                    .onAllNodesWithText("Safely queued locally. File submission is integration pending.")
+                    .onAllNodesWithText("Safely queued. Ratatoskr will submit it when online.")
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }
@@ -175,10 +188,13 @@ class AndroidShareSmokeTest {
                 override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
                     OperationRepositoryResult.Success(OperationList(emptyList()))
 
-                override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> {
+                override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> {
                     reads.incrementAndGet()
                     return OperationRepositoryResult.Success(runningSnapshot())
                 }
+
+                override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+                    OperationRepositoryResult.NotFoundOrNotOwned
             }
         val detailIntent =
             Intent(MainActivity.ACTION_VIEW_OPERATION)
@@ -219,8 +235,8 @@ class AndroidShareSmokeTest {
                     ),
                 )
                 assertEquals("abcdef01-0000-4000-8000-000000000001", it.pendingContentRouteId)
-                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/inbox"))
-                assertEquals("inbox", it.pendingContentRouteId)
+                assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/collections/abcdef01-0000-4000-8000-0000000000c1"))
+                assertEquals("abcdef01-0000-4000-8000-0000000000c1", it.pendingContentRouteId)
                 assertTrue(it.acceptLibraryLink("https://links.ratatoskr.test/repos/ratatoskr/mobile"))
                 assertEquals("ratatoskr/mobile", it.pendingContentRouteId)
             }
@@ -261,7 +277,8 @@ class AndroidShareSmokeTest {
     private fun button() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
     private fun terminalSnapshot() =
-        OperationSnapshot(
+        OperationView(
+            cancellable = false,
             acceptedAt = NOW,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",
@@ -275,7 +292,8 @@ class AndroidShareSmokeTest {
         )
 
     private fun runningSnapshot() =
-        OperationSnapshot(
+        OperationView(
+            cancellable = false,
             acceptedAt = NOW,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",
@@ -291,8 +309,11 @@ class AndroidShareSmokeTest {
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
             OperationRepositoryResult.Success(OperationList(emptyList()))
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
             OperationRepositoryResult.Success(terminalSnapshotStatic())
+
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+            OperationRepositoryResult.NotFoundOrNotOwned
     }
 
     companion object {
@@ -302,7 +323,8 @@ class AndroidShareSmokeTest {
         private val NOW = Instant.parse("2026-08-29T00:00:00Z")
 
         private fun terminalSnapshotStatic() =
-            OperationSnapshot(
+            OperationView(
+                cancellable = false,
                 acceptedAt = NOW,
                 correlationId = "operation:$OPERATION_ID",
                 kind = "capture",

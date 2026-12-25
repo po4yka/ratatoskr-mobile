@@ -17,6 +17,7 @@ class WorkManagerSubmissionScheduler(
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
     override fun schedule(nextEligibleAt: Instant?) {
+        if (nextEligibleAt == null) return
         workManager.enqueueUniqueWork(
             UNIQUE_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
@@ -24,7 +25,7 @@ class WorkManagerSubmissionScheduler(
         )
     }
 
-    internal fun createRequest(nextEligibleAt: Instant?): OneTimeWorkRequest =
+    internal fun createRequest(nextEligibleAt: Instant): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<CaptureSubmissionWorker>()
             .setConstraints(
                 Constraints
@@ -32,7 +33,7 @@ class WorkManagerSubmissionScheduler(
                     .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build(),
             ).setInitialDelay(
-                (nextEligibleAt?.toEpochMilliseconds()?.minus(nowEpochMillis()) ?: 0L).coerceAtLeast(0L),
+                (nextEligibleAt.toEpochMilliseconds() - nowEpochMillis()).coerceAtLeast(0L),
                 TimeUnit.MILLISECONDS,
             ).addTag(UNIQUE_WORK_NAME)
             .build()

@@ -18,91 +18,6 @@ sealed interface GithubAccess {
     ) : GithubAccess
 }
 
-data class GithubCatalogRow(
-    val fullName: String,
-    val description: String,
-    val canonicalUrl: String,
-)
-
-sealed interface GithubCatalogState {
-    data object PairingRequired : GithubCatalogState
-
-    data object CapabilityUnavailable : GithubCatalogState
-
-    data class Content(
-        val acceptedQuery: String,
-        val rows: List<GithubCatalogRow>,
-        val queryRejected: Boolean = false,
-        val fixtureAuthority: Boolean = true,
-    ) : GithubCatalogState
-}
-
-class GithubCatalogStore(
-    private val access: StateFlow<GithubAccess>,
-    scope: CoroutineScope,
-) {
-    private val mutableState = MutableStateFlow(access.value.catalogState())
-    val state: StateFlow<GithubCatalogState> = mutableState.asStateFlow()
-
-    init {
-        scope.launch {
-            access.collectLatest { current ->
-                mutableState.value = current.catalogState()
-            }
-        }
-    }
-
-    fun search(query: String) {
-        val current = mutableState.value as? GithubCatalogState.Content ?: return
-        if (query.length > MAX_QUERY_CHARS) {
-            mutableState.value = current.copy(queryRejected = true)
-            return
-        }
-        val needle = query.trim().lowercase()
-        mutableState.value =
-            GithubCatalogState.Content(
-                acceptedQuery = query,
-                rows =
-                    if (needle.isEmpty()) {
-                        FIXTURE_ROWS
-                    } else {
-                        FIXTURE_ROWS.filter { row ->
-                            needle in row.fullName.lowercase() || needle in row.description.lowercase()
-                        }
-                    },
-            )
-    }
-
-    private fun GithubAccess.catalogState(): GithubCatalogState =
-        when (this) {
-            GithubAccess.PairingRequired -> GithubCatalogState.PairingRequired
-            GithubAccess.CapabilityUnavailable -> GithubCatalogState.CapabilityUnavailable
-            is GithubAccess.Available -> GithubCatalogState.Content("", FIXTURE_ROWS)
-        }
-
-    private companion object {
-        const val MAX_QUERY_CHARS = 128
-        val FIXTURE_ROWS =
-            listOf(
-                GithubCatalogRow(
-                    "ratatoskr/ratatoskr",
-                    "Ratatoskr contract fixture for knowledge capture and catalog workflows.",
-                    "https://github.com/ratatoskr/ratatoskr",
-                ),
-                GithubCatalogRow(
-                    "ktorio/ktor",
-                    "Asynchronous Kotlin framework and HTTP client contract fixture.",
-                    "https://github.com/ktorio/ktor",
-                ),
-                GithubCatalogRow(
-                    "JetBrains/compose-multiplatform",
-                    "Shared Compose UI contract fixture for Android and iOS.",
-                    "https://github.com/JetBrains/compose-multiplatform",
-                ),
-            )
-    }
-}
-
 data class GithubActionIdentity(
     val confirmationEvidenceRef: String,
     val idempotencyKey: String,
@@ -276,7 +191,7 @@ class GithubDetailStore(
         scope.launch {
             val response = repository.action(request)
             val latest = mutableState.value as? GithubDetailState.Content ?: return@launch
-            if (!latest.matchesSubmittedContext(fingerprint)) return@launch
+            if (latest.preview != current.preview) return@launch
             when (response) {
                 is GithubRepositoryResult.Success -> {
                     uncertainAction = null
@@ -297,7 +212,7 @@ class GithubDetailStore(
                             latest.copy(
                                 submitting = false,
                                 outcomeUnknown = true,
-                                uncertainRetryAvailable = true,
+                                uncertainRetryAvailable = latest.actions.isNotEmpty(),
                             )
                     } else {
                         uncertainAction = null
@@ -333,8 +248,7 @@ class GithubDetailStore(
             }
             GithubAccess.CapabilityUnavailable -> {
                 loadGeneration += 1
-                uncertainAction = null
-                mutableState.value = GithubDetailState.Failed(GithubDetailFailure.Unavailable, canRetry = false)
+                loseActions(GithubDetailFailure.Unavailable)
             }
             is GithubAccess.Available -> {
                 val current = mutableState.value as? GithubDetailState.Content ?: return
@@ -342,8 +256,7 @@ class GithubDetailStore(
                     !currentAccess.capability.repositoryPreview ||
                     !currentAccess.capability.actions.containsAll(current.preview.availableActions)
                 ) {
-                    uncertainAction = null
-                    mutableState.value = GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, canRetry = false)
+                    loseActions(GithubDetailFailure.InvalidResponse)
                     return
                 }
                 val fingerprint =
@@ -365,18 +278,21 @@ class GithubDetailStore(
         }
     }
 
+    /** The answer of an action that was sent stays on the screen. Everything else ends with the capability. */
+    private fun loseActions(failure: GithubDetailFailure) {
+        uncertainAction = null
+        val current = mutableState.value as? GithubDetailState.Content
+        mutableState.value =
+            if (current != null && (current.submitting || current.result != null)) {
+                current.copy(actions = emptySet(), pending = null)
+            } else {
+                GithubDetailState.Failed(failure, canRetry = false)
+            }
+    }
+
     private fun GithubDetailState.Content.fingerprint(): GithubPreviewFingerprint? {
         val capability = (access.value as? GithubAccess.Available)?.capability ?: return null
         return GithubPreviewFingerprint(preview.target, preview.accountRef, preview.availableActions, capability.actions)
-    }
-
-    private fun GithubDetailState.Content.matchesSubmittedContext(fingerprint: GithubPreviewFingerprint): Boolean {
-        val capability = (access.value as? GithubAccess.Available)?.capability ?: return false
-        return preview.target == fingerprint.target &&
-            preview.accountRef == fingerprint.accountRef &&
-            preview.availableActions == fingerprint.availableActions &&
-            capability.repositoryPreview &&
-            capability.actions.containsAll(preview.availableActions)
     }
 
     private fun GithubDetailState.Content.request(
@@ -403,8 +319,5 @@ class GithubApplicationGraph(
     scope: CoroutineScope,
     identityFactory: GithubActionIdentityFactory,
 ) {
-    val catalogStore = GithubCatalogStore(access, scope)
     val detailStore = GithubDetailStore(repository, access, identityFactory, scope)
-
-    fun select(row: GithubCatalogRow) = detailStore.load(row.canonicalUrl)
 }

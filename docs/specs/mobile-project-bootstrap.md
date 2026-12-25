@@ -43,7 +43,8 @@ Tests: `tooling/tests/contract_drift_test.sh`, `tooling/tests/blob_transfer_cont
 
 ## CI gate
 
-The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no private capture.
+The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no private capture. Release builds have
+their own workflows; see `mobile-release-builds.md`.
 
 | Area | What runs |
 |---|---|
@@ -57,10 +58,10 @@ The workflow is `.github/workflows/ci.yml`. It needs no signing secret and no pr
 
 - `tooling/tests/gate_parity_test.sh` compares `DEVELOPMENT.md` with the workflow. It fails and names the missing
   command or test when one of them leaves out a required part. No required suite can be dropped from one side.
-- CI keeps the Android and iOS test reports.
+- CI keeps the Android and iOS test reports. When an instrumentation test fails, the log names the class, the test
+  and the first lines of the message.
 
 ## Limits of the evidence
 
 - An emulator, a simulator and the test receiver are named as such. Their reports are never described as proof for
   the live Platform, a physical device, guaranteed background execution, a provider, signing or a store.
-- Live file upload stays marked as integration pending while Platform has no public receipt route.

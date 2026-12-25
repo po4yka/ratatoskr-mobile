@@ -53,7 +53,11 @@ jobs:
           ./tooling/tests/platform_library_contract_test.sh
           ./tooling/tests/github_contract_fixture_test.sh
           ./tooling/tests/app_link_shell_test.sh
+          ./tooling/tests/android_share_manifest_test.sh
           ./tooling/tests/privacy_source_gate_test.sh
+          ./tooling/tests/store_assets_test.sh
+          ./tooling/tests/release_build_test.sh
+          ./tooling/tests/instrumentation_failures_test.sh
 
       - name: Kotlin lint
         run: ./gradlew --no-daemon ktlintCheck
@@ -68,13 +72,13 @@ jobs:
 
       - name: >-
           Shared Android tests including CaptureQueueIdempotencyTest, PlatformLibraryApiTest,
-          LibraryListStoreTest, FixtureUserContentRepositoryTest, LibraryReaderStoreTest,
-          ContentRouteTableTest, LibrarySearchStoreTest, CompletionNotificationStoreTest,
+          LibraryListStoreTest, AnalysisContentTest, LibraryOrganizeStoreTest,
+          LibraryReaderStoreTest, ContentRouteTableTest, LibrarySearchStoreTest, CompletionNotificationStoreTest,
           MobileStringsTest, AccessiblePaletteTest, MobileDiagnosticsTest,
           GithubContractCodecTest, PlatformGithubApiTest,
-          GithubCatalogStoreTest, GithubConfirmationStoreTest, GithubActionOutcomeStoreTest,
-          BlobTransferContractTest, ResumableUploadCoordinatorTest, ArtifactRetentionPolicyTest,
-          TransferSchedulingPolicyTest, LocalDataErasureCoordinatorTest,
+          GithubConfirmationStoreTest, GithubActionOutcomeStoreTest,
+          KtorFileCaptureTransportTest, FileCaptureUploadTest, FileCaptureSubmissionTest,
+          ArtifactRetentionPolicyTest, LocalDataErasureCoordinatorTest,
           and Android build
         run: ./gradlew --no-daemon :shared:testAndroidHostTest :androidApp:assembleDebug
 
@@ -94,8 +98,9 @@ jobs:
           ShareStagingUiTest, CaptureSubmissionWorkerTest, OperationStatusUiTest,
           CaptureStatusNotificationTest, AndroidShareSmokeTest, LibraryDeepLinkIntentTest,
           LibraryUiTest, AndroidAppLinkIntentTest, LibrarySearchUiTest, AccessibilityUiTest,
-          GithubCatalogUiTest, AndroidStagedArtifactStoreTest,
-          FileUploadWorkerTest, AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
+          GithubDetailUiTest, AndroidStagedArtifactStoreTest,
+          AndroidLocalDataErasureInstrumentedTest, and LocalStorageUiTest instrumentation
+        id: instrumentation
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -108,6 +113,11 @@ jobs:
             :androidApp:connectedDebugAndroidTest
           # AndroidShareSmokeTest marker:
           # shell_wires_search_https_routes_notification_truth_russian_and_accessible_navigation
+
+      # Gradle names only an HTML report on the runner. The job stays red: this step changes no result.
+      - name: Name the failed instrumentation tests
+        if: failure() && steps.instrumentation.outcome == 'failure'
+        run: ./tooling/ci/instrumentation-failures.py .
 
       - name: Retain synthetic Android share test reports
         if: always()
@@ -155,14 +165,14 @@ jobs:
 
       - name: >-
           Shared iOS tests including IosCaptureQueuePersistenceTest,
-          github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials,
+          github_graph_shares_device_authorization_and_capabilities_without_provider_credentials,
           and framework
         run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
 
       - name: >-
           ShareExtensionParserTests, AppGroupEnvelopeTests, AppGroupInboxImporterTests,
           IosKeychainCredentialStorageTests, IosSubmissionSchedulerTests,
-          IosFileUploadSchedulerTests, IosLocalDataErasureTests, IosLocalStorageSurfaceSmokeTests,
+          IosLocalDataErasureTests, IosLocalStorageSurfaceSmokeTests,
           IosNotificationPermissionTests, IosShareSmokeTests,
           and IosLibraryRoutingTests
         run: |

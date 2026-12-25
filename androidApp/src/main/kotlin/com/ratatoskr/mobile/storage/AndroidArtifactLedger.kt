@@ -2,8 +2,6 @@ package com.ratatoskr.mobile.storage
 
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.queue.CaptureQueue
-import com.ratatoskr.mobile.queue.QueueRecord
-import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.share.AndroidStagedArtifactStore
 import java.nio.file.Files
 
@@ -23,9 +21,9 @@ class AndroidArtifactLedger(
             ArtifactInventoryItem(
                 artifactId = file.name,
                 sizeBytes = file.length().coerceAtLeast(0L),
-                state = record?.retentionState() ?: ArtifactRetentionState.Orphan,
+                state = record.artifactRetentionState(),
                 createdAt = record?.request?.createdAt ?: kotlin.time.Instant.DISTANT_PAST,
-                terminalAt = record?.projection?.terminatedAt,
+                terminalAt = record?.failedAt,
                 referenced = record != null && !record.stagedArtifactReclaimable,
                 withinOwnedRoot = true,
                 symbolicLink = Files.isSymbolicLink(file.toPath()),
@@ -35,14 +33,4 @@ class AndroidArtifactLedger(
 
     override suspend fun delete(artifactId: String): ArtifactDeleteResult =
         if (artifacts.deleteUnreferenced(artifactId)) ArtifactDeleteResult.Deleted else ArtifactDeleteResult.Refused
-
-    private fun QueueRecord.retentionState(): ArtifactRetentionState =
-        when {
-            uploadReceipt != null && operationId == null -> ArtifactRetentionState.ReceiptPending
-            uploadCheckpoint != null -> ArtifactRetentionState.Uploading
-            state == QueueState.Cancelled -> ArtifactRetentionState.Cancelled
-            state == QueueState.PermanentFailure || state == QueueState.ResolutionConflict -> ArtifactRetentionState.TerminalFailure
-            state == QueueState.Accepted || state == QueueState.Tracking || state == QueueState.Completed -> ArtifactRetentionState.Accepted
-            else -> ArtifactRetentionState.Queued
-        }
 }

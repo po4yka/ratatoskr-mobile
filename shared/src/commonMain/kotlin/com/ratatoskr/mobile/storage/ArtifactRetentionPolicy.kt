@@ -1,5 +1,9 @@
 package com.ratatoskr.mobile.storage
 
+import com.ratatoskr.mobile.capture.CaptureFile
+import com.ratatoskr.mobile.queue.QueueRecord
+import com.ratatoskr.mobile.queue.QueueState
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -8,7 +12,6 @@ enum class ArtifactRetentionState {
     Temporary,
     Queued,
     Uploading,
-    ReceiptPending,
     Accepted,
     Cancelled,
     TerminalFailure,
@@ -31,7 +34,6 @@ data class StorageUsage(
     val artifactCount: Int,
     val queuedBytes: Long,
     val uploadingBytes: Long,
-    val receiptPendingBytes: Long,
     val reclaimableBytes: Long,
     val capacityBytes: Long,
     val capacityCount: Int,
@@ -65,7 +67,7 @@ class ArtifactRetentionPolicy {
         now: Instant,
     ): ArtifactAdmission {
         val current = usage(inventory)
-        if (incomingBytes !in 1..MAX_FILE_BYTES) return ArtifactAdmission.Refused(current)
+        if (incomingBytes !in 1..CaptureFile.MAX_BYTES) return ArtifactAdmission.Refused(current)
         val deletable = cleanup(inventory, now).deleteArtifactIds
         val retained = inventory.filterNot { it.artifactId in deletable }
         val afterCleanup = usage(retained)
@@ -85,7 +87,6 @@ class ArtifactRetentionPolicy {
             artifactCount = inventory.count { it.state != ArtifactRetentionState.Temporary },
             queuedBytes = inventory.filter { it.state == ArtifactRetentionState.Queued }.sumOf { it.sizeBytes },
             uploadingBytes = inventory.filter { it.state == ArtifactRetentionState.Uploading }.sumOf { it.sizeBytes },
-            receiptPendingBytes = inventory.filter { it.state == ArtifactRetentionState.ReceiptPending }.sumOf { it.sizeBytes },
             reclaimableBytes =
                 inventory
                     .filter { item ->
@@ -99,7 +100,6 @@ class ArtifactRetentionPolicy {
         )
 
     companion object {
-        const val MAX_FILE_BYTES = 100L * 1024L * 1024L
         const val DEFAULT_CAPACITY_BYTES = 512L * 1024L * 1024L
         const val DEFAULT_CAPACITY_COUNT = 64
         private val RECLAIMABLE_STATES =
@@ -113,6 +113,20 @@ class ArtifactRetentionPolicy {
     }
 }
 
+/** How long the device keeps the file of a capture that failed for good, and says so. */
+val TERMINAL_FAILURE_RETENTION: Duration = 7.days
+
+/** What the capture still needs its staged file for. A file without a capture is an orphan. */
+fun QueueRecord?.artifactRetentionState(): ArtifactRetentionState =
+    when {
+        this == null -> ArtifactRetentionState.Orphan
+        operationId != null -> ArtifactRetentionState.Accepted
+        state == QueueState.Cancelled -> ArtifactRetentionState.Cancelled
+        state == QueueState.PermanentFailure -> ArtifactRetentionState.TerminalFailure
+        uploadCheckpoint != null -> ArtifactRetentionState.Uploading
+        else -> ArtifactRetentionState.Queued
+    }
+
 private fun ArtifactInventoryItem.isDeletable(now: Instant): Boolean {
     if (referenced || !withinOwnedRoot || symbolicLink) return false
     return when (state) {
@@ -122,10 +136,9 @@ private fun ArtifactInventoryItem.isDeletable(now: Instant): Boolean {
         ArtifactRetentionState.Temporary,
         ArtifactRetentionState.Orphan,
         -> createdAt <= now - 24.hours
-        ArtifactRetentionState.TerminalFailure -> terminalAt?.let { it <= now - 7.days } == true
+        ArtifactRetentionState.TerminalFailure -> terminalAt?.let { it <= now - TERMINAL_FAILURE_RETENTION } == true
         ArtifactRetentionState.Queued,
         ArtifactRetentionState.Uploading,
-        ArtifactRetentionState.ReceiptPending,
         -> false
     }
 }

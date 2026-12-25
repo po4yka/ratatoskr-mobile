@@ -27,22 +27,21 @@
    simulator smoke across Room close/reopen; it is not live Platform, guaranteed OS background
    delivery, physical-device budget, release signing, file upload, provider, or App Store proof.
 6. **Complete (2026-08-29):** consume live Platform recent-analysis/read-state contracts and add
-   shared Compose library/reader surfaces, reset-on-restart contract fixtures for favorite, note,
-   collections, tags, article/social/AI-archive readers, and strict native custom-scheme handoff.
+   shared Compose library/reader surfaces and strict native custom-scheme handoff. The analysis with its
+   document, favorite, tags and collections followed from live routes on 2026-12-24.
    Evidence covers generated-contract drift/mutation, shared Android/JVM and iOS Simulator tests,
-   API 35 Compose/deep-link instrumentation, and iOS hosted routing XCTest; it is not live full
-   reader/curation, provider, universal-link, physical-device, or persistence proof.
-7. **Complete (2026-08-29):** add capability-gated GitHub fixture browse/search, authenticated live
+   API 35 Compose/deep-link instrumentation, and iOS hosted routing XCTest; it is not live
+   Platform, provider, universal-link, physical-device, or persistence proof.
+7. **Complete (2026-08-29):** add capability-gated authenticated live GitHub
    Platform preview, metadata action, and one-shot explicit confirmation for track/star with exact
    target/account/effect disclosure. Evidence covers pinned contract drift/mutation, common
    codec/transport/UDF tests, API 35 shared Compose instrumentation, iOS Simulator graph/framework,
-   hosted shell tests, and unsigned shell builds; fixture browse is unsynchronized and this is not
+   hosted shell tests, and unsigned shell builds; this is not
    live GitHub service, connected-account, provider-write, Vault-completion, or physical-device proof.
 8. **Complete locally (2026-08-30):** add generated-contract resumable transfer behavior, protected
-   Android/iOS staging and App Group handoff, current-schema checkpoint/receipt persistence,
-   bounded retention/usage, WorkManager/BGProcessing constraints, and marker-last revoke/clear-data.
-   Production delivery remains `IntegrationPending` until Platform publishes a pinned receipt
-   binding; emulator/simulator fixtures are not live Platform or physical-device proof.
+   Android/iOS staging and App Group handoff, current-schema checkpoint persistence,
+   bounded retention/usage, and marker-last revoke/clear-data.
+   A shared PDF is delivered through the public file capture routes of the pinned contract; emulator/simulator fixtures are not live Platform or physical-device proof.
 9. **Complete locally (2026-08-30):** add generated-contract ranked library search, exact
    build-configured Android App Link/iOS Universal Link routing, truthful completion-notification
    availability and native permission policy, EN/RU labels, shared accessible primitives, and a

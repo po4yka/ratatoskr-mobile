@@ -37,7 +37,7 @@ class CaptureSubmissionWorkerTest {
     fun worker_uses_connected_unique_work_without_content_data() {
         val scheduler = WorkManagerSubmissionScheduler(context) { NOW.toEpochMilliseconds() }
 
-        val request = scheduler.createRequest(null)
+        val request = scheduler.createRequest(NOW)
 
         assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
         assertTrue(

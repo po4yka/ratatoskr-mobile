@@ -31,7 +31,6 @@ class LibrarySearchStoreTest {
             val content = assertIs<LibrarySearchState.Content>(store.state.value)
             assertEquals("durable queue", content.query)
             assertEquals(listOf(ANALYSIS_2, ANALYSIS_1), content.items.map { it.analysisId })
-            assertTrue(content.items.all { it.authority == ContentAuthority.LivePlatform })
             assertEquals(listOf(SearchCall("durable queue", 25, 0)), repository.calls)
         }
 

@@ -27,20 +27,22 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
 - **Revoked authorization:** refusal of both refresh and device-root recovery clears local
   credentials and current-session capabilities before exposing re-pairing.
 - **Deep-link spoof/replay:** custom routes accept only exact lowercase
-  `ratatoskr://library/{analyses|social|ai-archives}/...` shapes, while HTTPS routes accept only the
+  `ratatoskr://library/analyses/...` shape, while HTTPS routes accept only the
   configured ASCII-lowercase host and exact analysis/collection/repository paths. The parser rejects
   foreign hosts, ports, user-info, query, fragment, percent encoding, traversal, noncanonical IDs,
   and extra segments. Links carry opaque identifiers only, and live content still requires
   authenticated owner-scoped reads. Manifest/entitlement tests do not claim deployed association
   files, DNS, or TLS ownership.
-- **Untrusted reader content:** render contract-fixed blocks, provenance, warnings, notes, and
-  titles only through inert Compose text primitives; do not use WebView/HTML execution or infer
-  provider Saved authority.
-- **Fixture authority confusion:** label every local curation/reader fixture unsynchronized and
-  integration-pending, reset it on process restart, and make fixture mutations issue zero Platform
-  calls so preview state cannot masquerade as durable user content.
-- **Android intent injection:** export only the documented `ACTION_SEND` surface for `text/plain`, PDF,
-  JPEG and PNG; bound payload bytes; accept exactly one HTTP(S) URL or one granted file; route internal status intents explicitly and
+- **Untrusted reader content:** render document blocks, analysis text, provenance, snippets,
+  names, and titles only through inert Compose text primitives; do not use WebView/HTML execution or infer
+  provider Saved authority. The one address that opens is the source of an analysis: `http` or `https` only,
+  without a user part, after a tap, and outside the app.
+- **Invented content:** the shipped app holds no built-in library content. A feature without a public
+  route has no screen, and a change appears only after Platform confirmed it.
+- **Library disclosure across accounts:** clear tags, collections, the open analysis, and the last
+  search when the pairing ends.
+- **Android intent injection:** export only the documented `ACTION_SEND` surface for `text/plain` and
+  PDF; bound payload bytes; accept exactly one HTTP(S) URL or one granted file; route internal status intents explicitly and
   validate the canonical operation UUID before any authenticated fetch.
 - **Duplicate/external write surprise:** idempotency plus explicit mode/confirmation and truthful partial results.
 - **Stale/replayed GitHub consent:** bind one pending track/star confirmation to immutable target,
@@ -49,8 +51,7 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
 - **Provider credential exfiltration:** send GitHub operations only through paired Platform
   `/v1/gh`; the client stores no GitHub token, makes no direct provider request, follows no redirect,
   and renders only bounded contract-validated inert text.
-- **False backup or fixture authority:** label browse/search unsynchronized, require live preview as
-  action authority, preserve all three component outcomes, and describe accepted desired policy
+- **False backup authority:** require live preview as action authority, preserve all three component outcomes, and describe accepted desired policy
   without claiming Vault backup completion.
 - **Duplicate submission after crash:** persist one idempotency key before work, recover expired
   leases, reject stale claim tokens, converge on the same Platform operation, and fail closed if one

@@ -5,15 +5,21 @@ and submits it. The user sees it as Ratatoskr in the iOS share sheet.
 
 ## What the extension accepts
 
-- One share holds one public HTTP(S) URL, one plain text, or one file: PDF, JPEG, PNG or plain text.
+- One share holds one public HTTP(S) URL, one plain text, or one PDF file.
 - Text and URL input together is at most 100,000 bytes and must load within 5 seconds.
-- A file is at most 100 MiB. Staging holds at most 512 MiB and 64 files.
+- A file has 1 byte to 52,428,800 bytes, with `%PDF-` in the first 1024 bytes. Staging holds at most 512 MiB and 64 files.
 - The original value is kept separately from the detected URL. Text with exactly one absolute URL becomes a
   URL capture. Text without a URL is kept for preview and is not reported as submittable.
 - These are refused as a whole, with nothing published: several items, a URL together with a file, another
   scheme, an oversized or unsupported item, a file whose bytes do not match its type, a symbolic link, and a
   load or copy failure. A part of a share is never dropped silently.
-- The extension completes the request on success and cancels it with an error on failure.
+- The extension completes the request on success. On a refusal it shows a sentence that says why, and cancels the
+  request when the user closes it. An image, a text file, an empty file, a file that is too large and a file that
+  is not a PDF have different sentences. No sentence names the item.
+- The activation rule offers the extension for a link, for text and for one file. iOS can restrict that rule to
+  PDF only with a predicate, so another file is refused by the extension itself.
+- The extension cannot know the capabilities of the server. Without `content.submit_file` the main app refuses
+  the file on the review screen.
 - The extension reads only the shared item. It never looks at the clipboard, provider accounts or other
   attachments.
 - The extension makes no network request, does not open the queue database and reads no Keychain item.
@@ -49,12 +55,15 @@ Tests: `iosApp/RatatoskrShareTests/AppGroupEnvelopeTests.swift`.
 - After a restart an unfinished claim is taken up again with the same id and capture time, so a repeated
   confirmation finds the same queue record.
 - A malformed envelope, an unknown kind or schema, an oversized envelope, a wrong path, and a file that is
-  missing, a symbolic link or of another size are refused. The envelope moves to `ShareRejected`, and other
-  handoffs stay importable. The app shows no message about it.
-- The app copies a claimed file into its private storage and checks type, size and digest again. If that
-  fails, the handoff stays claimed for a later attempt.
-- Known defect: a file with the right size and a wrong digest fails this check at every attempt. The app always
-  takes an unfinished claim first, so this handoff blocks all later ones until local data is erased.
+  missing, a symbolic link or of another size make a handoff unreadable.
+- The app copies a claimed file into its private storage and checks type, size and digest again. A file that is not
+  the described one makes the handoff unreadable too. A wrong copy from an earlier attempt is replaced.
+- An unreadable handoff is set aside: its envelope moves to `ShareRejected`, its bytes are deleted from the App
+  Group and from the private storage, and the next handoff is imported. The app shows one sentence that something
+  shared could not be read, before the next review. The sentence does not name the item, and it stands for all
+  handoffs that were set aside in the same import.
+- When the file cannot be copied now, such as with a full private storage, the handoff stays claimed for a later
+  attempt.
 
 Tests: `iosApp/RatatoskrTests/AppGroupInboxImporterTests.swift`.
 
@@ -64,7 +73,7 @@ Tests: `iosApp/RatatoskrTests/AppGroupInboxImporterTests.swift`.
   before the user confirms.
 - Confirmation commits a record with the source `ios_share_extension`, the key `ios-share-<handoff id>` and
   the capture time of the handoff. The handoff is removed only after that commit. Background work is
-  requested after it too, and only for a URL.
+  requested after it too.
 - The file record stores the staged id, name, type and size. It does not store the digest.
 - Cancel creates no record and removes only this handoff and its file.
 - If the commit fails, nothing is scheduled, the handoff stays recoverable, and the user sees a safe error.
@@ -80,10 +89,9 @@ Tests: `iosApp/RatatoskrTests/IosShareSmokeTests.swift`,
   time, it sends no request and schedules itself again.
 - When iOS ends the task early, the work is cancelled, and the record becomes claimable after its lease.
 - Each activation of the app also reconciles the queue and repairs a lost schedule.
-- The stored wake state holds only a time and a file size.
-- `com.ratatoskr.mobile.file-upload.processing` is a processing task for files. It needs a network, and
-  external power for a file over 32 MiB. In Low Power Mode it finishes without work and the file stays
-  pending. No production code schedules it while file submission is integration pending.
+- The stored wake state holds only a time.
+- The same task sends links and files. When iOS ends it early, the next run continues the upload from the stored
+  checkpoint.
 - Known gap: `Info.plist` lists only the refresh task in `BGTaskSchedulerPermittedIdentifiers` and declares
   no `UIBackgroundModes`. Until that changes, rely only on the work done while the app is active.
 - Known defect: a later wake time never replaces a stored earlier one, even when the earlier one has passed. The

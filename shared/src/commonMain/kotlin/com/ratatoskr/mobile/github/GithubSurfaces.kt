@@ -1,10 +1,7 @@
 package com.ratatoskr.mobile.github
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -19,57 +16,8 @@ import androidx.navigation3.runtime.NavKey
 import com.ratatoskr.mobile.presentation.AccessibleAction
 import com.ratatoskr.mobile.presentation.AccessibleHeading
 import com.ratatoskr.mobile.presentation.AccessibleStatus
-import com.ratatoskr.mobile.presentation.ValueTextField
-
-data object GithubCatalogRoute : NavKey
 
 data object GithubDetailRoute : NavKey
-
-@Composable
-@Suppress("ktlint:standard:function-naming")
-fun GithubCatalogSurface(
-    state: GithubCatalogState,
-    onSearch: (String) -> Unit,
-    onOpen: (GithubCatalogRow) -> Unit,
-    onBack: () -> Unit = {},
-) {
-    GithubColumn {
-        GithubAction("Back", onClick = onBack)
-        AccessibleHeading("GitHub repositories")
-        when (state) {
-            GithubCatalogState.PairingRequired -> BasicText("Pair this device again")
-            GithubCatalogState.CapabilityUnavailable ->
-                BasicText("GitHub is unavailable on this Ratatoskr instance")
-            is GithubCatalogState.Content -> {
-                BasicText("Contract fixture browse — not synchronized; resets when Ratatoskr restarts.")
-                BasicText("Search contract fixtures")
-                ValueTextField(
-                    value = state.acceptedQuery,
-                    onValueChange = onSearch,
-                    modifier = Modifier.fillMaxWidth().border(1.dp, Color.Gray).padding(12.dp),
-                    singleLine = true,
-                )
-                if (state.queryRejected) BasicText("Search is limited to 128 characters", style = colorStyle)
-                if (state.rows.isEmpty()) BasicText("No fixture repositories match")
-                state.rows.forEach { row ->
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, Color(0xFF92700C))
-                                .clickable { onOpen(row) }
-                                .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BasicText(row.fullName, style = TextStyle(fontSize = 20.sp))
-                        BasicText(row.description)
-                        BasicText("Open live Platform preview")
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
@@ -82,9 +30,9 @@ fun GithubDetailSurface(
     onBack: () -> Unit = {},
 ) {
     GithubColumn {
-        GithubAction("Back to GitHub fixtures", onClick = onBack)
+        GithubAction("Back", onClick = onBack)
         when (state) {
-            GithubDetailState.Idle -> BasicText("Select a fixture repository")
+            GithubDetailState.Idle -> BasicText("No repository is open")
             GithubDetailState.Loading -> BasicText("Loading live repository preview…")
             GithubDetailState.RePairingRequired -> BasicText("Pair this device again")
             is GithubDetailState.Failed -> {

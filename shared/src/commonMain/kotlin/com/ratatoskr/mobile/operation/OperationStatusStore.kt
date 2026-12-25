@@ -1,9 +1,9 @@
 package com.ratatoskr.mobile.operation
 
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.api.generated.model.OperationSummary
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.AuthorizedResult
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +33,9 @@ sealed interface OperationRepositoryResult<out T> {
 interface OperationStatusRepository {
     suspend fun list(cursor: String? = null): OperationRepositoryResult<OperationList>
 
-    suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot>
+    suspend fun read(operationId: String): OperationRepositoryResult<OperationView>
+
+    suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome>
 }
 
 fun interface OperationPollingDelay {
@@ -50,7 +52,19 @@ data class OperationPresentation(
     val warningCount: Int,
     val errorCount: Int,
     val resultCount: Int,
+    val cancellable: Boolean = false,
+    val problemCodes: List<String> = emptyList(),
+    val analysisId: String? = null,
 )
+
+/** What the user knows about the request to stop the visible operation. */
+enum class OperationCancellation {
+    None,
+    Sending,
+    Requested,
+    NotPossible,
+    Failed,
+}
 
 sealed interface OperationListState {
     data object Idle : OperationListState
@@ -79,6 +93,7 @@ sealed interface OperationDetailState {
 
     data class Content(
         val operation: OperationPresentation,
+        val cancellation: OperationCancellation = OperationCancellation.None,
     ) : OperationDetailState
 
     data object Offline : OperationDetailState
@@ -95,7 +110,10 @@ sealed interface OperationDetailState {
 class OperationListStore(
     private val repository: OperationStatusRepository,
     private val scope: CoroutineScope,
+    private val loadUnsent: suspend () -> List<UnsentCapture> = { emptyList() },
 ) {
+    private val mutableUnsent = MutableStateFlow<List<UnsentCapture>>(emptyList())
+    val unsent: StateFlow<List<UnsentCapture>> = mutableUnsent.asStateFlow()
     private val mutableState = MutableStateFlow<OperationListState>(OperationListState.Idle)
     val state: StateFlow<OperationListState> = mutableState.asStateFlow()
 
@@ -103,6 +121,7 @@ class OperationListStore(
         if (mutableState.value == OperationListState.Loading) return
         mutableState.value = OperationListState.Loading
         scope.launch {
+            mutableUnsent.value = loadUnsent()
             mutableState.value =
                 when (val result = repository.list()) {
                     is OperationRepositoryResult.Success -> {
@@ -130,6 +149,7 @@ class OperationDetailStore(
     private var visible = false
     private var pollingJob: Job? = null
     private var consecutiveFailures = 0
+    private var cancellation = OperationCancellation.None
 
     fun setVisible(visible: Boolean) {
         if (this.visible == visible) return
@@ -141,6 +161,50 @@ class OperationDetailStore(
         consecutiveFailures = 0
         pollingJob?.cancel()
         startPolling(force = true)
+    }
+
+    /** Asks Platform to stop the visible operation. The status changes only when Platform reports it. */
+    fun cancel() {
+        val current = mutableState.value as? OperationDetailState.Content ?: return
+        if (!current.operation.cancellable || cancellation.isPending()) return
+        show(current.operation, OperationCancellation.Sending)
+        scope.launch {
+            val result = repository.cancel(operationId)
+            val outcome =
+                when (result) {
+                    is OperationRepositoryResult.Success ->
+                        when (result.value) {
+                            OperationCancelOutcome.Requested -> OperationCancellation.Requested
+                            OperationCancelOutcome.AlreadyFinished -> OperationCancellation.None
+                            OperationCancelOutcome.NotCancellable -> OperationCancellation.NotPossible
+                        }
+                    OperationRepositoryResult.Unauthorized -> {
+                        end(OperationDetailState.RePairingRequired)
+                        return@launch
+                    }
+                    OperationRepositoryResult.NotFoundOrNotOwned -> {
+                        end(OperationDetailState.NotFoundOrNotOwned)
+                        return@launch
+                    }
+                    is OperationRepositoryResult.Unavailable -> OperationCancellation.Failed
+                }
+            cancellation = outcome
+            (mutableState.value as? OperationDetailState.Content)?.let { show(it.operation, outcome) }
+        }
+    }
+
+    private fun end(state: OperationDetailState) {
+        pollingJob?.cancel()
+        cancellation = OperationCancellation.None
+        mutableState.value = state
+    }
+
+    private fun show(
+        operation: OperationPresentation,
+        cancellation: OperationCancellation,
+    ) {
+        this.cancellation = if (operation.status.isTerminal()) OperationCancellation.None else cancellation
+        mutableState.value = OperationDetailState.Content(operation, this.cancellation)
     }
 
     private fun startPolling(force: Boolean = false) {
@@ -158,8 +222,8 @@ class OperationDetailStore(
                             val candidate = result.value.presentation()
                             val current =
                                 (mutableState.value as? OperationDetailState.Content)?.operation
-                            if (current == null || candidate.statusChangedAt > current.statusChangedAt) {
-                                mutableState.value = OperationDetailState.Content(candidate)
+                            if (current == null || candidate.statusChangedAt >= current.statusChangedAt) {
+                                show(candidate, cancellation)
                             }
                             val visibleOperation =
                                 (mutableState.value as? OperationDetailState.Content)?.operation
@@ -200,8 +264,11 @@ class AuthorizedOperationStatusRepository(
     override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
         execute { authorization -> api.list(authorization, cursor) }
 
-    override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+    override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
         execute { authorization -> api.read(authorization, operationId) }
+
+    override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+        execute { authorization -> api.cancel(authorization, operationId) }
 
     private suspend fun <T> execute(
         request: suspend (com.ratatoskr.mobile.identity.Authorization) -> PlatformOperationsResult<T>,
@@ -242,7 +309,7 @@ private fun OperationSummary.presentation() =
         resultCount = 0,
     )
 
-private fun OperationSnapshot.presentation() =
+private fun OperationView.presentation() =
     OperationPresentation(
         operationId = operationId,
         kind = kind,
@@ -253,7 +320,19 @@ private fun OperationSnapshot.presentation() =
         warningCount = warnings?.size ?: 0,
         errorCount = errors?.size ?: 0,
         resultCount = results?.size ?: 0,
+        cancellable = cancellable && !status.isTerminal(),
+        problemCodes = (errors.orEmpty().map { it.code } + warnings.orEmpty().map { it.code }).distinct(),
+        analysisId =
+            results.orEmpty().firstNotNullOfOrNull { result ->
+                if (result.resultKind == ANALYSIS_RESULT) ANALYSIS_TARGET.matchEntire(result.target)?.groupValues?.get(1) else null
+            },
     )
+
+private const val ANALYSIS_RESULT = "knowledge.analysis"
+private val ANALYSIS_TARGET =
+    Regex("^analysis:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
+
+private fun OperationCancellation.isPending() = this == OperationCancellation.Sending || this == OperationCancellation.Requested
 
 private fun OperationStatus.isTerminal(): Boolean =
     this == OperationStatus.SUCCEEDED ||

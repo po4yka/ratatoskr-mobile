@@ -1,10 +1,13 @@
 package com.ratatoskr.mobile.operation
 
 import app.cash.turbine.test
+import com.ratatoskr.mobile.api.generated.model.ErrorEnvelope
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
+import com.ratatoskr.mobile.api.generated.model.OperationResultRef
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.api.generated.model.OperationSummary
+import com.ratatoskr.mobile.api.generated.model.OperationView
+import com.ratatoskr.mobile.api.generated.model.WarningEnvelope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
@@ -143,6 +146,150 @@ class OperationStatusViewModelTest {
             assertEquals(OperationStatus.RUNNING, content(store).status)
         }
 
+    @Test
+    fun terminal_detail_exposes_stable_codes_and_the_resulting_analysis() =
+        runTest {
+            val finished =
+                snapshot(OperationStatus.PARTIALLY_SUCCEEDED, 1).copy(
+                    errors = listOf(ErrorEnvelope("content.extraction.failed", "raw text", false)),
+                    warnings =
+                        listOf(
+                            WarningEnvelope("knowledge.analysis.deferred", "raw text"),
+                            WarningEnvelope("knowledge.analysis.deferred", "raw text"),
+                        ),
+                    results =
+                        listOf(
+                            OperationResultRef("content.document", "document:whatever"),
+                            OperationResultRef("knowledge.analysis", "analysis:$ANALYSIS_ID"),
+                        ),
+                )
+            val store = detailStore(FakeRepository(readResults = mutableListOf(OperationRepositoryResult.Success(finished))))
+
+            store.setVisible(true)
+            runCurrent()
+
+            assertEquals(listOf("content.extraction.failed", "knowledge.analysis.deferred"), content(store).problemCodes)
+            assertEquals(ANALYSIS_ID, content(store).analysisId)
+        }
+
+    @Test
+    fun hostile_analysis_target_opens_nothing() =
+        runTest {
+            val finished =
+                snapshot(OperationStatus.SUCCEEDED, 1).copy(
+                    results = listOf(OperationResultRef("knowledge.analysis", "analysis:../../devices")),
+                )
+            val store = detailStore(FakeRepository(readResults = mutableListOf(OperationRepositoryResult.Success(finished))))
+
+            store.setVisible(true)
+            runCurrent()
+
+            assertEquals(null, content(store).analysisId)
+        }
+
+    @Test
+    fun work_that_becomes_cancellable_without_a_new_status_offers_cancel() =
+        runTest {
+            val repository =
+                FakeRepository(
+                    readResults =
+                        mutableListOf(
+                            OperationRepositoryResult.Success(snapshot(OperationStatus.RUNNING, 1)),
+                            OperationRepositoryResult.Success(snapshot(OperationStatus.RUNNING, 1).copy(cancellable = true)),
+                        ),
+                )
+            val store = detailStore(repository)
+
+            store.setVisible(true)
+            runCurrent()
+            assertEquals(false, content(store).cancellable)
+            advanceTimeBy(2.seconds)
+            runCurrent()
+
+            assertEquals(true, content(store).cancellable)
+            store.setVisible(false)
+        }
+
+    @Test
+    fun cancel_is_sent_once_and_the_status_stays_until_platform_reports_it() =
+        runTest {
+            val running = snapshot(OperationStatus.RUNNING, 1).copy(cancellable = true)
+            val repository =
+                FakeRepository(
+                    readResults =
+                        mutableListOf(
+                            OperationRepositoryResult.Success(running),
+                            OperationRepositoryResult.Success(running),
+                            OperationRepositoryResult.Success(snapshot(OperationStatus.CANCELLED, 3)),
+                        ),
+                    cancelResults = mutableListOf(OperationRepositoryResult.Success(OperationCancelOutcome.Requested)),
+                )
+            val store = detailStore(repository)
+            store.setVisible(true)
+            runCurrent()
+
+            store.cancel()
+            store.cancel()
+            runCurrent()
+
+            assertEquals(1, repository.cancelCount)
+            assertEquals(OperationStatus.RUNNING, content(store).status)
+            assertEquals(OperationCancellation.Requested, cancellation(store))
+            advanceTimeBy(2.seconds)
+            runCurrent()
+            assertEquals(OperationCancellation.Requested, cancellation(store))
+            advanceTimeBy(2.seconds)
+            runCurrent()
+            assertEquals(OperationStatus.CANCELLED, content(store).status)
+            assertEquals(OperationCancellation.None, cancellation(store))
+        }
+
+    @Test
+    fun cancel_that_no_service_obeys_or_that_gets_no_answer_is_shown() =
+        runTest {
+            val running = snapshot(OperationStatus.RUNNING, 1).copy(cancellable = true)
+            val repository =
+                FakeRepository(
+                    readResults = mutableListOf(OperationRepositoryResult.Success(running)),
+                    cancelResults =
+                        mutableListOf(
+                            OperationRepositoryResult.Unavailable(retryable = true),
+                            OperationRepositoryResult.Success(OperationCancelOutcome.NotCancellable),
+                        ),
+                )
+            val store = detailStore(repository)
+            store.setVisible(true)
+            runCurrent()
+
+            store.cancel()
+            runCurrent()
+            assertEquals(OperationCancellation.Failed, cancellation(store))
+            store.cancel()
+            runCurrent()
+            assertEquals(OperationCancellation.NotPossible, cancellation(store))
+            store.setVisible(false)
+        }
+
+    @Test
+    fun operation_that_is_not_cancellable_sends_no_cancel() =
+        runTest {
+            val repository =
+                FakeRepository(
+                    readResults = mutableListOf(OperationRepositoryResult.Success(snapshot(OperationStatus.RUNNING, 1))),
+                )
+            val store = detailStore(repository)
+            store.setVisible(true)
+            runCurrent()
+
+            store.cancel()
+            runCurrent()
+
+            assertEquals(0, repository.cancelCount)
+            store.setVisible(false)
+        }
+
+    private fun cancellation(store: OperationDetailStore) = assertIs<OperationDetailState.Content>(store.state.value).cancellation
+
     private fun kotlinx.coroutines.test.TestScope.detailStore(repository: FakeRepository) =
         OperationDetailStore(
             operationId = OPERATION_ID,
@@ -155,13 +302,20 @@ class OperationStatusViewModelTest {
 
     private class FakeRepository(
         private val listResults: MutableList<OperationRepositoryResult<OperationList>> = mutableListOf(),
-        private val readResults: MutableList<OperationRepositoryResult<OperationSnapshot>> = mutableListOf(),
+        private val readResults: MutableList<OperationRepositoryResult<OperationView>> = mutableListOf(),
+        private val cancelResults: MutableList<OperationRepositoryResult<OperationCancelOutcome>> = mutableListOf(),
     ) : OperationStatusRepository {
         var readCount = 0
+        var cancelCount = 0
+
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> {
+            cancelCount += 1
+            return cancelResults.removeAt(0)
+        }
 
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> = listResults.removeAt(0)
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> {
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> {
             readCount += 1
             return readResults.removeAt(0)
         }
@@ -169,6 +323,7 @@ class OperationStatusViewModelTest {
 
     private fun summary(status: OperationStatus) =
         OperationSummary(
+            cancellable = false,
             acceptedAt = BASE,
             correlationId = "operation:$OPERATION_ID",
             kind = "capture",
@@ -183,7 +338,8 @@ class OperationStatusViewModelTest {
     private fun snapshot(
         status: OperationStatus,
         minute: Int,
-    ) = OperationSnapshot(
+    ) = OperationView(
+        cancellable = false,
         acceptedAt = BASE,
         correlationId = "operation:$OPERATION_ID",
         kind = "capture",
@@ -193,11 +349,12 @@ class OperationStatusViewModelTest {
         statusChangedAt = BASE + minute.seconds,
         progressPercent = if (status == OperationStatus.SUCCEEDED) 100 else 25,
         stage = if (status == OperationStatus.SUCCEEDED) "done" else "extracting",
-        terminatedAt = if (status == OperationStatus.SUCCEEDED) BASE + minute.seconds else null,
+        terminatedAt = if (status != OperationStatus.RUNNING && status != OperationStatus.QUEUED) BASE + minute.seconds else null,
     )
 
     private companion object {
         const val OPERATION_ID = "0198f4b0-8f9a-7000-8000-000000000001"
+        const val ANALYSIS_ID = "0198f4b0-8f9a-7000-8000-00000000000a"
         val BASE = Instant.parse("2026-08-29T00:00:00Z")
     }
 }

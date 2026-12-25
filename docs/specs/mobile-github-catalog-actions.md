@@ -1,7 +1,8 @@
-# Mobile GitHub catalog and actions
+# Mobile GitHub repository and actions
 
-Browsing GitHub repositories in the app, the detail of one repository, and the actions metadata, track and
-star. A paired user sees it when Platform offers GitHub support.
+The detail of one GitHub repository, and the actions metadata, track and star. A paired user sees it when Platform
+offers GitHub support. A repository link opens it. The list of the repositories is another view that only reads, see
+`mobile-source-views.md`.
 
 ## Availability
 
@@ -9,21 +10,12 @@ star. A paired user sees it when Platform offers GitHub support.
   `github` service entry that is not stale and has an observation time.
 - That entry holds exactly the keys `repository_preview`, which must be `true`, and `repository_actions`, a list
   of known actions without repeats. Any other shape means unavailable.
+- While the session is renewed or the capabilities are read again, the last availability stays.
 - Otherwise the screen shows that pairing is needed or that GitHub is unavailable, and offers no action.
-
-## Catalog
-
-- Platform has no public list or search contract. The catalog is a fixed set of fixture repositories in a fixed
-  order, labelled as not synchronized with Platform. Browsing and searching send no request.
-- Search ignores case and matches the repository name and description. An empty query shows the whole catalog.
-- A query is at most 128 characters. A longer one is refused, not cut, and the last accepted results stay.
-
-Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogStoreTest.kt`,
-`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogUiTest.kt`.
 
 ## Repository detail
 
-- Selecting a repository sends `POST /v1/gh/repositories/preview` to Platform with its canonical
+- Opening a repository sends `POST /v1/gh/repositories/preview` to Platform with its canonical
   `https://github.com/<owner>/<name>` address. The app never calls GitHub directly and follows no redirect.
 - A `401` causes one session refresh and one more request. Proven revocation erases the local session and leads
   to re-pairing.
@@ -41,6 +33,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubCatalogSt
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubContractCodecTest.kt`,
 `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/PlatformGithubApiTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/github/GithubDetailUiTest.kt`,
 `tooling/tests/github_contract_fixture_test.sh`.
 
 ## Confirmation
@@ -66,8 +59,8 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/github/GithubConfirmat
 - It never holds a GitHub token, a provider error text, a policy or hidden content.
 - When no answer arrives, the outcome is unknown. The user can retry, and the retry sends the same request with
   the same key. When the context has changed, the retry is no longer offered.
-- Known defect: a session refresh during a preview or an action changes the detail to "Pair this device again",
-  and the answer is dropped. The user has to open the repository again.
+- The answer of an action that was sent is shown also after a session refresh, and when GitHub is not available any more
+  when it comes. The screen then offers no action. Only the end of the pairing drops the answer.
 
 ## Outcome
 

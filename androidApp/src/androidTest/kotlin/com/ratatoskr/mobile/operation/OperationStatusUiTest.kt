@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +50,22 @@ class OperationStatusUiTest {
         compose.onNodeWithText("Partially completed").assertIsDisplayed()
         compose.onNodeWithText("Failed").assertIsDisplayed()
         compose.onNodeWithText("Completed").assertIsDisplayed()
+    }
+
+    @Test
+    fun captures_without_an_operation_are_listed_with_their_reason() {
+        compose.setContent {
+            OperationListSurface(
+                state = OperationListState.Empty,
+                unsent = listOf(UnsentCapture("local-1", "paper.pdf", UnsentReason.ServerStorageFull)),
+                onRefresh = {},
+                onOpen = {},
+            )
+        }
+
+        compose.onNodeWithText("Not sent yet").assertIsDisplayed()
+        compose.onNodeWithText("paper.pdf").assertIsDisplayed()
+        compose.onNodeWithText("no room", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -105,6 +123,53 @@ class OperationStatusUiTest {
         compose.onNodeWithText("Retry").assertIsDisplayed()
         compose.runOnIdle { showDetail = true }
         compose.onNodeWithText("Pair device").assertIsDisplayed()
+    }
+
+    @Test
+    fun ended_operation_shows_a_sentence_for_its_code_and_opens_the_analysis() {
+        var opened: String? = null
+        compose.setContent {
+            OperationDetailSurface(
+                state =
+                    OperationDetailState.Content(
+                        operation("detail", OperationStatus.PARTIALLY_SUCCEEDED).copy(
+                            problemCodes = listOf("knowledge.analysis.deferred"),
+                            analysisId = "analysis",
+                        ),
+                    ),
+                onRetry = {},
+                onPair = {},
+                onOpenAnalysis = { opened = it },
+            )
+        }
+
+        compose.onNodeWithText("The document is saved. Its analysis waits and will come later.").assertIsDisplayed()
+        compose.onNodeWithText("Stop the operation").assertDoesNotExist()
+        compose.onNodeWithText("Open the analysis").performClick()
+        compose.runOnIdle { assertEquals("analysis", opened) }
+    }
+
+    @Test
+    fun stop_asks_first_and_is_offered_only_while_cancellable() {
+        var cancels = 0
+        var state by mutableStateOf(
+            OperationDetailState.Content(operation("detail", OperationStatus.RUNNING).copy(cancellable = true)),
+        )
+        compose.setContent {
+            OperationDetailSurface(state, onRetry = {}, onPair = {}, onCancel = { cancels += 1 })
+        }
+
+        compose.onNodeWithText("Stop the operation").performClick()
+        compose.runOnIdle { assertEquals(0, cancels) }
+        compose.onNodeWithText("Stop it now").performClick()
+        compose.runOnIdle {
+            assertEquals(1, cancels)
+            state = state.copy(cancellation = OperationCancellation.Requested)
+        }
+        compose.onNodeWithText("Stop the operation").assertDoesNotExist()
+        compose
+            .onNodeWithText("You asked to stop it. It runs until the service confirms the stop.")
+            .assertIsDisplayed()
     }
 
     private fun operation(

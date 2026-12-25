@@ -17,7 +17,6 @@ import androidx.room3.withWriteTransaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.transfer.UploadCheckpoint
-import com.ratatoskr.mobile.transfer.generated.TransferBlobRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -27,7 +26,6 @@ import kotlinx.serialization.json.Json
     tableName = "capture_queue",
     indices = [
         Index(value = ["idempotencyKey"], unique = true),
-        Index(value = ["ownerOrigin", "ownerAccountId", "source", "sourceSequence"], unique = true),
         Index(value = ["ownerOrigin", "ownerAccountId", "state", "nextEligibleEpochMillis"]),
     ],
 )
@@ -37,7 +35,6 @@ data class QueueEntity(
     val ownerOrigin: String,
     val ownerAccountId: String,
     val source: String,
-    val sourceSequence: Long,
     val state: String,
     val nextEligibleEpochMillis: Long,
     val recordJson: String,
@@ -79,13 +76,6 @@ data class UploadTransferEntity(
     @PrimaryKey val captureLocalId: String,
     val resumptionToken: String,
     val transferJson: String,
-)
-
-@kotlinx.serialization.Serializable
-private data class PersistedUploadTransfer(
-    val checkpoint: UploadCheckpoint,
-    val receipt: TransferBlobRef?,
-    val stagedArtifactReclaimable: Boolean,
 )
 
 @Dao
@@ -147,20 +137,11 @@ private class RoomQueueTransaction(
     override suspend fun records(): List<QueueRecord> {
         val transfers =
             dao.transfers().associate { entity ->
-                entity.captureLocalId to queueJson.decodeFromString<PersistedUploadTransfer>(entity.transferJson)
+                entity.captureLocalId to queueJson.decodeFromString<UploadCheckpoint>(entity.transferJson)
             }
         return dao.records().map { entity ->
             val record = queueJson.decodeFromString<QueueRecord>(entity.recordJson)
-            val transfer = transfers[record.localId]
-            if (transfer == null) {
-                record
-            } else {
-                record.copy(
-                    uploadCheckpoint = transfer.checkpoint,
-                    uploadReceipt = transfer.receipt,
-                    stagedArtifactReclaimable = transfer.stagedArtifactReclaimable,
-                )
-            }
+            record.copy(uploadCheckpoint = transfers[record.localId])
         }
     }
 
@@ -196,11 +177,7 @@ private class RoomQueueTransaction(
                 resumptionToken = checkpoint.resumptionToken,
                 transferJson =
                     queueJson.encodeToString(
-                        PersistedUploadTransfer(
-                            checkpoint = checkpoint,
-                            receipt = record.uploadReceipt,
-                            stagedArtifactReclaimable = record.stagedArtifactReclaimable,
-                        ),
+                        checkpoint,
                     ),
             ),
         )
@@ -214,7 +191,6 @@ private fun QueueRecord.toEntity() =
         ownerOrigin = request.owner.origin,
         ownerAccountId = request.owner.accountId,
         source = request.source.name,
-        sourceSequence = sourceSequence,
         state = state.name,
         nextEligibleEpochMillis = nextEligibleAt.toEpochMilliseconds(),
         recordJson = queueJson.encodeToString(this),

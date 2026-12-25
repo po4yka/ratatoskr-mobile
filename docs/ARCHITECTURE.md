@@ -174,9 +174,8 @@ star
 
 `star` requires a clear confirmation of the external provider mutation. Mobile never receives the GitHub token.
 
-The implemented catalog list/search is a deterministic, reset-on-restart fixture because Platform
-does not publish a list/search contract. Selecting a row requests live detail through Platform;
-fixture metadata is never substituted as action authority. `track` confirms desired backup policy,
+The app has no repository list, because Platform publishes no list/search contract. A repository link
+requests live detail through Platform. `track` confirms desired backup policy,
 not completed backup bytes.
 
 ### 6.4. File/document
@@ -207,12 +206,13 @@ Text is size-limited, stored as explicit user content, and can include source-ap
 ADR-0002 implements the Android URL slice, and ADR-0006 adds the file slice. The Android entrypoint
 handles:
 
-- `ACTION_SEND` for `text/plain`, `application/pdf`, `image/jpeg` and `image/png`;
+- `ACTION_SEND` for `text/plain` and `application/pdf`;
 - exactly one bounded `http` or `https` URL found anywhere in the shared text, or one granted
   `content://` file that is copied into protected staging;
 - hostile scheme, multiple-URL, oversized, missing, and unsupported-text refusal;
 - shared Compose preview and explicit confirmation;
-- fail-closed, reactive `content.submit` capability gating;
+- fail-closed, reactive capability gating, `content.submit` for a link and `content.submit_file` for a PDF;
+  a link can also be queued while the server was not reached;
 - durable queue creation before content-free WorkManager scheduling;
 - operation list/detail, generic notification, and validated operation-UUID routing.
 
@@ -299,8 +299,8 @@ different Platform operations fails closed without overwriting the first observa
 
 ### 9.3. Concurrency
 
-Each owner-scoped source lane is FIFO. Only its oldest unfinished item can be claimed; another lane
-may proceed while that head waits. A finite lease and claim token recover abandoned work after
+Captures do not wait for each other. An owner has one open claim at a time, and the ready item that is
+eligible longest goes first. A finite lease and claim token recover abandoned work after
 process death and reject stale attempt outcomes. Retryable failures use bounded equal-jitter
 exponential backoff and later bounded server hints.
 
@@ -381,7 +381,8 @@ An in-memory current-session capabilities snapshot drives feature visibility:
 
 ```text
 content.submit
-github service: repository_preview + repository_actions
+content.submit_file
+github service: its section offers the catalog; repository_preview + repository_actions offer the actions
 vault.snapshots
 social.x
 social.instagram_capture
@@ -394,9 +395,10 @@ library.read_state
 
 The coordinator fetches capabilities after restoration, pairing, and device-root recovery. Unknown
 top-level names remain visible as data but cannot enable local behavior because feature checks
-accept only closed projections. The GitHub surface additionally requires exactly one current,
+accept only closed projections. The live views of a source service need only its section in `services`,
+and the last document counts after a failed read, because these views only read. The GitHub action surface additionally requires exactly one current,
 non-stale `github` service document with `repository_preview == true` and a duplicate-free closed
-`repository_actions` set. Missing or stale capability state returns false for every feature;
+`repository_actions` set. Missing or stale capability state returns false for every other feature;
 stale data may remain display-only context. A `401` receives one serialized session refresh/recovery
 and one capability retry. The client does not infer a backend service from an endpoint error alone.
 
@@ -445,10 +447,11 @@ Unicode-scalar query, preserves Platform rank, bounds pages, and fences response
 generation, and offset so an older response cannot replace newer intent. It does not add a local
 index/cache or synthesize timestamps.
 
-Full reader, favorite, note, collection, tag, social-reader, and AI-archive-reader contracts are
-not public. A separate in-memory contract-fixture repository supplies those shared Compose
-surfaces, marks every projection `ContractFixture`/integration-pending, resets on process restart,
-and never calls Platform. Fixture content is a small inert block model; no HTML or WebView is used.
+The reader, the favorite, tags and collections use the public `/v1/library` routes under the same
+capability. Each store keeps the last data that Platform confirmed and fences late answers by
+generation. A document is a list of typed blocks drawn as inert text; no HTML or WebView is used.
+Notes, social posts and AI archives have no public route, so there is no screen for them. When the
+pairing ends, the stores of one account are cleared.
 
 ## 17. Navigation and deep links
 
@@ -456,10 +459,8 @@ Implemented library destinations include:
 
 ```text
 ratatoskr://library/analyses/<canonical-uuid>
-ratatoskr://library/social/<x|instagram|threads>/<canonical-uuid>
-ratatoskr://library/ai-archives/<chatgpt|claude>/<canonical-uuid>
 https://<configured-host>/analyses/<canonical-uuid>
-https://<configured-host>/collections/<slug>
+https://<configured-host>/collections/<canonical-uuid>
 https://<configured-host>/repos/<owner>/<repository>
 Settings
 ```
@@ -478,13 +479,13 @@ not deployment of `assetlinks.json`, AASA, DNS, or TLS for that host.
 
 The implemented URL flow uses unique WorkManager work with connected-network constraints and a
 content-free request. The worker drains bounded durable queue work, schedules the next persisted
-eligibility time, and returns OS success on auth-required state to avoid a retry storm. File work is a
-separate worker with battery and storage constraints; it sends no bytes while delivery is
-`IntegrationPending`.
+eligibility time, and returns OS success on auth-required state to avoid a retry storm. The same
+work sends a staged PDF in chunks and continues it from the stored checkpoint. A request that comes
+during a run waits for its end, because replacing the unique work would cancel an upload.
 
 ### iOS
 
-Use supported background URL sessions and task scheduling. Share Extension does not own ongoing network work.
+The refresh task, each activation and a capture that is confirmed in the app run the same queue drain. Share Extension does not own ongoing network work.
 
 ### Common rules
 

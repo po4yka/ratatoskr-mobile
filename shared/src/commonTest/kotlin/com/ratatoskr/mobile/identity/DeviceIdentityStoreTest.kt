@@ -71,4 +71,67 @@ class DeviceIdentityStoreTest {
 
             assertEquals(DeviceIdentityUiState.RePairingRequired, store.uiState.value)
         }
+
+    @Test
+    fun failed_new_pairing_on_a_paired_device_shows_the_reason_and_stays_paired() =
+        runTest {
+            val api =
+                FakePlatformIdentityApi().apply {
+                    pairResult = IdentityResult.Failure(IdentityFailure.PairingRefused)
+                }
+            val store =
+                DeviceIdentityStore(
+                    manager = DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials())),
+                    scope = backgroundScope,
+                )
+            runCurrent()
+
+            store.dispatch(DeviceIdentityAction.SubmitPairing)
+            runCurrent()
+
+            val paired = assertIs<DeviceIdentityUiState.Paired>(store.uiState.value)
+            assertEquals(IdentityFailure.PairingRefused, paired.pairingFailure)
+        }
+
+    @Test
+    fun temporary_authorization_failure_does_not_ask_for_a_new_pairing() =
+        runTest {
+            val api =
+                FakePlatformIdentityApi().apply {
+                    refreshResults += IdentityResult.Failure(IdentityFailure.Uncertain)
+                    recoveryResults += IdentityResult.Failure(IdentityFailure.Uncertain)
+                }
+            val store =
+                DeviceIdentityStore(
+                    manager = DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials())),
+                    scope = backgroundScope,
+                )
+            runCurrent()
+
+            store.dispatch(DeviceIdentityAction.RetryAuthorization)
+            runCurrent()
+
+            assertIs<DeviceIdentityUiState.Paired>(store.uiState.value)
+        }
+
+    @Test
+    fun failed_erasure_is_shown() =
+        runTest {
+            val api =
+                FakePlatformIdentityApi().apply {
+                    refreshResults += IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    recoveryResults += IdentityResult.Failure(IdentityFailure.Unauthorized)
+                }
+            val store =
+                DeviceIdentityStore(
+                    manager = DeviceSessionManager(api, MemoryCredentialStorage(deviceCredentials())) { false },
+                    scope = backgroundScope,
+                )
+            runCurrent()
+
+            store.dispatch(DeviceIdentityAction.RetryAuthorization)
+            runCurrent()
+
+            assertEquals(DeviceIdentityUiState.ErasureIncomplete, store.uiState.value)
+        }
 }

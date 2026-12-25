@@ -1,7 +1,7 @@
 package com.ratatoskr.mobile.operation
 
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.identity.Authorization
 
 sealed interface PlatformOperationsResult<out T> {
@@ -18,6 +18,13 @@ sealed interface PlatformOperationsResult<out T> {
     ) : PlatformOperationsResult<Nothing>
 }
 
+/** What Platform answered to a request to stop an operation. Only the service that does the work ends it. */
+enum class OperationCancelOutcome {
+    Requested,
+    AlreadyFinished,
+    NotCancellable,
+}
+
 interface PlatformOperationsApi {
     suspend fun list(
         authorization: Authorization,
@@ -27,5 +34,10 @@ interface PlatformOperationsApi {
     suspend fun read(
         authorization: Authorization,
         operationId: String,
-    ): PlatformOperationsResult<OperationSnapshot>
+    ): PlatformOperationsResult<OperationView>
+
+    suspend fun cancel(
+        authorization: Authorization,
+        operationId: String,
+    ): PlatformOperationsResult<OperationCancelOutcome>
 }

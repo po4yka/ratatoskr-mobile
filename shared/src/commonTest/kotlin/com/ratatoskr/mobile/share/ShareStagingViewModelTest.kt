@@ -283,7 +283,66 @@ class ShareStagingViewModelTest {
                 CapturePayload.FileReference("artifact-1", "synthetic.pdf", "application/pdf", 18),
                 record.request.payload,
             )
-            assertEquals(listOf("persist"), events)
+            assertEquals(listOf("persist", "schedule"), events)
+            assertEquals("Safely queued. Ratatoskr will submit it when online.", queued.message)
+        }
+
+    @Test
+    fun a_link_is_queued_while_the_server_was_not_reached() =
+        runTest {
+            val events = mutableListOf<String>()
+            val fixture = fixture(events, submissionAccess = MutableStateFlow(ShareSubmissionAccess.ServerNotReached))
+            val ready = assertIs<ShareStagingState.Ready>(fixture.store.state.value)
+            assertTrue(ready.canSubmit)
+            assertEquals(
+                "Ratatoskr has not reached your server yet. The link is saved on this device and sent when it answers.",
+                ready.message,
+            )
+
+            fixture.store.dispatch(ShareStagingAction.Confirm)
+            advanceUntilIdle()
+            fixture.store.close()
+
+            assertIs<ShareStagingState.Queued>(fixture.store.state.value)
+            assertEquals(listOf("persist", "schedule"), events)
+        }
+
+    @Test
+    fun a_file_waits_until_the_server_says_that_it_takes_files() =
+        runTest {
+            val fixture =
+                fixture(
+                    mutableListOf(),
+                    intake = fileIntake(),
+                    submissionAccess = MutableStateFlow(ShareSubmissionAccess.ServerNotReached),
+                )
+
+            val ready = assertIs<ShareStagingState.Ready>(fixture.store.state.value)
+            fixture.store.close()
+
+            assertFalse(ready.canSubmit)
+            assertEquals("Ratatoskr has not reached your server yet. Try again when it answers.", ready.message)
+        }
+
+    @Test
+    fun a_file_is_refused_with_its_own_sentence_when_the_server_takes_none() =
+        runTest {
+            val events = mutableListOf<String>()
+            val fixture =
+                fixture(
+                    events,
+                    intake = fileIntake(),
+                    submissionAccess = MutableStateFlow(ShareSubmissionAccess.CapabilityUnavailable),
+                )
+
+            fixture.store.dispatch(ShareStagingAction.Confirm)
+            advanceUntilIdle()
+            fixture.store.close()
+
+            val ready = assertIs<ShareStagingState.Ready>(fixture.store.state.value)
+            assertFalse(ready.canSubmit)
+            assertEquals("This Ratatoskr server does not take files, so this PDF cannot be saved.", ready.message)
+            assertTrue(events.isEmpty())
         }
 
     @Test

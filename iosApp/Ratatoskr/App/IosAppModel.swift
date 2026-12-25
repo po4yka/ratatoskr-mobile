@@ -7,7 +7,6 @@ import UserNotifications
 final class IosAppModel: ObservableObject {
   let controller: IosApplicationController
   private let scheduler: IosSubmissionScheduler
-  private let fileScheduler: IosFileUploadScheduler
   private let eraser: IosLocalDataEraser
   private let inbox: AppGroupInbox?
   private let privateStagingURL: URL
@@ -27,7 +26,6 @@ final class IosAppModel: ObservableObject {
     let accessGroup =
       Bundle.main.object(forInfoDictionaryKey: "RatatoskrKeychainAccessGroup") as? String ?? ""
     let schedulerBox = SchedulerBox()
-    let fileSchedulerBox = FileSchedulerBox()
     let controllerBox = ControllerBox()
     let queuePath = applicationSupport.appendingPathComponent("capture-queue.sqlite").path
     let privateStagingURL = applicationSupport.appendingPathComponent(
@@ -53,10 +51,7 @@ final class IosAppModel: ObservableObject {
         } ?? []),
       userDefaultsSuites: [Bundle.main.bundleIdentifier].compactMap { $0 },
       boundary: LiveIosEraseBoundary(
-        cancelActive: {
-          schedulerBox.scheduler?.cancelAll()
-          fileSchedulerBox.scheduler?.cancelAll()
-        }),
+        cancelActive: { schedulerBox.scheduler?.cancelAll() }),
       clearCredentials: { try credentials.clear() },
       credentialsPresent: { try credentials.load() != nil },
       closeQueue: { controllerBox.controller?.closeQueueForLocalErasure() })
@@ -68,7 +63,9 @@ final class IosAppModel: ObservableObject {
       scheduleNativeWake: { wake in
         schedulerBox.scheduler?.schedule(nextWakeEpochMilliseconds: wake?.int64Value)
       },
-      onProvenRevocation: { _ = eraser.begin(reason: "proven_remote_revocation") },
+      onProvenRevocation: {
+        KotlinBoolean(bool: eraser.begin(reason: "proven_remote_revocation"))
+      },
       localArtifactRoots: [privateStagingURL.path],
       eraseLocalData: { KotlinBoolean(bool: eraser.begin(reason: "confirmed_clear_data")) }
     )
@@ -87,14 +84,8 @@ final class IosAppModel: ObservableObject {
       drain: { try await Self.reconcile(controller) }
     )
     schedulerBox.scheduler = scheduler
-    fileScheduler = IosFileUploadScheduler(
-      boundary: LiveIosProcessingTaskBoundary(),
-      lowPowerMode: { ProcessInfo.processInfo.isLowPowerModeEnabled },
-      drain: { throw FileTransferIntegrationPending() })
-    fileSchedulerBox.scheduler = fileScheduler
     inbox = appGroupURL.map(AppGroupInbox.init)
     scheduler.start()
-    fileScheduler.start()
     controller.start()
   }
 
@@ -102,7 +93,6 @@ final class IosAppModel: ObservableObject {
     controller.setSceneActive(active: active)
     guard active else { return }
     scheduler.sceneActivated()
-    fileScheduler.sceneActivated()
     Task { await importNextHandoff() }
   }
 
@@ -120,12 +110,13 @@ final class IosAppModel: ObservableObject {
   private func importNextHandoff() async {
     guard claim == nil, let inbox else { return }
     do {
-      guard let next = try await inbox.claimNext() else { return }
+      let ready = try await inbox.nextHandoff(importingTo: privateStagingURL)
+      await reportSetAsideHandoff(inbox)
+      guard let ready else { return }
+      let next = ready.claim
       claim = next
       if let file = next.envelope.file {
-        let imported = try AppGroupPrivateArtifactImporter(privateRootURL: privateStagingURL)
-          .import(next)
-        privateArtifactURL = imported.privateURL
+        privateArtifactURL = ready.privateArtifact?.privateURL
         controller.presentFileShare(
           handoffId: next.envelope.id.uuidString.lowercased(),
           stagedFileId: file.artifactID.uuidString.lowercased(),
@@ -166,9 +157,12 @@ final class IosAppModel: ObservableObject {
         }
       )
     } catch {
-      if let claim { await inbox.retain(claim) }
-      claim = nil
+      await reportSetAsideHandoff(inbox)
     }
+  }
+
+  private func reportSetAsideHandoff(_ inbox: AppGroupInbox) async {
+    if await inbox.takeSetAsideReport() { controller.reportUnreadableHandoff() }
   }
 
   private func finishClaim(committed: Bool) async {
@@ -209,20 +203,8 @@ final class IosAppModel: ObservableObject {
   }
 }
 
-private struct FileTransferIntegrationPending: Error {}
-
 private final class ControllerBox: @unchecked Sendable {
   weak var controller: IosApplicationController?
-}
-
-private final class FileSchedulerBox: @unchecked Sendable {
-  private let lock = NSLock()
-  private var stored: IosFileUploadScheduler?
-
-  var scheduler: IosFileUploadScheduler? {
-    get { lock.withLock { stored } }
-    set { lock.withLock { stored = newValue } }
-  }
 }
 
 private final class LiveIosEraseBoundary: IosEraseBoundary {
@@ -233,7 +215,6 @@ private final class LiveIosEraseBoundary: IosEraseBoundary {
   func cancelBackgroundAndNotifications() {
     cancelActive()
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: IosSubmissionScheduler.identifier)
-    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: IosFileUploadScheduler.identifier)
     UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
   }

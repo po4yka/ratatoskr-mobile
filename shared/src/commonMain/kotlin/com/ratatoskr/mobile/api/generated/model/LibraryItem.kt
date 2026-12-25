@@ -37,7 +37,7 @@ import kotlinx.serialization.encoding.*
  * @param readState The effective user read state.
  * @param title A bounded display title.
  * @param score A finite positive relevance score, absent for browse results.
- * @param snippet A bounded result excerpt, absent for browse results.
+ * @param snippet A bounded result excerpt, absent for browse results.  `<b>` and `</b>` mark each matched word. Everything else is plain text of the source, which a client must escape. The source can contain the same two marks, and an excerpt that was cut at 512 characters can end without the closing mark or inside a mark.
  */
 @Serializable
 
@@ -58,7 +58,7 @@ data class LibraryItem (
     /* A finite positive relevance score, absent for browse results. */
     @SerialName(value = "score") val score: kotlin.Float? = null,
 
-    /* A bounded result excerpt, absent for browse results. */
+    /* A bounded result excerpt, absent for browse results.  `<b>` and `</b>` mark each matched word. Everything else is plain text of the source, which a client must escape. The source can contain the same two marks, and an excerpt that was cut at 512 characters can end without the closing mark or inside a mark. */
     @SerialName(value = "snippet") val snippet: kotlin.String? = null
 
 ) {

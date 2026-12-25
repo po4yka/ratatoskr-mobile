@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 onDetailStoreActive = { activeDetailStore = it },
                 library = container.library,
                 github = container.github,
+                sources = container.sources,
                 initialContentRoute = pendingContentRoute,
                 localStorageStore = container.localStorageStore,
                 notificationStore = container.notificationStore,
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
                             is AndroidStagingResult.Rejected ->
                                 Rejected(
                                     when (staged.failure) {
+                                        AndroidStagingFailure.Empty -> ShareIntakeRejection.EmptyFile
                                         AndroidStagingFailure.Oversized -> ShareIntakeRejection.OversizedFile
                                         AndroidStagingFailure.CapacityExceeded ->
                                             ShareIntakeRejection.StorageCapacityExceeded

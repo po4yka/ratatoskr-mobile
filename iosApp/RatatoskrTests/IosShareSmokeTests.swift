@@ -21,9 +21,11 @@ final class IosShareSmokeTests: XCTestCase {
     )
     XCTAssertEqual(controller.pendingLibraryRouteId(), "abcdef01-0000-4000-8000-000000000001")
     XCTAssertTrue(
-      controller.acceptLibraryLink(value: "https://links.ratatoskr.test/collections/inbox")
+      controller.acceptLibraryLink(
+        value:
+          "https://links.ratatoskr.test/collections/abcdef01-0000-4000-8000-0000000000c1")
     )
-    XCTAssertEqual(controller.pendingLibraryRouteId(), "inbox")
+    XCTAssertEqual(controller.pendingLibraryRouteId(), "abcdef01-0000-4000-8000-0000000000c1")
     XCTAssertTrue(
       controller.acceptLibraryLink(value: "https://links.ratatoskr.test/repos/ratatoskr/mobile")
     )

@@ -1,37 +1,34 @@
 package com.ratatoskr.mobile
 
-import com.ratatoskr.mobile.api.generated.model.LibraryPage
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
-import com.ratatoskr.mobile.api.generated.model.ReadState
-import com.ratatoskr.mobile.api.generated.model.ReadStateResource
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CaptureSource
 import com.ratatoskr.mobile.identity.Authorization
-import com.ratatoskr.mobile.library.FixtureIds
-import com.ratatoskr.mobile.library.FixtureMutationResult
-import com.ratatoskr.mobile.library.LibraryAccess
-import com.ratatoskr.mobile.library.LibraryApplicationGraph
-import com.ratatoskr.mobile.library.LibraryRepository
-import com.ratatoskr.mobile.library.LibraryRepositoryResult
+import com.ratatoskr.mobile.library.LibraryPagedState
+import com.ratatoskr.mobile.library.LibraryReaderState
+import com.ratatoskr.mobile.library.LibraryUnavailability
+import com.ratatoskr.mobile.operation.OperationCancelOutcome
 import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.OperationStatusRepository
+import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.MutableQueueClock
 import com.ratatoskr.mobile.queue.QueueClock
 import com.ratatoskr.mobile.queue.QueueState
 import com.ratatoskr.mobile.queue.captureRequest
 import com.ratatoskr.mobile.queue.success
 import com.ratatoskr.mobile.queue.testQueue
+import com.ratatoskr.mobile.share.ShareIntakeRejection
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.AuthorizedResult
 import com.ratatoskr.mobile.submission.CaptureSubmissionCoordinator
 import com.ratatoskr.mobile.submission.CaptureTransportFailure
 import com.ratatoskr.mobile.submission.PlatformCaptureApi
 import com.ratatoskr.mobile.submission.PlatformCaptureResult
+import com.ratatoskr.mobile.submission.noFiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,7 +43,7 @@ import kotlin.time.Instant
 
 class IosApplicationGraphTest {
     @Test
-    fun github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials() =
+    fun github_graph_shares_device_authorization_and_capabilities_without_provider_credentials() =
         runTest {
             val controller =
                 IosApplicationController(
@@ -56,27 +53,51 @@ class IosApplicationGraphTest {
                 )
 
             val graph = assertNotNull(controller.github)
-            assertNotNull(graph.catalogStore)
-            assertNotNull(graph.detailStore)
-            assertTrue(graph.catalogStore.state.value is com.ratatoskr.mobile.github.GithubCatalogState.PairingRequired)
+            graph.detailStore.load("https://github.com/owner/repository")
+            assertTrue(graph.detailStore.state.value is com.ratatoskr.mobile.github.GithubDetailState.RePairingRequired)
         }
 
     @Test
-    fun library_stores_share_live_authorization_and_fixture_authority_without_network_curation() =
+    fun library_graph_shares_device_authorization_and_reads_nothing_before_pairing() =
         runTest {
-            val live = CountingLibraryRepository()
-            val graph =
-                LibraryApplicationGraph(
-                    liveRepository = live,
-                    access = MutableStateFlow(LibraryAccess.Available(canReplaceReadState = true)),
-                    scope = backgroundScope,
+            val controller =
+                IosApplicationController(
+                    queuePath = "${NSTemporaryDirectory()}/ratatoskr-library-${NSUUID.UUID().UUIDString}.sqlite",
+                    keychainAccessGroup = "com.ratatoskr.mobile.test.library",
+                    scheduleNativeWake = {},
                 )
 
-            assertNotNull(graph.listStore)
-            assertNotNull(graph.readerStore)
-            assertTrue(graph.content.fixtures === graph.fixtures)
-            assertTrue(graph.fixtures.toggleFavorite(FixtureIds.ARTICLE) is FixtureMutationResult.Success)
-            assertEquals(0, live.calls)
+            val graph = assertNotNull(controller.library)
+            graph.readerStore.load("abcdef01-0000-4000-8000-000000000001")
+            graph.tags.refresh()
+
+            assertEquals(
+                LibraryReaderState.Unavailable(LibraryUnavailability.RePairingRequired),
+                graph.readerStore.state.value,
+            )
+            assertEquals(
+                LibraryPagedState.Unavailable(LibraryUnavailability.RePairingRequired),
+                graph.tags.state.value,
+            )
+            controller.close()
+        }
+
+    @Test
+    fun an_unreadable_handoff_is_shown_until_the_person_closes_it() =
+        runTest {
+            val controller =
+                IosApplicationController(
+                    queuePath = "${NSTemporaryDirectory()}/ratatoskr-handoff-${NSUUID.UUID().UUIDString}.sqlite",
+                    keychainAccessGroup = "com.ratatoskr.mobile.test.handoff",
+                    scheduleNativeWake = {},
+                )
+
+            controller.reportUnreadableHandoff()
+            assertEquals(ShareIntakeRejection.UnreadableHandoff, controller.shareRejection.value)
+
+            controller.dismissShareRejection()
+            assertEquals(null, controller.shareRejection.value)
+            controller.close()
         }
 
     @Test
@@ -117,6 +138,34 @@ class IosApplicationGraphTest {
         }
 
     @Test
+    fun a_run_without_capabilities_asks_for_another_one_and_not_at_once() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+            val coordinator = graph(queue, submission, kinds = emptySet())
+            assertEquals(null, coordinator.reconcile().nextWakeAt)
+
+            queue.enqueue(request(), IDEMPOTENCY_KEY).success()
+
+            assertEquals(NOW + 15.minutes, coordinator.reconcile().nextWakeAt)
+        }
+
+    @Test
+    fun a_run_during_a_renewal_of_the_session_asks_for_another_one() =
+        runTest {
+            val queue = testQueue(clock = MutableQueueClock(NOW))
+            val submission =
+                CaptureSubmissionCoordinator(queue, RecordingCaptureApi(emptyList()), SuccessExecutor, noFiles(queue))
+
+            assertEquals(null, graph(queue, submission, owner = null).reconcile().nextWakeAt)
+            assertEquals(
+                NOW + 15.minutes,
+                graph(queue, submission, owner = null, isUnsettled = true).reconcile().nextWakeAt,
+            )
+        }
+
+    @Test
     fun uncertain_restart_reuses_request_and_key() =
         runTest {
             val clock = MutableQueueClock(NOW)
@@ -149,7 +198,7 @@ class IosApplicationGraphTest {
             val coordinator =
                 graph(
                     queue,
-                    CaptureSubmissionCoordinator(queue, api, UnauthorizedExecutor),
+                    CaptureSubmissionCoordinator(queue, api, UnauthorizedExecutor, noFiles(queue)),
                 )
 
             val result = coordinator.reconcile()
@@ -168,7 +217,7 @@ class IosApplicationGraphTest {
             val coordinator =
                 graph(
                     queue,
-                    CaptureSubmissionCoordinator(queue, api, SuccessExecutor),
+                    CaptureSubmissionCoordinator(queue, api, SuccessExecutor, noFiles(queue)),
                 )
             val job = launch { coordinator.reconcile() }
             val started = withTimeoutOrNull(1_000) { api.started.await() } != null
@@ -189,18 +238,22 @@ class IosApplicationGraphTest {
     ): Fixture {
         val queue = testQueue(clock = clock)
         val api = RecordingCaptureApi(responses)
-        val submission = CaptureSubmissionCoordinator(queue, api, SuccessExecutor)
+        val submission = CaptureSubmissionCoordinator(queue, api, SuccessExecutor, noFiles(queue))
         return Fixture(queue, api, graph(queue, submission))
     }
 
     private fun graph(
         queue: com.ratatoskr.mobile.queue.CaptureQueue,
         submission: CaptureSubmissionCoordinator,
+        kinds: Set<CaptureKind> = setOf(CaptureKind.Link),
+        owner: CaptureOwner? = OWNER,
+        isUnsettled: Boolean = false,
     ) = IosQueueDrainCoordinator(
         queue = queue,
         submission = submission,
-        owner = { OWNER },
-        canSubmit = { true },
+        owner = { owner },
+        isUnsettled = { isUnsettled },
+        kinds = { kinds },
         operationRepository = EmptyOperationRepository,
         clock = QueueClock { NOW },
     )
@@ -263,27 +316,11 @@ class IosApplicationGraphTest {
         override suspend fun list(cursor: String?): OperationRepositoryResult<OperationList> =
             OperationRepositoryResult.Success(OperationList(emptyList(), null))
 
-        override suspend fun read(operationId: String): OperationRepositoryResult<OperationSnapshot> =
+        override suspend fun read(operationId: String): OperationRepositoryResult<OperationView> =
             OperationRepositoryResult.NotFoundOrNotOwned
-    }
 
-    private class CountingLibraryRepository : LibraryRepository {
-        var calls = 0
-
-        override suspend fun recent(): LibraryRepositoryResult<LibraryPage> {
-            calls += 1
-            return LibraryRepositoryResult.Success(
-                LibraryPage(hasMore = false, items = emptyList(), limit = 25, offset = 0),
-            )
-        }
-
-        override suspend fun replaceReadState(
-            analysisId: String,
-            readState: ReadState,
-        ): LibraryRepositoryResult<ReadStateResource> {
-            calls += 1
-            return LibraryRepositoryResult.NotFoundOrNotOwned
-        }
+        override suspend fun cancel(operationId: String): OperationRepositoryResult<OperationCancelOutcome> =
+            OperationRepositoryResult.NotFoundOrNotOwned
     }
 
     private companion object {

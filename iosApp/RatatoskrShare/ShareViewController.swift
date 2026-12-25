@@ -3,20 +3,32 @@ import UIKit
 final class ShareViewController: UIViewController {
   private var task: Task<Void, Never>?
   private var finished = false
+  private let label = UILabel()
+  private let closeButton = UIButton(type: .system)
+  private var refusal: Error?
 
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .systemBackground
-    let label = UILabel()
     label.text = "Saving to Ratatoskr…"
     label.textAlignment = .center
     label.numberOfLines = 0
     label.translatesAutoresizingMaskIntoConstraints = false
+    label.adjustsFontForContentSizeCategory = true
+    label.font = .preferredFont(forTextStyle: .body)
     view.addSubview(label)
+    closeButton.setTitle("Close", for: .normal)
+    closeButton.isHidden = true
+    closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
+    closeButton.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(closeButton)
     NSLayoutConstraint.activate([
       label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
       label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
       label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+      closeButton.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 24),
+      closeButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
     ])
   }
 
@@ -30,8 +42,9 @@ final class ShareViewController: UIViewController {
         .compactMap { $0 as? NSExtensionItem }
         .flatMap { $0.attachments ?? [] }
         ?? []
-      let fileProviders = providers.map(ItemProviderFileStager.init(provider:)).filter(
-        \.supportsFile)
+      let fileProviders = providers.map(ItemProviderFileStager.init(provider:)).filter {
+        $0.kind != .other
+      }
       if !fileProviders.isEmpty {
         do {
           guard providers.count == 1, fileProviders.count == 1 else {
@@ -93,8 +106,15 @@ final class ShareViewController: UIViewController {
     case .success:
       extensionContext?.completeRequest(returningItems: nil)
     case .failure(let error):
-      extensionContext?.cancelRequest(withError: error)
+      refusal = error
+      label.text = ShareRefusal.message(for: error)
+      closeButton.isHidden = false
+      UIAccessibility.post(notification: .screenChanged, argument: label)
     }
+  }
+
+  @objc private func close() {
+    extensionContext?.cancelRequest(withError: refusal ?? ShareEnvelopeError.unavailable)
   }
 
   private static let appGroup = "group.com.ratatoskr.mobile"

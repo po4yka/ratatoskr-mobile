@@ -3,6 +3,7 @@ package com.ratatoskr.mobile.submission
 import com.ratatoskr.mobile.identity.Authorization
 import kotlin.time.Instant
 
+/** Asks for a run at a time, or for none when nothing waits. */
 fun interface SubmissionScheduler {
     fun schedule(nextEligibleAt: Instant?)
 }
@@ -30,6 +31,10 @@ enum class CaptureTransportFailure {
     RateLimited,
     Validation,
     Policy,
+    TooLarge,
+    UnsupportedFile,
+    StorageFull,
+    LocalFile,
     InvalidResponse,
 }
 

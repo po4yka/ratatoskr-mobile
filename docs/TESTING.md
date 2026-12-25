@@ -7,8 +7,8 @@ Required suites:
 - iOS Share Extension item-provider/file/App Group handoff, extension timeout/memory, app launch, background URLSession, Keychain, universal links.
 - Hostile/oversized/unsupported files, low disk, hash mismatch, duplicate shares, offline/auth revoke/server retry/partial results.
 - Staged-file retention/cleanup and no-content logs/notifications.
-- Resumable receiver reconciliation, exact chunk bounds, receipt-versus-acceptance, retention
-  admission, native scheduler constraints, and marker-last complete erasure.
+- Resumable receiver reconciliation, exact chunk bounds, chunks-versus-acceptance, retention
+  admission, and marker-last complete erasure.
 - Social saved-authority semantics, GitHub modes with external-write confirmation, and TLS, endpoint and
   instance-profile handling.
 - Performance and memory for large shares, and screenshot or UI regression, where they are useful.
@@ -21,13 +21,13 @@ no device token, personal URL, note, archive or private file in a commit.
 ## Capture queue gate
 
 Common tests cover bounded URL/text/file-reference models, exact serialization, enqueue convergence
-and conflict, owner isolation, per-source FIFO, lease expiry and stale tokens, equal-jitter backoff,
-server retry hints, exhaustion, permanent failures, authoritative operation binding, resolution
+and conflict, owner isolation, independent captures, lease expiry and stale tokens, equal-jitter backoff,
+server retry hints, the end by age, permanent failures, authoritative operation binding, resolution
 conflict, and monotonic generated-contract projections.
 
 `AndroidCaptureQueuePersistenceTest` and `IosCaptureQueuePersistenceTest` create the Room database
 from an empty file, enqueue through `CaptureQueue`, close all handles, reopen the same path, and
-compare payload, source sequence, local ID, and idempotency key. Android runs on an emulator with
+compare payload, local ID, and idempotency key. Android runs on an emulator with
 backup disabled. The iOS Simulator verifies invocation of the native protection seam but does not
 expose the written `NSFileProtectionKey`; physical-device attribute inspection remains unverified.
 
@@ -89,19 +89,23 @@ extension. CI retains `ios-share-test-results`. These are synthetic simulator re
 live Platform, physical-device budget/background delivery, release-signing, file-upload, provider,
 or App Store evidence.
 
+No test covers the step from the scene of the iOS app to the shared store that polls an operation
+(`IosApplicationController.setSceneActive`). The store itself is covered.
+
 ## Library, reader, and routing gate
 
 The generated contract/transport suite verifies the exact recent and read-state resources,
 bounded query/body encoding, redirect refusal, authorization, and unavailable/uncertain outcomes.
 Common Android/JVM and iOS Simulator suites cover capability-gated list order, pessimistic
-read-state replacement, fixture favorite/note/collection/tag semantics, provenance/warnings,
-social Saved-authority limits, AI archive completeness, and the exact custom-scheme route table.
+changes of read state, favorite, tags and collections, the versions of an analysis, the kinds of a
+document block and their paging, and the exact route table.
 
-API 35 `LibraryUiTest` instrumentation checks shared Compose list/read state, fixture labels and
-mutations, inert hostile text, and loading/empty/offline/reauth/integration-pending states.
+API 35 `LibraryUiTest` instrumentation checks shared Compose list/read state, the reader with
+every kind of block, what the user keeps, deletion with confirmation, inert hostile text, and
+loading/empty/offline/reauth/not-found states.
 `LibraryDeepLinkIntentTest` and hosted `IosLibraryRoutingTests` check cold/warm native handoff and
 that invalid external links preserve the current destination. All content is synthetic. This is
-not live Platform full-content/curation, deployed link association, provider, or physical-device
+not a live Platform, deployed link association, provider, or physical-device
 evidence.
 
 ## Search, links, notifications, accessibility, and privacy gate
@@ -130,18 +134,19 @@ do not prove a live Knowledge/Platform deployment, deployed `assetlinks.json` or
 control, APNs/FCM subscription or delivery, a physical-device accessibility pass, release signing,
 or store publication.
 
-## GitHub catalog and action gate
+## GitHub repository and action gate
 
 The pinned GitHub schema/fixture checker and mutation suite reject upstream drift. Common tests
 cover strict preview/action decoding, current non-stale service-capability projection,
-authenticated `/v1/gh` transport, stable fixture browse/search with zero list calls, one-shot
+authenticated `/v1/gh` transport, one-shot
 track/star confirmation, partial component outcomes, revocation, invalid responses, and same-key
-explicit uncertain retry. API 35 `GithubCatalogUiTest` verifies shared Compose browse/detail,
-confirmation, and non-happy states. The iOS Simulator graph test proves the same graph is hosted by
+explicit uncertain retry, and an answer that comes after a session refresh. The catalog tests cover cursor
+paging, late answers, each failure and the way to the analysis. API 35 `GithubDetailUiTest` verifies shared Compose detail,
+confirmation, and non-happy states, `GithubCatalogUiTest` the catalog,
+`SocialArchiveUiTest` the posts of Threads and Instagram, and `ClaudeArchiveUiTest` a conversation and an Artifact. The iOS Simulator graph test proves the same graph is hosted by
 the thin controller; hosted XCTest and unsigned Xcode builds cover shell linkage.
 
-All inputs are synthetic. Fixture browse is not Platform catalog evidence, and no test claims a
-live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.
+All inputs are synthetic. No test claims a live GitHub service, connected account, provider write, Vault backup, or physical-device behavior.
 
 ## Test-first
 

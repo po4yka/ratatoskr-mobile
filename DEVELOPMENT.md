@@ -11,17 +11,16 @@ staged-file-reference models plus the durable Room capture queue are implemented
 generic notifications, and validated operation-detail routing are implemented. The iOS Share
 Extension performs bounded native parsing and atomic App Group staging; the main app confirms
 through shared Compose, submits from the Room queue, and exposes shared operation status. File
-transfer protocol, protected file staging, resumable checkpoints, retention, constrained native
-schedulers, complete local erasure, and shared storage UI are implemented. Production file delivery
-is explicitly `IntegrationPending`: the pinned Platform OpenAPI has no public receipt binding, so
-shipping code sends no file bytes.
-The shared library now consumes Platform `library.search` and `library.read_state`; full reader,
-favorite, note, collection, tag, social, and AI-archive data remains an explicitly unsynchronized
-contract-fixture preview until public Platform contracts exist.
+transfer, protected file staging, resumable checkpoints, retention, complete local erasure, and shared
+storage UI are implemented. A confirmed PDF is uploaded to the public file capture routes while the
+server has the `content.submit_file` capability.
+The shared library consumes the public `/v1/library` routes: search, the analysis with its document,
+favorite, read state, tags and collections. Notes, social posts and AI archives have no public route
+and no screen.
 
 ## Toolchain
 
-- JDK 25 (CI uses Azul Zulu) and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
+- JDK 25 (CI and the release builds use Azul Zulu) and the committed Gradle wrapper; the bytecode target stays at Java 17, which is what Android
   consumes;
 - Android SDK platform 37.2 (`platforms;android-37.2`; Compose 1.13 UI test libraries need API 37.1
   or newer); the app targets API 36; the shell supports Android 8.0/API 26 and newer;
@@ -48,7 +47,11 @@ underlying commands directly.
 ./tooling/tests/github_contract_fixture_test.sh
 ./tooling/tests/blob_transfer_contract_drift_test.sh
 ./tooling/tests/app_link_shell_test.sh
+./tooling/tests/android_share_manifest_test.sh
 ./tooling/tests/privacy_source_gate_test.sh
+./tooling/tests/store_assets_test.sh
+./tooling/tests/release_build_test.sh
+./tooling/tests/instrumentation_failures_test.sh
 
 build-gate -- ./gradlew --no-daemon ktlintCheck
 build-gate -- ./tooling/contracts/check.sh
@@ -86,20 +89,19 @@ operation fixture on an API 35 emulator; it proves activity/database reopen and 
 live Platform deployment or physical device. Hosted CI retains the report as the
 `android-share-test-reports` artifact.
 
-## GitHub catalog and action gate
+## GitHub repository and action gate
 
-`GithubContractCodecTest`, `PlatformGithubApiTest`, `GithubCatalogStoreTest`,
+`GithubContractCodecTest`, `PlatformGithubApiTest`,
 `GithubConfirmationStoreTest`, and `GithubActionOutcomeStoreTest` cover the strict pinned preview
-and action contracts, authenticated Platform transport, fixture-only browse/search, one-shot
+and action contracts, authenticated Platform transport, one-shot
 track/star confirmation, partial component truth, revocation, and same-key uncertain retry.
-`GithubCatalogUiTest` renders the shared Compose catalog/detail/confirmation/result states on the
+`GithubDetailUiTest` renders the shared Compose detail/confirmation/result states on the
 API 35 emulator. The iOS KMP test
-`github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials`
+`github_graph_shares_device_authorization_and_capabilities_without_provider_credentials`
 proves the same graph is hosted by the thin iOS controller. `github_contract_fixture_test.sh` and
 the contract mutation gate pin the four reviewed schemas and their valid/invalid fixtures.
 
-Browse/search evidence is deliberately unsynchronized and reset-on-restart. Only detail preview
-and confirmed actions use the paired Platform `/v1/gh/repositories/preview` and
+Detail preview and confirmed actions use the paired Platform `/v1/gh/repositories/preview` and
 `/v1/gh/repositories/actions` boundaries. These gates do not prove a live GitHub service,
 connected provider account, Vault completion, physical device, or provider write.
 
@@ -128,9 +130,9 @@ integration-pending, explicit available, denied, and revoke paths. The shell-lev
 
 `PlatformLibraryApiTest` and `LibraryListStoreTest` cover the generated live recent/read-state
 boundary, capability gating, authorization, pessimistic mutations, and uncertain outcomes.
-`FixtureUserContentRepositoryTest` and `LibraryReaderStoreTest` cover reset-on-restart favorite,
-note, collection/tag membership, provenance, warnings, social authority, and AI archive
-completeness without Platform calls. `ContentRouteTableTest` accepts only the documented
+`AnalysisContentTest` covers the versions of a result and the kinds of a document block.
+`LibraryReaderStoreTest` and `LibraryOrganizeStoreTest` cover document paging, favorite, tags and
+collections, and that the screen changes only after Platform confirmed. `ContentRouteTableTest` accepts only the documented
 lowercase canonical UUID routes and rejects query, fragment, credentials, encoding ambiguity,
 traversal, unknown providers, and extra segments.
 
@@ -145,22 +147,22 @@ type boundary.
 `CaptureQueueIdempotencyTest`, the ordering/retry/resolution common suites, and capture-model and
 operation-projection tests run through both shared test targets. `AndroidCaptureQueuePersistenceTest`
 and `IosCaptureQueuePersistenceTest` create the one current Room schema from an empty file and prove
-close/reopen preservation of payload, source sequence, local ID, and idempotency key. The iOS suite
+close/reopen preservation of payload, local ID, and idempotency key. The iOS suite
 also proves the native protection seam is invoked. iOS Simulator does not report
 `NSFileProtectionKey` after a successful attribute write, so physical-device attribute inspection
 is a release-check gap rather than claimed simulator evidence.
 
-## File transfer, retention, scheduling, and erasure gate
+## File transfer, retention, and erasure gate
 
-`BlobTransferContractTest`, `ResumableUploadCoordinatorTest`, `ArtifactRetentionPolicyTest`,
-`TransferSchedulingPolicyTest`, and `LocalDataErasureCoordinatorTest` cover generated semantics,
-resume reconciliation, bounds, durable leases, and marker-last erasure.
+`KtorFileCaptureTransportTest`, `FileCaptureUploadTest`, `FileCaptureSubmissionTest`,
+`ArtifactRetentionPolicyTest`, and `LocalDataErasureCoordinatorTest` cover the wire, resume
+reconciliation, bounds, durable leases, and marker-last erasure.
 `blob_transfer_contract_drift_test.sh` mutates a pinned schema and generated Kotlin output.
 
-Android instrumentation runs `AndroidStagedArtifactStoreTest`, `FileUploadWorkerTest`,
+Android instrumentation runs `AndroidStagedArtifactStoreTest`,
 `AndroidLocalDataErasureInstrumentedTest`, and `LocalStorageUiTest`. Hosted iOS XCTest runs
-`IosFileUploadSchedulerTests`, `IosLocalDataErasureTests`, `IosLocalStorageSurfaceSmokeTests`, and the synthetic file case in
-`IosShareSmokeTests`. This is emulator/simulator evidence, not live receipt, guaranteed background,
+`IosLocalDataErasureTests`, `IosLocalStorageSurfaceSmokeTests`, and the synthetic file case in
+`IosShareSmokeTests`. This is emulator/simulator evidence, not a live upload, guaranteed background,
 physical-device protection/battery, release-signing, or store proof.
 
 ## Generated Platform contracts
@@ -203,3 +205,16 @@ git config core.hooksPath .githooks
    services.
 5. Add platform lifecycle, offline, failure, accessibility, privacy, and performance evidence with
    the features that introduce those behaviors.
+
+## Release builds
+
+The owner starts `.github/workflows/release-android.yml` and `.github/workflows/release-ios.yml` by hand. Their
+secrets are in two protected GitHub environments, and no pull request can read them:
+
+| Environment | Secrets |
+|---|---|
+| `android-release` | `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` |
+| `ios-release` | `IOS_DISTRIBUTION_CERTIFICATE_BASE64`, `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`, `IOS_APP_PROFILE_BASE64`, `IOS_SHARE_PROFILE_BASE64`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_BASE64` |
+
+When one is missing, the job that needs it stops and names it. There is then no draft release and no upload, so an
+unsigned file is never published. [docs/RELEASE.md](docs/RELEASE.md) has the steps.

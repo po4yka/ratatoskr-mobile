@@ -1,17 +1,22 @@
 package com.ratatoskr.mobile.github
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ratatoskr.mobile.api.generated.model.LibrarySourceAnalysis
+import com.ratatoskr.mobile.source.SourceFailure
+import com.ratatoskr.mobile.source.SourceState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Instant
+import com.ratatoskr.mobile.api.generated.model.GithubRepository as CatalogRepository
 
 @RunWith(AndroidJUnit4::class)
 class GithubCatalogUiTest {
@@ -19,140 +24,72 @@ class GithubCatalogUiTest {
     val compose = createComposeRule()
 
     @Test
-    fun fixture_browse_search_and_detail_are_visibly_unsynchronized() {
-        var opened: GithubCatalogRow? = null
-        var showDetail by mutableStateOf(false)
+    fun a_service_that_is_away_keeps_the_repositories_and_offers_another_try() {
+        var retries = 0
+        var opened: String? = null
         compose.setContent {
-            if (showDetail) {
-                GithubDetailSurface(content(), {}, {}, {}, {})
-            } else {
-                GithubCatalogSurface(
-                    GithubCatalogState.Content("", listOf(ROW)),
-                    onSearch = {},
-                    onOpen = { opened = it },
-                )
-            }
+            GithubCatalogSurface(
+                account = SourceState(Unit, failure = SourceFailure.Missing),
+                lists = SourceState(),
+                repositories =
+                    SourceState(GithubFilter(), listOf(REPOSITORY), "next", failure = SourceFailure.ServiceAway),
+                actions = GithubCatalogActions({}, {}, {}, {}, {}, {}, { retries += 1 }, { opened = it }),
+            )
         }
 
-        compose.onNodeWithText("Contract fixture browse — not synchronized; resets when Ratatoskr restarts.").assertIsDisplayed()
-        compose.onNodeWithText(ROW.fullName).assertIsDisplayed().performClick()
+        compose
+            .onNodeWithText("The GitHub catalog does not answer now. Try again in a moment.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        compose.onNodeWithText("owner/name").performScrollTo().performClick()
         compose.runOnIdle {
-            assertEquals(ROW, opened)
-            showDetail = true
+            assertEquals(1, retries)
+            assertEquals(REPOSITORY.id, opened)
         }
-        compose.onNodeWithText("Live Platform preview").assertIsDisplayed()
-        compose.onNodeWithText(PREVIEW.target.fullName).assertIsDisplayed()
     }
 
     @Test
-    fun track_and_star_show_distinct_confirmation_effects_before_dispatch() {
-        var state: GithubDetailState by mutableStateOf(content(pending(GithubActionMode.Track)))
-        var confirmations = 0
+    fun a_repository_leads_to_its_analysis_and_offers_no_change_at_github() {
+        var opened: String? = null
         compose.setContent {
-            GithubDetailSurface(
-                state,
-                onSelect = {},
-                onConfirm = { confirmations += 1 },
-                onCancel = {},
-                onRetryUncertain = {},
+            GithubRepositorySurface(
+                state = SourceState(REPOSITORY.id, listOf(REPOSITORY)),
+                analysis = SourceState(items = listOf(LibrarySourceAnalysis("analysis", TIME))),
+                onBack = {},
+                onRetry = {},
+                onRetryAnalysis = {},
+                onOpenAnalysis = { opened = it },
             )
         }
 
-        compose.onNodeWithText("Ratatoskr desired backup tracking; no completed backup or GitHub write.").assertIsDisplayed()
-        compose.onNodeWithText("Confirm tracking").performClick()
-        compose.runOnIdle { assertEquals(1, confirmations) }
-
-        compose.runOnIdle { state = content(pending(GithubActionMode.Star)) }
-        compose.onNodeWithText("External GitHub star plus metadata and desired backup request.").assertIsDisplayed()
+        compose.onNodeWithText("Stars: Not known").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Star on GitHub").assertCountEquals(0)
+        compose.onAllNodesWithText("Track in Ratatoskr").assertCountEquals(0)
+        compose.onNodeWithText("Open the analysis").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("analysis", opened) }
     }
-
-    @Test
-    fun partial_fixture_renders_all_component_facts() {
-        compose.setContent {
-            GithubDetailSurface(
-                content(
-                    result =
-                        GithubActionPresentation(
-                            "Partial",
-                            "Metadata: Succeeded",
-                            "GitHub star: Succeeded",
-                            "Desired backup: Failed (DependencyUnavailable)",
-                        ),
-                ),
-                {},
-                {},
-                {},
-                {},
-            )
-        }
-
-        compose.onNodeWithText("Partial").assertIsDisplayed()
-        compose.onNodeWithText("Metadata: Succeeded").assertIsDisplayed()
-        compose.onNodeWithText("GitHub star: Succeeded").assertIsDisplayed()
-        compose.onNodeWithText("Desired backup: Failed (DependencyUnavailable)").assertIsDisplayed()
-    }
-
-    @Test
-    fun loading_empty_unavailable_reauth_invalid_and_outcome_unknown_states_are_visible() {
-        var catalog: GithubCatalogState by mutableStateOf(GithubCatalogState.Content("none", emptyList()))
-        var detail: GithubDetailState? by mutableStateOf(null)
-        compose.setContent {
-            val current = detail
-            if (current == null) {
-                GithubCatalogSurface(catalog, {}, {})
-            } else {
-                GithubDetailSurface(current, {}, {}, {}, {})
-            }
-        }
-        compose.onNodeWithText("No fixture repositories match").assertIsDisplayed()
-        compose.runOnIdle { catalog = GithubCatalogState.CapabilityUnavailable }
-        compose.onNodeWithText("GitHub is unavailable on this Ratatoskr instance").assertIsDisplayed()
-        compose.runOnIdle { catalog = GithubCatalogState.PairingRequired }
-        compose.onNodeWithText("Pair this device again").assertIsDisplayed()
-        compose.runOnIdle { detail = GithubDetailState.Loading }
-        compose.onNodeWithText("Loading live repository preview…").assertIsDisplayed()
-        compose.runOnIdle { detail = GithubDetailState.Failed(GithubDetailFailure.InvalidResponse, false) }
-        compose.onNodeWithText("Platform returned an invalid GitHub response").assertIsDisplayed()
-        compose.runOnIdle { detail = content(outcomeUnknown = true) }
-        compose.onNodeWithText("Action outcome is unknown; retry uses the same idempotency key.").assertIsDisplayed()
-    }
-
-    private fun pending(mode: GithubActionMode) =
-        GithubPendingConfirmation(
-            mode,
-            if (mode == GithubActionMode.Track) "Confirm tracking" else "Confirm GitHub star",
-            "fixture disclosure",
-            GithubPreviewFingerprint(
-                PREVIEW.target,
-                PREVIEW.accountRef,
-                PREVIEW.availableActions,
-                PREVIEW.availableActions,
-            ),
-        )
-
-    private fun content(
-        pending: GithubPendingConfirmation? = null,
-        result: GithubActionPresentation? = null,
-        outcomeUnknown: Boolean = false,
-    ) = GithubDetailState.Content(
-        PREVIEW,
-        PREVIEW.availableActions,
-        pending = pending,
-        result = result,
-        outcomeUnknown = outcomeUnknown,
-        uncertainRetryAvailable = outcomeUnknown,
-    )
 
     private companion object {
-        val PREVIEW =
-            GithubRepositoryPreview(
-                GithubRepositoryTarget(42, "owner/repository", "https://github.com/owner/repository"),
-                "Synthetic live preview",
-                123,
-                "Kotlin",
-                "github-account:018f0000-0000-7000-8000-000000000604",
-                setOf(GithubActionMode.Metadata, GithubActionMode.Track, GithubActionMode.Star),
+        val TIME = Instant.parse("2026-08-29T10:15:30Z")
+        val REPOSITORY =
+            CatalogRepository(
+                addedAt = TIME,
+                analysis = null,
+                description = "<b>Text</b>",
+                fetchedAt = null,
+                forks = null,
+                fullName = "owner/name",
+                githubRepositoryNumericId = 42,
+                id = "00000000-0000-4000-8000-000000000001",
+                language = null,
+                lists = emptyList(),
+                pushedAt = null,
+                sourceId = "00000000-0000-4000-8000-000000000002",
+                starred = true,
+                starredAt = null,
+                stars = null,
+                tracked = false,
             )
-        val ROW = GithubCatalogRow("owner/repository", "Synthetic catalog fixture", PREVIEW.target.canonicalUrl)
     }
 }

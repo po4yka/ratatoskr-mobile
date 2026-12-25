@@ -102,6 +102,27 @@ final class AppGroupEnvelopeTests: XCTestCase {
       bytes)
   }
 
+  func testFileWithoutPDFSignatureInItsFirst1024BytesIsRefused() throws {
+    let artifactRoot = rootURL.appendingPathComponent("artifacts", isDirectory: true)
+    try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+
+    func stage(paddingBytes: Int) throws -> ShareFileDescriptor {
+      let source = rootURL.appendingPathComponent("source.pdf")
+      let bytes = Data(repeating: 0x20, count: paddingBytes) + Data("%PDF-1.7".utf8)
+      try bytes.write(to: source)
+      return try AppGroupArtifactStore(rootURL: artifactRoot).stage(
+        ShareFileCandidate(
+          sourceURL: source, mediaType: "application/pdf", displayName: "a.pdf",
+          sizeBytes: Int64(bytes.count)),
+        artifactID: UUID())
+    }
+
+    XCTAssertNoThrow(try stage(paddingBytes: 1_019))
+    XCTAssertThrowsError(try stage(paddingBytes: 1_020)) { error in
+      XCTAssertEqual(error as? ShareEnvelopeError, .notPDF)
+    }
+  }
+
   func testInterruptedFileCopyPublishesNothing() throws {
     let missing = rootURL.appendingPathComponent("missing.pdf")
     let artifactRoot = rootURL.appendingPathComponent("artifacts", isDirectory: true)

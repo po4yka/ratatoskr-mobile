@@ -3,6 +3,7 @@ package com.ratatoskr.mobile.identity
 import com.ratatoskr.mobile.api.generated.model.CapabilityDocument
 import com.ratatoskr.mobile.api.generated.model.ServiceCapabilities
 import com.ratatoskr.mobile.github.GithubActionMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +31,9 @@ sealed interface DeviceIdentityState {
 
     data object RePairingRequired : DeviceIdentityState
 
+    /** Platform revoked the device, but some local data of the earlier account is still here. */
+    data object ErasureIncomplete : DeviceIdentityState
+
     data class Failed(
         val failure: IdentityFailure,
     ) : DeviceIdentityState
@@ -53,6 +57,8 @@ data class CapabilitySnapshot(
     val apiVersion: String,
     val minimumMobileVersion: String,
     val names: Set<String>,
+    /** The services that this deployment routes, also those that do not answer now. */
+    val services: Set<String>,
     val staleServices: Set<String>,
     val github: GithubServiceCapability? = null,
 )
@@ -71,6 +77,7 @@ enum class MobileCapability(
     val wireName: String,
 ) {
     ContentSubmit("content.submit"),
+    ContentSubmitFile("content.submit_file"),
     VaultSnapshots("vault.snapshots"),
     SocialX("social.x"),
     SocialInstagram("social.instagram"),
@@ -83,10 +90,19 @@ enum class MobileCapability(
     Search("search"),
 }
 
+/** How an account got the session that it has now. */
+enum class SessionGrant {
+    Pairing,
+    Refresh,
+}
+
 class DeviceSessionManager(
     private val api: PlatformIdentityApi,
     private val storage: SecureCredentialStorage,
-    private val onProvenRevocation: suspend () -> Unit = {},
+    /** Hears of each new session after it is stored and before anything uses it. */
+    private val onSessionGranted: suspend (DeviceIdentityState.Paired, SessionGrant) -> Unit = { _, _ -> },
+    /** Erases the local data of the account and answers whether nothing is left. */
+    private val onProvenRevocation: suspend () -> Boolean = { true },
 ) {
     private val mutationMutex = Mutex()
     private var currentCredentials: DeviceCredentials? = null
@@ -115,7 +131,11 @@ class DeviceSessionManager(
             } else if (!stored.refreshTokenUsable) {
                 mutableCapabilities.value = CapabilityState.Empty
                 mutableState.value = DeviceIdentityState.Refreshing
-                recoverSession(stored, discoverAfterRecovery = true)
+                if (recoverSession(stored, discoverAfterRecovery = true) is IdentityResult.Failure &&
+                    mutableState.value is DeviceIdentityState.Paired
+                ) {
+                    mutableCapabilities.value = CapabilityState.Stale(null)
+                }
             } else {
                 discoverCapabilities(stored)
             }
@@ -128,6 +148,8 @@ class DeviceSessionManager(
         displayName: String?,
     ): IdentityResult<Unit> =
         mutationMutex.withLock {
+            val previousCredentials = currentCredentials
+            val previousCapabilities = mutableCapabilities.value
             mutableState.value = DeviceIdentityState.Pairing
             mutableCapabilities.value = CapabilityState.Empty
             when (val result = api.pair(origin, code, displayName)) {
@@ -135,22 +157,33 @@ class DeviceSessionManager(
                     try {
                         storage.save(result.value)
                     } catch (_: SecureCredentialStorageException) {
-                        currentCredentials = null
-                        mutableState.value = DeviceIdentityState.Failed(IdentityFailure.SecureStorage)
-                        return@withLock IdentityResult.Failure(IdentityFailure.SecureStorage)
+                        return@withLock pairingFailed(
+                            IdentityFailure.SecureStorage,
+                            previousCredentials,
+                            previousCapabilities,
+                        )
                     }
                     currentCredentials = result.value
+                    announce(result.value, SessionGrant.Pairing)
                     mutableState.value = result.value.pairedState()
                     discoverCapabilities(result.value)
                     IdentityResult.Success(Unit)
                 }
-                is IdentityResult.Failure -> {
-                    currentCredentials = null
-                    mutableState.value = DeviceIdentityState.Failed(result.error)
-                    result
-                }
+                is IdentityResult.Failure ->
+                    pairingFailed(result.error, previousCredentials, previousCapabilities)
             }
         }
+
+    /** A failed pairing changes nothing, so a device that was paired before stays paired. */
+    private fun pairingFailed(
+        failure: IdentityFailure,
+        previousCredentials: DeviceCredentials?,
+        previousCapabilities: CapabilityState,
+    ): IdentityResult.Failure {
+        mutableCapabilities.value = previousCapabilities
+        mutableState.value = previousCredentials?.pairedState() ?: DeviceIdentityState.Failed(failure)
+        return IdentityResult.Failure(failure)
+    }
 
     suspend fun refreshSession(): IdentityResult<Authorization> {
         val observedRefreshToken =
@@ -174,6 +207,13 @@ class DeviceSessionManager(
                     ?: return@withLock IdentityResult.Failure(IdentityFailure.Unauthorized)
             discoverCapabilities(existing)
         }
+
+    /** Reads them only when none are ready. A caller that waited for another read uses that one. */
+    suspend fun ensureCapabilities() {
+        mutationMutex.withLock {
+            if (mutableCapabilities.value !is CapabilityState.Ready) currentCredentials?.let { discoverCapabilities(it) }
+        }
+    }
 
     fun isCapabilityAvailable(capability: MobileCapability): Boolean =
         (mutableCapabilities.value as? CapabilityState.Ready)
@@ -256,10 +296,23 @@ class DeviceSessionManager(
             }
             is IdentityResult.Failure -> {
                 if (recovery.error == IdentityFailure.Unauthorized) {
-                    onProvenRevocation()
-                    clearAuthorization(DeviceIdentityState.RePairingRequired)
+                    if (onProvenRevocation()) {
+                        clearAuthorization(DeviceIdentityState.RePairingRequired)
+                    } else {
+                        // A record that the erasure left is kept: with it the next start proves the
+                        // revocation again, even when the erasure marker could not be written.
+                        currentCredentials = null
+                        mutableCapabilities.value = CapabilityState.Empty
+                        mutableState.value = DeviceIdentityState.ErasureIncomplete
+                        IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    }
                 } else {
-                    mutableState.value = DeviceIdentityState.Failed(recovery.error)
+                    mutableState.value =
+                        if (recovery.error.isTemporary()) {
+                            existing.pairedState()
+                        } else {
+                            DeviceIdentityState.Failed(recovery.error)
+                        }
                     recovery
                 }
             }
@@ -277,7 +330,21 @@ class DeviceSessionManager(
             IdentityResult.Failure(IdentityFailure.SecureStorage)
         }
 
-    private fun replaceSession(
+    /** The session is stored and works. A listener that fails cannot take it back. */
+    private suspend fun announce(
+        credentials: DeviceCredentials,
+        grant: SessionGrant,
+    ) {
+        try {
+            onSessionGranted(credentials.pairedState(), grant)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The next session announces itself again.
+        }
+    }
+
+    private suspend fun replaceSession(
         existing: DeviceCredentials,
         session: SessionCredentials,
     ): IdentityResult<Authorization> {
@@ -289,6 +356,7 @@ class DeviceSessionManager(
             return IdentityResult.Failure(IdentityFailure.SecureStorage)
         }
         currentCredentials = replacement
+        announce(replacement, SessionGrant.Refresh)
         mutableState.value = replacement.pairedState()
         return IdentityResult.Success(replacement.authorization())
     }
@@ -311,10 +379,11 @@ class DeviceSessionManager(
         val result =
             if (firstResult == IdentityResult.Failure(IdentityFailure.Unauthorized)) {
                 when (
-                    refreshSession(
-                        observedRefreshToken = credentials.refreshToken,
-                        discoverAfterRecovery = false,
-                    )
+                    val refreshed =
+                        refreshSession(
+                            observedRefreshToken = credentials.refreshToken,
+                            discoverAfterRecovery = false,
+                        )
                 ) {
                     is IdentityResult.Success -> {
                         val replacement = currentCredentials
@@ -327,7 +396,7 @@ class DeviceSessionManager(
                             )
                         }
                     }
-                    is IdentityResult.Failure -> IdentityResult.Failure(IdentityFailure.Unauthorized)
+                    is IdentityResult.Failure -> refreshed
                 }
             } else {
                 firstResult
@@ -338,7 +407,7 @@ class DeviceSessionManager(
                 result
             }
             is IdentityResult.Failure -> {
-                if (mutableState.value !is DeviceIdentityState.RePairingRequired) {
+                if (currentCredentials != null) {
                     mutableCapabilities.value = CapabilityState.Stale(previous)
                 }
                 result
@@ -351,6 +420,7 @@ class DeviceSessionManager(
             apiVersion = apiVersion,
             minimumMobileVersion = minimumClientVersions.mobile,
             names = capabilities.sorted().toSet(),
+            services = services.map { it.service }.toSet(),
             staleServices = services.filter { it.stale }.map { it.service }.toSet(),
             github = services.githubCapability(),
         )

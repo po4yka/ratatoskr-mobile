@@ -17,6 +17,12 @@ struct ImportedPrivateArtifact: Equatable, Sendable {
   let privateURL: URL
 }
 
+/// A claimed handoff that can be reviewed. A file is already in the private storage of the app.
+struct ReadyShareHandoff: Equatable, Sendable {
+  let claim: ClaimedShareEnvelope
+  let privateArtifact: ImportedPrivateArtifact?
+}
+
 struct AppGroupPrivateArtifactImporter: Sendable {
   let privateRootURL: URL
 
@@ -30,6 +36,10 @@ struct AppGroupPrivateArtifactImporter: Sendable {
         descriptor: expected,
         privateURL: store.publishedArtifactURL(id: expected.artifactID))
     }
+    let privateURL = store.publishedArtifactURL(id: expected.artifactID)
+    if FileManager.default.fileExists(atPath: privateURL.path) {
+      try FileManager.default.removeItem(at: privateURL)
+    }
     let staged = try store.stage(
       ShareFileCandidate(
         sourceURL: sourceURL,
@@ -37,19 +47,47 @@ struct AppGroupPrivateArtifactImporter: Sendable {
         displayName: expected.displayName,
         sizeBytes: expected.sizeBytes),
       artifactID: expected.artifactID)
-    guard staged == expected else { throw ShareEnvelopeError.invalid }
-    return ImportedPrivateArtifact(
-      descriptor: staged,
-      privateURL: store.publishedArtifactURL(id: staged.artifactID))
+    guard staged.sizeBytes == expected.sizeBytes, staged.sha256Hex == expected.sha256Hex else {
+      try FileManager.default.removeItem(at: privateURL)
+      throw ShareEnvelopeError.mismatch
+    }
+    return ImportedPrivateArtifact(descriptor: expected, privateURL: privateURL)
   }
 }
 
 actor AppGroupInbox {
   let containerURL: URL
   private var activeID: UUID?
+  private var hasSetAsideHandoff = false
 
   init(containerURL: URL) {
     self.containerURL = containerURL
+  }
+
+  /// The next handoff that can be read. One that cannot be read is set aside on the way. When the
+  /// file cannot be copied now, the handoff stays claimed for a later attempt.
+  func nextHandoff(importingTo privateRootURL: URL) throws -> ReadyShareHandoff? {
+    let importer = AppGroupPrivateArtifactImporter(privateRootURL: privateRootURL)
+    while let claim = try claimNext() {
+      guard claim.envelope.file != nil else {
+        return ReadyShareHandoff(claim: claim, privateArtifact: nil)
+      }
+      do {
+        return ReadyShareHandoff(claim: claim, privateArtifact: try importer.import(claim))
+      } catch {
+        activeID = nil
+        guard let reason = error as? ShareEnvelopeError, reason == .mismatch || reason == .notPDF
+        else { throw error }
+        try reject(claim.fileURL)
+      }
+    }
+    return nil
+  }
+
+  /// Whether a handoff was set aside since the last call.
+  func takeSetAsideReport() -> Bool {
+    defer { hasSetAsideHandoff = false }
+    return hasSetAsideHandoff
   }
 
   func claimNext() throws -> ClaimedShareEnvelope? {
@@ -185,12 +223,22 @@ actor AppGroupInbox {
     return ClaimedShareEnvelope(envelope: envelope, fileURL: fileURL, artifactURL: destination)
   }
 
+  /// Keeps the envelope among the refused ones and deletes the bytes. A handoff and its file have
+  /// the same id.
   private func reject(_ url: URL) throws {
     guard url.standardizedFileURL.deletingLastPathComponent() == processingURL.standardizedFileURL
     else { throw ShareEnvelopeError.invalid }
     let destination = rejectedURL.appendingPathComponent("\(UUID().uuidString.lowercased()).json")
+    let artifactName = url.deletingPathExtension().lastPathComponent
     do {
+      for folder in [artifactsURL, processingArtifactsURL] {
+        let artifact = folder.appendingPathComponent(artifactName, isDirectory: false)
+        if FileManager.default.fileExists(atPath: artifact.path) {
+          try FileManager.default.removeItem(at: artifact)
+        }
+      }
       try FileManager.default.moveItem(at: url, to: destination)
+      hasSetAsideHandoff = true
       try pruneRejectedFiles()
     } catch {
       throw ShareEnvelopeError.unavailable

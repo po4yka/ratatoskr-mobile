@@ -40,7 +40,11 @@ required_commands=(
     './tooling/tests/contract_drift_test.sh'
     './tooling/tests/platform_library_contract_test.sh'
     './tooling/tests/app_link_shell_test.sh'
+    './tooling/tests/android_share_manifest_test.sh'
     './tooling/tests/privacy_source_gate_test.sh'
+    './tooling/tests/store_assets_test.sh'
+    './tooling/tests/release_build_test.sh'
+    './tooling/tests/instrumentation_failures_test.sh'
     ':androidApp:assembleDebug'
     ':shared:connectedAndroidDeviceTest'
     'swift format lint --recursive --strict iosApp'
@@ -92,7 +96,8 @@ done
 library_gate_markers=(
     'PlatformLibraryApiTest'
     'LibraryListStoreTest'
-    'FixtureUserContentRepositoryTest'
+    'AnalysisContentTest'
+    'LibraryOrganizeStoreTest'
     'LibraryReaderStoreTest'
     'ContentRouteTableTest'
     'LibrarySearchStoreTest'
@@ -111,11 +116,10 @@ github_gate_markers=(
     './tooling/tests/github_contract_fixture_test.sh'
     'GithubContractCodecTest'
     'PlatformGithubApiTest'
-    'GithubCatalogStoreTest'
     'GithubConfirmationStoreTest'
     'GithubActionOutcomeStoreTest'
-    'GithubCatalogUiTest'
-    'github_graph_shares_device_authorization_capabilities_and_fixture_browse_without_provider_credentials'
+    'GithubDetailUiTest'
+    'github_graph_shares_device_authorization_and_capabilities_without_provider_credentials'
 )
 
 for marker in "${github_gate_markers[@]}"; do
@@ -125,16 +129,14 @@ done
 
 file_lifecycle_gate_markers=(
     './tooling/tests/blob_transfer_contract_drift_test.sh'
-    'BlobTransferContractTest'
-    'ResumableUploadCoordinatorTest'
+    'KtorFileCaptureTransportTest'
+    'FileCaptureUploadTest'
+    'FileCaptureSubmissionTest'
     'ArtifactRetentionPolicyTest'
-    'TransferSchedulingPolicyTest'
     'LocalDataErasureCoordinatorTest'
     'AndroidStagedArtifactStoreTest'
-    'FileUploadWorkerTest'
     'AndroidLocalDataErasureInstrumentedTest'
     'LocalStorageUiTest'
-    'IosFileUploadSchedulerTests'
     'IosLocalDataErasureTests'
     'IosLocalStorageSurfaceSmokeTests'
 )

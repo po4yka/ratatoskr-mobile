@@ -3,7 +3,6 @@ package com.ratatoskr.mobile.queue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -13,13 +12,13 @@ class BackoffPolicyTest {
 
     @Test
     fun retry_delay_progresses_with_equal_jitter_and_caps() {
-        val policy = BackoffPolicy(maxAttempts = 100, jitter = QueueJitter { 0.0 })
+        val policy = BackoffPolicy(jitter = QueueJitter { 0.0 })
 
-        assertEquals(now + 15.seconds, policy.schedule(1, QueueFailure.Connectivity, now).nextEligibleAt)
-        assertEquals(now + 30.seconds, policy.schedule(2, QueueFailure.Connectivity, now).nextEligibleAt)
-        assertEquals(now + 60.seconds, policy.schedule(3, QueueFailure.Connectivity, now).nextEligibleAt)
-        val upperBoundPolicy = BackoffPolicy(maxAttempts = 100, jitter = QueueJitter { 1.0 })
-        assertEquals(now + 6.hours, upperBoundPolicy.schedule(40, QueueFailure.Connectivity, now).nextEligibleAt)
+        assertEquals(now + 15.seconds, policy.scheduleNew(1, QueueFailure.Connectivity, now))
+        assertEquals(now + 30.seconds, policy.scheduleNew(2, QueueFailure.Connectivity, now))
+        assertEquals(now + 60.seconds, policy.scheduleNew(3, QueueFailure.Connectivity, now))
+        val upperBoundPolicy = BackoffPolicy(jitter = QueueJitter { 1.0 })
+        assertEquals(now + 6.hours, upperBoundPolicy.scheduleNew(Int.MAX_VALUE, QueueFailure.Connectivity, now))
     }
 
     @Test
@@ -28,11 +27,11 @@ class BackoffPolicyTest {
 
         assertEquals(
             now + 4.hours,
-            policy.schedule(1, QueueFailure.RateLimited, now, now + 4.hours).nextEligibleAt,
+            policy.scheduleNew(1, QueueFailure.RateLimited, now, now + 4.hours),
         )
         assertEquals(
             now + 24.hours,
-            policy.schedule(1, QueueFailure.RateLimited, now, now + 48.hours).nextEligibleAt,
+            policy.scheduleNew(1, QueueFailure.RateLimited, now, now + 48.hours),
         )
     }
 
@@ -41,9 +40,15 @@ class BackoffPolicyTest {
         val policy = BackoffPolicy(jitter = QueueJitter { 0.0 })
 
         listOf(QueueFailure.Validation, QueueFailure.Policy, QueueFailure.Size, QueueFailure.LocalFile).forEach {
-            assertNull(policy.schedule(1, it, now).nextEligibleAt)
+            assertNull(policy.scheduleNew(1, it, now))
         }
-        assertNull(policy.schedule(1, QueueFailure.Authentication, now).nextEligibleAt)
-        assertTrue(policy.schedule(12, QueueFailure.Connectivity, now).exhausted)
+        assertNull(policy.scheduleNew(1, QueueFailure.Authentication, now))
     }
+
+    private fun BackoffPolicy.scheduleNew(
+        attemptCount: Int,
+        failure: QueueFailure,
+        now: Instant,
+        serverRetryAt: Instant? = null,
+    ) = schedule(attemptCount, failure, createdAt = now, now, serverRetryAt)
 }

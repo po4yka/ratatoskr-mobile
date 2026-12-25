@@ -32,11 +32,15 @@ enum class ShareIntakeRejection {
     MultipleUrls,
     MissingFile,
     MissingReadGrant,
+    UnsupportedImage,
+    UnsupportedTextFile,
+    EmptyFile,
     AmbiguousShare,
     OversizedFile,
     StorageCapacityExceeded,
     UnsafeFile,
     UnreadableFile,
+    UnreadableHandoff,
 }
 
 sealed interface ShareIntakeResult {

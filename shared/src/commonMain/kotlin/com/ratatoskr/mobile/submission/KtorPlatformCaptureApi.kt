@@ -1,6 +1,7 @@
 package com.ratatoskr.mobile.submission
 
 import com.ratatoskr.mobile.api.generated.model.CaptureAccepted
+import com.ratatoskr.mobile.api.generated.model.ErrorEnvelope
 import com.ratatoskr.mobile.api.generated.model.SubmitCapture
 import com.ratatoskr.mobile.identity.Authorization
 import io.ktor.client.HttpClient
@@ -8,6 +9,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -50,11 +52,15 @@ class KtorPlatformCaptureApi(
             HttpStatusCode.TooManyRequests ->
                 PlatformCaptureResult.Retryable(
                     CaptureTransportFailure.RateLimited,
-                    retryAt(response.headers[HttpHeaders.RetryAfter]),
+                    response.retryAfter(now()),
                 )
-            HttpStatusCode.Conflict,
-            HttpStatusCode.GatewayTimeout,
-            -> PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
+            HttpStatusCode.Conflict ->
+                if (saysFinal(response.bodyAsText())) {
+                    permanent(CaptureTransportFailure.Validation)
+                } else {
+                    PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
+                }
+            HttpStatusCode.GatewayTimeout -> PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
             else ->
                 if (response.status.value >= 500) {
                     PlatformCaptureResult.Retryable(CaptureTransportFailure.ServerUnavailable)
@@ -71,26 +77,36 @@ class KtorPlatformCaptureApi(
             } catch (_: SerializationException) {
                 return permanent(CaptureTransportFailure.InvalidResponse)
             }
-        return if (accepted.status == ACCEPTED_MARKER && UUID_REGEX.matches(accepted.operationId)) {
-            PlatformCaptureResult.Accepted(accepted.operationId)
-        } else {
-            permanent(CaptureTransportFailure.InvalidResponse)
-        }
+        return accepted.validatedOperationId()?.let { PlatformCaptureResult.Accepted(it) }
+            ?: permanent(CaptureTransportFailure.InvalidResponse)
     }
 
-    private fun retryAt(raw: String?): Instant? {
-        val seconds = raw?.toLongOrNull()?.coerceIn(0, MAX_RETRY_SECONDS) ?: return null
-        return now() + seconds.seconds
-    }
+    /** An answer that the app cannot read says nothing, so the capture is not given up for it. */
+    private fun saysFinal(body: String): Boolean =
+        try {
+            !json.decodeFromString<ErrorEnvelope>(body).retryable
+        } catch (_: SerializationException) {
+            false
+        }
 
     private fun permanent(failure: CaptureTransportFailure) = PlatformCaptureResult.Permanent(failure)
 
     private companion object {
         const val IDEMPOTENCY_HEADER = "Idempotency-Key"
-        const val ACCEPTED_MARKER = "accepted"
-        const val MAX_RETRY_SECONDS = 86_400L
-        val UUID_REGEX =
-            Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
         val captureJson = Json { ignoreUnknownKeys = true }
     }
 }
+
+/** The operation of an answer that says only that the capture was accepted. */
+internal fun CaptureAccepted.validatedOperationId(): String? = operationId.takeIf { status == ACCEPTED_MARKER && UUID_REGEX.matches(it) }
+
+internal fun HttpResponse.retryAfter(now: Instant): Instant? =
+    headers[HttpHeaders.RetryAfter]
+        ?.toLongOrNull()
+        ?.coerceIn(0, MAX_RETRY_SECONDS)
+        ?.let { now + it.seconds }
+
+private const val ACCEPTED_MARKER = "accepted"
+private const val MAX_RETRY_SECONDS = 86_400L
+private val UUID_REGEX =
+    Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

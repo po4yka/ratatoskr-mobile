@@ -5,7 +5,6 @@ import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.capture.CaptureRequest
 import com.ratatoskr.mobile.capture.CaptureSource
 import com.ratatoskr.mobile.transfer.UploadCheckpoint
-import com.ratatoskr.mobile.transfer.generated.TransferBlobRef
 import com.ratatoskr.mobile.transfer.generated.TransferContentDigest
 import com.ratatoskr.mobile.transfer.generated.UploadSessionRequest
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -16,7 +15,7 @@ import platform.Foundation.NSUUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @OptIn(ExperimentalForeignApi::class)
@@ -57,8 +56,8 @@ class IosCaptureQueuePersistenceTest {
         runTest {
             val first = queue()
             val stored = success(first.enqueue(fileRequest(), "idem-file"))
-            first.recordUploadCheckpoint(stored.localId, checkpoint(stored))
-            first.recordUploadReceipt(stored.localId, receipt())
+            val claim = checkNotNull(first.claimReady(stored.request.owner, 1.minutes))
+            success(first.recordUploadCheckpoint(stored.localId, claim.token, checkpoint(stored), 1.minutes))
             first.close()
 
             val reopened = queue()
@@ -66,8 +65,7 @@ class IosCaptureQueuePersistenceTest {
             assertEquals(stored.localId, restored.uploadCheckpoint?.captureLocalId)
             assertEquals("idem-file", restored.uploadCheckpoint?.captureIdempotencyKey)
             assertEquals(setOf(0), restored.uploadCheckpoint?.receivedChunks)
-            assertEquals(receipt(), restored.uploadReceipt)
-            assertEquals(stored.sourceSequence, restored.sourceSequence)
+            assertEquals("resume-token", restored.uploadCheckpoint?.resumptionToken)
             reopened.close()
         }
 
@@ -127,16 +125,7 @@ class IosCaptureQueuePersistenceTest {
                 mediaType = "application/pdf",
             ),
             "resume-token",
-            NOW + 1.hours,
             setOf(0),
-        )
-
-    private fun receipt() =
-        TransferBlobRef(
-            digest = DIGEST,
-            lengthBytes = 3,
-            mediaType = "application/pdf",
-            ownerService = "blob-store",
         )
 
     private fun success(result: QueueResult<QueueRecord>) = (result as QueueResult.Success).value

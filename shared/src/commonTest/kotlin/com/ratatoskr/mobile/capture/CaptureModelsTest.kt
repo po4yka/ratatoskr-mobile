@@ -33,13 +33,28 @@ class CaptureModelsTest {
                 CapturePayload.Url("https://example.test/" + "x".repeat(2049)),
                 CapturePayload.TextNote(""),
                 CapturePayload.TextNote("12345"),
-                CapturePayload.FileReference("../outside", "x", "text/plain", 1),
-                CapturePayload.FileReference("stage-1", "x", "text/plain", 11),
+                CapturePayload.FileReference("../outside", "x", "application/pdf", 1),
+                CapturePayload.FileReference("stage-1", "x", "application/pdf", 11),
             )
 
         invalid.forEach { payload ->
             assertEquals(QueueRejection.InvalidCapture, CaptureCodec.validate(request(payload), limits))
         }
+    }
+
+    @Test
+    fun only_a_pdf_of_at_most_50_mebibytes_can_be_captured_as_a_file() {
+        fun check(
+            mediaType: String,
+            byteSize: Long,
+        ) = CaptureCodec.validate(request(CapturePayload.FileReference("stage-1", "x", mediaType, byteSize)))
+
+        assertNull(check("application/pdf", 1))
+        assertNull(check("application/pdf", 52_428_800))
+        assertEquals(QueueRejection.InvalidCapture, check("application/pdf", 0))
+        assertEquals(QueueRejection.InvalidCapture, check("application/pdf", 52_428_801))
+        assertEquals(QueueRejection.InvalidCapture, check("image/png", 1))
+        assertEquals(QueueRejection.InvalidCapture, check("text/plain", 1))
     }
 
     private fun request(payload: CapturePayload) =
