@@ -31,13 +31,19 @@ jobs:
           distribution: zulu
           java-version: "25"
 
-      - name: Cache Gradle dependencies from pinned inputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Only main saves, at the end of the job. A cache that a pull request saves is of no use to another branch,
+      # and a few of them fill the 10 GB of the repository, which removes the cache of main. Without a cache every
+      # dependency comes from Maven Central at once, and it answers 429. The contracts name no dependency, so they
+      # are not in the key; after a change of the versions the last cache of main still gives the rest.
+      - name: Restore Gradle dependencies from pinned inputs
+        id: dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'contracts/platform-openapi.lock.json', 'contracts/github/ratatoskr-contracts.lock.json', 'contracts/blob-transfer/ratatoskr-contracts.lock.json') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'build-logic/build.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Install Android SDK platform
         run: |
@@ -129,6 +135,15 @@ jobs:
             androidApp/build/reports/androidTests/connected/
             androidApp/build/outputs/androidTest-results/connected/
 
+      - name: Save the dependencies of main
+        if: github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
   ios:
     name: iOS shared tests and shell build
     runs-on: macos-15
@@ -148,14 +163,17 @@ jobs:
           distribution: zulu
           java-version: "25"
 
-      - name: Cache Gradle and Kotlin/Native dependencies from pinned inputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # As in the Android job: only main saves.
+      - name: Restore Gradle and Kotlin/Native dependencies from pinned inputs
+        id: dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.konan
-          key: apple-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'contracts/platform-openapi.lock.json', 'contracts/github/ratatoskr-contracts.lock.json', 'contracts/blob-transfer/ratatoskr-contracts.lock.json') }}
+          key: apple-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'build-logic/build.gradle.kts') }}
+          restore-keys: apple-${{ runner.os }}-
 
       - name: Swift format and lint
         run: swift format lint --recursive --strict iosApp
@@ -202,3 +220,13 @@ jobs:
 
       - name: Unsigned iOS Simulator app with embedded RatatoskrShare.appex
         run: xcodebuild -project iosApp/Ratatoskr.xcodeproj -scheme Ratatoskr -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+      - name: Save the dependencies of main
+        if: github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.konan
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
