@@ -81,6 +81,10 @@ final class IosAppModel: ObservableObject {
     scheduler = IosSubmissionScheduler(
       boundary: LiveIosBackgroundTaskBoundary(),
       store: UserDefaultsWakeStateStore(),
+      onRefused: { error in
+        controllerBox.controller?.reportBackgroundRefusal(
+          isPermitted: (error as? BGTaskScheduler.Error)?.code != .notPermitted)
+      },
       drain: { try await Self.reconcile(controller) }
     )
     schedulerBox.scheduler = scheduler

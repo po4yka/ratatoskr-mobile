@@ -59,6 +59,9 @@ if ! grep -Fq -- 'com.ratatoskr.mobile.submission.refresh' "$repository_root/ios
     failures=$((failures + 1))
 fi
 
+assert_exact_array "$repository_root/iosApp/Ratatoskr/Info.plist" "UIBackgroundModes" \
+    "fetch" "exact_background_mode"
+
 app_source="$repository_root/iosApp/Ratatoskr/App/RatatoskrApp.swift"
 model_source="$repository_root/iosApp/Ratatoskr/App/IosAppModel.swift"
 if ! grep -Fq -- '.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)' "$app_source" ||

@@ -143,7 +143,7 @@ class ShareStagingStore(
                     mutableState.value =
                         ShareStagingState.Queued(
                             localId = result.value.localId,
-                            message = "Safely queued. Ratatoskr will submit it when online.",
+                            message = "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
                         )
                     onCommitted(result.value)
                     // The capture is already durable, so a scheduling failure is retried by the next worker pass.
@@ -163,7 +163,7 @@ class ShareStagingStore(
                     canSubmit = access == ShareSubmissionAccess.Available || access == ShareSubmissionAccess.ServerNotReached,
                     message =
                         if (access == ShareSubmissionAccess.ServerNotReached) {
-                            "Ratatoskr has not reached your server yet. The link is saved on this device and sent when it answers."
+                            "Ratatoskr has not reached your server yet. The link is saved on this device, and Ratatoskr tries again."
                         } else {
                             access.message("URL capture is unavailable for this Platform session.")
                         },

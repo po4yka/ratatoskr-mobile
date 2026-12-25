@@ -284,7 +284,10 @@ class ShareStagingViewModelTest {
                 record.request.payload,
             )
             assertEquals(listOf("persist", "schedule"), events)
-            assertEquals("Safely queued. Ratatoskr will submit it when online.", queued.message)
+            assertEquals(
+                "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+                queued.message,
+            )
         }
 
     @Test
@@ -295,7 +298,7 @@ class ShareStagingViewModelTest {
             val ready = assertIs<ShareStagingState.Ready>(fixture.store.state.value)
             assertTrue(ready.canSubmit)
             assertEquals(
-                "Ratatoskr has not reached your server yet. The link is saved on this device and sent when it answers.",
+                "Ratatoskr has not reached your server yet. The link is saved on this device, and Ratatoskr tries again.",
                 ready.message,
             )
 

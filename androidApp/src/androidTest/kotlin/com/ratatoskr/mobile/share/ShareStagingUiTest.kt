@@ -62,12 +62,19 @@ class ShareStagingUiTest {
     fun queued_state_is_visible_offline() {
         compose.setContent {
             ShareStagingSurface(
-                state = ShareStagingState.Queued("local-1", "Safely queued. Ratatoskr will submit it when online."),
+                state =
+                    ShareStagingState.Queued(
+                        "local-1",
+                        "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+                    ),
                 dispatch = {},
             )
         }
 
-        compose.onNodeWithText("Safely queued. Ratatoskr will submit it when online.").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Safely queued. Ratatoskr sends it while it is open, or in the background when the system lets it.",
+            ).assertIsDisplayed()
         compose.onNodeWithText("local-1", substring = true).assertDoesNotExist()
     }
 

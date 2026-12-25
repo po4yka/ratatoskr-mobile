@@ -6,6 +6,10 @@
   <array>
     <string>com.ratatoskr.mobile.submission.refresh</string>
   </array>
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>fetch</string>
+  </array>
 	<key>CFBundleDisplayName</key>
 	<string>Ratatoskr</string>
 	<key>CFBundleURLTypes</key>
