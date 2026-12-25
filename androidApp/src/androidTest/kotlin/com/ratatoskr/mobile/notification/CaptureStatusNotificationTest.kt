@@ -55,6 +55,7 @@ class CaptureStatusNotificationTest {
             AndroidCaptureStatusNotifier(
                 context = context,
                 permission = NotificationPermission { false },
+                isShown = { true },
                 sink = NativeNotificationSink { _, _ -> posts += 1 },
             )
 
@@ -62,6 +63,33 @@ class CaptureStatusNotificationTest {
 
         assertEquals(0, posts)
         assertEquals("accepted", queueState)
+    }
+
+    @Test
+    fun a_new_stage_changes_the_notification_quietly_and_does_not_bring_a_removed_one_back() {
+        var shown = true
+        val posts = mutableListOf<Notification>()
+        val notifier =
+            AndroidCaptureStatusNotifier(
+                context = context,
+                permission = NotificationPermission { true },
+                isShown = { shown },
+                sink = NativeNotificationSink { _, notification -> posts += notification },
+            )
+
+        notifier.progress(OPERATION_ID, "analysis · 80%", started = false)
+        shown = false
+        notifier.progress(OPERATION_ID, "analysis · 90%", started = false)
+        notifier.terminal(OPERATION_ID)
+
+        assertEquals(
+            listOf("analysis · 80%", "Open Ratatoskr to review the result."),
+            posts.map { it.extras.getString(Notification.EXTRA_TEXT) },
+        )
+        assertEquals(
+            listOf(true, false),
+            posts.map { it.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 },
+        )
     }
 
     @Test
@@ -142,6 +170,7 @@ class CaptureStatusNotificationTest {
         AndroidCaptureStatusNotifier(
             context = context,
             permission = NotificationPermission { true },
+            isShown = { true },
             sink = NativeNotificationSink { _: Int, _: Notification -> },
         )
 

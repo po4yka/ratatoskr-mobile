@@ -100,6 +100,61 @@ class OperationStatusViewModelTest {
         }
 
     @Test
+    fun the_newest_stage_shows_without_a_new_status() =
+        runTest {
+            val started = snapshot(OperationStatus.RUNNING, 1)
+            val repository =
+                FakeRepository(
+                    readResults =
+                        mutableListOf(
+                            OperationRepositoryResult.Success(started),
+                            OperationRepositoryResult.Success(started.copy(stage = "analysis", progressPercent = 80)),
+                        ),
+                )
+            val store = detailStore(repository)
+
+            store.setVisible(true)
+            runCurrent()
+            advanceTimeBy(2.seconds)
+            runCurrent()
+
+            assertEquals("analysis", content(store).stage)
+            assertEquals(80, content(store).progressPercent)
+            store.setVisible(false)
+        }
+
+    @Test
+    fun a_finished_operation_never_runs_again_and_keeps_its_stage() =
+        runTest {
+            val finished = snapshot(OperationStatus.PARTIALLY_SUCCEEDED, 2)
+            val later = snapshot(OperationStatus.RUNNING, 3).copy(stage = "analysis", progressPercent = 80)
+            val withResult =
+                finished.copy(
+                    stage = "analysis",
+                    progressPercent = 80,
+                    results = listOf(OperationResultRef("content.document", "document:whatever")),
+                )
+            val repository =
+                FakeRepository(
+                    readResults = listOf(finished, later, withResult).mapTo(mutableListOf()) { OperationRepositoryResult.Success(it) },
+                )
+            val store = detailStore(repository)
+
+            repeat(3) {
+                store.setVisible(true)
+                runCurrent()
+                store.setVisible(false)
+                runCurrent()
+                assertEquals(OperationStatus.PARTIALLY_SUCCEEDED, content(store).status)
+                assertEquals("extracting", content(store).stage)
+                assertEquals(25, content(store).progressPercent)
+            }
+
+            assertEquals(3, repository.readCount)
+            assertEquals(1, content(store).resultCount)
+        }
+
+    @Test
     fun polling_stops_when_hidden_or_terminal() =
         runTest {
             val hiddenRepository =

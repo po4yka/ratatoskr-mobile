@@ -29,7 +29,7 @@ class GithubCatalogTest {
     @Test
     fun the_catalog_reads_the_routes_of_the_contract() =
         test { catalog ->
-            answers["/v1/gh/account"] = """{"login":"octo","missing_permissions":[],"status":"connected",""" +
+            answers["/v1/gh/account"] = """{"account_ref":"a1","login":"octo","missing_permissions":[],"status":"connected",""" +
                 """"syncs":{"full":null,"incremental":null,"star_lists":null},"unverified_permissions":[]}"""
             answers["/v1/gh/lists?limit=100"] =
                 """{"items":[{"first_observed_at":"$TIME","id":"$LIST","name":"Own","repository_count":2}],"next_cursor":null}"""
@@ -125,7 +125,7 @@ class GithubCatalogTest {
     fun the_account_tells_what_is_wrong_and_who_can_change_it() {
         val account =
             Json.decodeFromString<com.ratatoskr.mobile.api.generated.model.GithubAccount>(
-                """{"login":null,"missing_permissions":["starring"],"status":"reauthorization_required",""" +
+                """{"account_ref":null,"login":null,"missing_permissions":["starring"],"status":"reauthorization_required",""" +
                     """"syncs":{"full":null,"incremental":null,"star_lists":null},"unverified_permissions":["metadata"]}""",
             )
 

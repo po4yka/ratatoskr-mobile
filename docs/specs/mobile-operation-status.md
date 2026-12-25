@@ -9,7 +9,8 @@ notifications about completion. The screens are shared by Android and iOS.
 - The list comes from `GET /v1/operations` and keeps the order that Platform returns, newest first. It shows
   one page and refreshes when the user opens or refreshes it.
 - A row shows the kind, the status, the time of the last status change, and the stage and progress when
-  Platform gives them. It never shows a request payload, a credential or raw error text.
+  Platform gives them. The stage is a name that the service chose, shown with spaces for its underscores. The app
+  does not branch on it. The row never shows a request payload, a credential or raw error text.
 - The states are idle, loading, empty, content, offline, re-pairing required and failed. Offline offers a
   retry.
 - When a refresh finds no connection, the screen shows "Offline" and keeps the rows of the last good answer
@@ -65,7 +66,7 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationSta
 ## Checks on a response
 
 - The operation id is a lowercase UUID and equals the requested one.
-- Progress is 1 to 100 when present.
+- Progress is 0 to 100 when present.
 - The status change is not before the acceptance. `terminatedAt` is present exactly when the status is
   terminal, and it is not before the acceptance.
 - A failed operation has at least one error. A succeeded one has none. A partially succeeded one has an
@@ -83,7 +84,9 @@ Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/PlatformOper
 - Returning to the app makes a new read and continues the polling. Nothing polls the detail in the
   background.
 - A snapshot replaces the visible one unless its status-change time is earlier. An older snapshot changes
-  nothing.
+  nothing. So a new stage or percentage shows also when the status and its time stay the same.
+- After a terminal status only the counts, the problems and the analysis of the same status can still change. The status,
+  the stage and the percentage stay.
 
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusViewModelTest.kt`,
 `androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusUiTest.kt`.
@@ -119,10 +122,24 @@ no guessed request. The notification screen says so. The rules below hold for th
 Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/notification/CompletionNotificationStoreTest.kt`,
 `iosApp/RatatoskrTests/IosNotificationPermissionTests.swift`.
 
+## Notifications about a capture
+
+Android tells about the captures of this device. iOS posts no notification about them.
+
+- The first is the acceptance. The run that sends the queue reads the open operations, every 15 minutes at the latest
+  while the system lets it run. A new stage or percentage changes the same notification, without a sound and also
+  when the status stays the same. A notification that the user removed does not come back for a stage.
+- The end of the operation replaces it once and alerts again. Nothing changes it afterwards.
+- The queue keeps the newest stage and percentage of each operation. A terminal status is final there too.
+
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationProjectionTest.kt`,
+`androidApp/src/androidTest/kotlin/com/ratatoskr/mobile/notification/CaptureStatusNotificationTest.kt`.
+
 ## Content of a notification
 
-- A local or remote notification contains only a generic Ratatoskr outcome and an immutable route with a
-  validated operation id. It never contains a search query, URL, title, note, file name, provider identity,
+- A local or remote notification contains only a generic Ratatoskr outcome, the stage and the percentage of the
+  operation, and an immutable route with a validated operation id. A stage that is not a name of the contract
+  (`[a-z][a-z0-9_]*`, at most 64 characters) is left out. The notification never contains a search query, URL, title, note, file name, provider identity,
   part of a result, credential or raw error.
 - Opening it reads the operation with the current session. A missing operation and one that belongs to
   someone else look the same.

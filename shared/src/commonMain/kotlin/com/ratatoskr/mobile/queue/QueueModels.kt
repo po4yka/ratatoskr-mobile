@@ -76,13 +76,10 @@ object OperationProjector {
         }
         if (current != null) {
             if (snapshot.statusChangedAt < current.statusChangedAt) return QueueResult.Success(current)
-            if (snapshot.statusChangedAt == current.statusChangedAt) {
-                return if (snapshot.status == current.status) {
-                    QueueResult.Success(current)
-                } else {
-                    QueueResult.Failure(QueueRejection.ProjectionConflict)
-                }
+            if (snapshot.statusChangedAt == current.statusChangedAt && snapshot.status != current.status) {
+                return QueueResult.Failure(QueueRejection.ProjectionConflict)
             }
+            // The stage and the percentage can be newer under the same status, but not after the end.
             if (current.status.isTerminal()) return QueueResult.Success(current)
         }
         return QueueResult.Success(

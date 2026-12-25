@@ -32,6 +32,7 @@ import kotlinx.serialization.encoding.*
 /**
  * The GitHub account of the user and the state of its synchronization.
  *
+ * @param accountRef The value for `account_ref` of a `star` or an `unstar`. It is `null` unless `status` is `connected`.
  * @param login The login at GitHub.
  * @param missingPermissions The permissions that the token does not have.
  * @param status `connected` or `reauthorization_required`.
@@ -41,6 +42,9 @@ import kotlinx.serialization.encoding.*
 @Serializable
 
 data class GithubAccount (
+
+    /* The value for `account_ref` of a `star` or an `unstar`. It is `null` unless `status` is `connected`. */
+    @SerialName(value = "account_ref") @Required val accountRef: kotlin.String?,
 
     /* The login at GitHub. */
     @SerialName(value = "login") @Required val login: kotlin.String?,

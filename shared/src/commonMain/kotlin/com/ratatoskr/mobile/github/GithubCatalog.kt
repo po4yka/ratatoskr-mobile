@@ -4,7 +4,6 @@ import com.ratatoskr.mobile.api.generated.model.GithubAccount
 import com.ratatoskr.mobile.api.generated.model.GithubList
 import com.ratatoskr.mobile.api.generated.model.GithubListPage
 import com.ratatoskr.mobile.api.generated.model.GithubRepositoryPage
-import com.ratatoskr.mobile.library.isLibraryId
 import com.ratatoskr.mobile.source.SourceAccess
 import com.ratatoskr.mobile.source.SourceAnalysisStore
 import com.ratatoskr.mobile.source.SourceFamily
@@ -12,6 +11,7 @@ import com.ratatoskr.mobile.source.SourcePage
 import com.ratatoskr.mobile.source.SourceReference
 import com.ratatoskr.mobile.source.SourceRequests
 import com.ratatoskr.mobile.source.SourceStore
+import com.ratatoskr.mobile.source.isSourceId
 import com.ratatoskr.mobile.source.page
 import com.ratatoskr.mobile.source.single
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +47,7 @@ class GithubCatalog(
         SourceStore<Unit, GithubList>(access, scope) { _, _ ->
             requests
                 .read("/v1/gh/lists", GithubListPage.serializer(), parameters = mapOf("limit" to "100")) { page ->
-                    page.items.all { isLibraryId(it.id) }
+                    page.items.all { isSourceId(it.id) }
                 }.page { SourcePage(it.items) }
         }
     val repositories =
@@ -90,4 +90,4 @@ class GithubCatalog(
     fun showAnalysis(repository: CatalogRepository) = analysis.show(SourceReference(SourceFamily.Repository, repository.sourceId))
 }
 
-private fun CatalogRepository.hasValidIds() = isLibraryId(id) && isLibraryId(sourceId)
+private fun CatalogRepository.hasValidIds() = isSourceId(id) && isSourceId(sourceId)

@@ -38,6 +38,7 @@ import kotlinx.serialization.encoding.*
  * @param capturedAt The browser's capture instant.
  * @param provider The provider whose public permalink is captured.
  * @param savedAuthority Must be `explicit_user_capture`; this path never claims provider Saved state.
+ * @param text The plain text of the captured post, as the browser of the user showed it: no comments, no markup and nothing else of the page. At most 65536 bytes of UTF-8, and no control character except tab, line feed and carriage return. A text of white space only counts as absent.
  */
 @Serializable
 
@@ -53,7 +54,10 @@ data class SocialCaptureProvenance (
     @SerialName(value = "provider") @Required val provider: SocialCaptureProvider,
 
     /* Must be `explicit_user_capture`; this path never claims provider Saved state. */
-    @SerialName(value = "saved_authority") @Required val savedAuthority: SavedAuthority
+    @SerialName(value = "saved_authority") @Required val savedAuthority: SavedAuthority,
+
+    /* The plain text of the captured post, as the browser of the user showed it: no comments, no markup and nothing else of the page. At most 65536 bytes of UTF-8, and no control character except tab, line feed and carriage return. A text of white space only counts as absent. */
+    @SerialName(value = "text") val text: kotlin.String? = null
 
 ) {
 

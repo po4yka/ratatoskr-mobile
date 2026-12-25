@@ -26,7 +26,7 @@ class SocialArchiveTest {
 
     @Test
     fun both_services_are_read_by_the_routes_of_the_contract() {
-        SocialProvider.entries.forEach { provider ->
+        listOf(SocialProvider.Threads, SocialProvider.Instagram).forEach { provider ->
             asked.clear()
             answers.clear()
             test(provider) { archive ->
@@ -146,6 +146,100 @@ class SocialArchiveTest {
             )
         }
 
+    @Test
+    fun the_posts_of_x_are_bookmarks_and_captures_of_one_list() =
+        test(SocialProvider.X) { archive ->
+            answers["/v1/x/posts"] = X_POSTS
+
+            archive.posts.show(Unit)
+            archive.refresh()
+            val posts =
+                archive.posts
+                    .answered()
+                    .items
+                    .orEmpty()
+
+            assertEquals(
+                listOf(
+                    "fixture_author, 2026-08-17 06:45 UTC",
+                    "fixture_author, published 2026-08-15 09:30 UTC",
+                    "fixture_author, 2026-08-17 06:10 UTC",
+                ),
+                posts.map { it.title().english },
+            )
+            assertEquals(
+                listOf(
+                    "Saved with the browser extension · At X: available",
+                    "Your bookmark at X · At X: available",
+                    "Saved by its link · At X: never checked",
+                ),
+                posts.map { it.origin(SocialProvider.X).english },
+            )
+            assertEquals(listOf("A captured post.", "A bookmarked post.", null), posts.map { it.text })
+            assertEquals(setOf("/v1/x/posts"), asked.toSet())
+        }
+
+    @Test
+    fun a_bookmark_of_x_says_what_its_times_are_and_that_it_is_gone() =
+        test(SocialProvider.X) { archive ->
+            answers["/v1/x/posts/$X_ID"] = X_POST
+            archive.post.show(X_ID)
+            val post = checkNotNull(archive.post.answered().record)
+
+            assertEquals("A bookmarked post.", post.text)
+            assertEquals("The provider said that you bookmarked it", post.authorityText().english)
+            val unpublished = post.copy(publishedAt = null)
+            assertEquals("fixture_author, found 2026-08-17 06:30 UTC", unpublished.title().english)
+            assertEquals("fixture_author, найдена 2026-08-17 06:30 UTC", unpublished.title().russian)
+            assertEquals(null, post.goneText(SocialProvider.X))
+            val gone = post.copy(bookmark = post.bookmark?.copy(removedAt = post.collectedAt))
+            assertEquals(
+                "No longer in your bookmarks at X. The archive keeps the post.",
+                gone.goneText(SocialProvider.X)?.english,
+            )
+        }
+
+    @Test
+    fun a_post_without_its_text_says_why_and_how_to_add_it() =
+        test(SocialProvider.X) { archive ->
+            answers["/v1/x/posts"] = X_POSTS
+            archive.posts.show(Unit)
+            val posts =
+                archive.posts
+                    .answered()
+                    .items
+                    .orEmpty()
+
+            assertEquals(emptyList(), posts.first().missingText())
+            assertEquals(
+                listOf(
+                    "Saved without its text.",
+                    "Only its link was saved, and nobody has read the post yet.",
+                    "To add the text, open the post in a browser with the extension and click the extension.",
+                ),
+                posts.last().missingText().map { it.english },
+            )
+            val read = posts.last().copy(availability = "available")
+            assertEquals(2, read.missingText().size)
+        }
+
+    @Test
+    fun new_words_of_x_do_not_break_the_list() =
+        test(SocialProvider.X) { archive ->
+            answers["/v1/x/posts"] = X_POSTS.replace("sent_link", "new_way").replace("\"unknown\"", "\"new_state\"")
+            archive.posts.show(Unit)
+
+            assertEquals(
+                "new_way · At X: new_state",
+                archive.posts
+                    .answered()
+                    .items
+                    ?.last()
+                    ?.origin(SocialProvider.X)
+                    ?.english,
+            )
+        }
+
     private suspend fun <K : Any, T> SourceStore<K, T>.answered() = state.first { !it.loading }
 
     private fun test(
@@ -172,7 +266,7 @@ class SocialArchiveTest {
         when (provider) {
             SocialProvider.Threads ->
                 """{${common(provider)},"relations":[{"relation_kind":"reply","target_post_id":"Other"}],"text":"The whole text"}"""
-            SocialProvider.Instagram -> """{${common(provider)},"text":"The whole text"}"""
+            else -> """{${common(provider)},"text":"The whole text"}"""
         }
 
     private fun common(provider: SocialProvider): String {
@@ -186,5 +280,99 @@ class SocialArchiveTest {
         const val ID = "00000000-0000-4000-8000-000000000001"
         const val ANALYSIS = "00000000-0000-4000-8000-000000000004"
         const val TIME = "2026-08-17T06:30:00Z"
+        const val X_ID = "01991000-0000-7000-8000-0000000000b1"
+
+        /** `docs/examples/read-routes/post.json` of ratatoskr-x. */
+        const val X_POST = """
+            {
+              "acquisition": {
+                "method": "official_api",
+                "saved_authority": "authoritative_platform_state"
+              },
+              "author": "fixture_author",
+              "availability": {
+                "observed_at": "2026-08-18T06:30:05Z",
+                "state": "available"
+              },
+              "bookmark": {
+                "first_observed_saved_at": "2026-08-17T06:30:05Z",
+                "last_observed_saved_at": "2026-08-18T06:30:05Z",
+                "observed_removed_at": null
+              },
+              "collected_at": "2026-08-17T06:30:00Z",
+              "media": [],
+              "permalink": "https://x.com/fixture_author/status/1957000000000000101",
+              "published_at": "2026-08-15T09:30:00Z",
+              "source_id": "01991000-0000-7000-8000-0000000000b1",
+              "text": "A bookmarked post."
+            }
+"""
+
+        /** `docs/examples/read-routes/posts.json` of ratatoskr-x. */
+        const val X_POSTS = """
+            {
+              "items": [
+                {
+                  "acquisition": {
+                    "method": "browser_extension",
+                    "saved_authority": "explicit_user_capture"
+                  },
+                  "author": "fixture_author",
+                  "availability": {
+                    "observed_at": "2026-08-17T06:45:00Z",
+                    "state": "available"
+                  },
+                  "bookmark": null,
+                  "collected_at": "2026-08-17T06:45:00Z",
+                  "excerpt": "A captured post.",
+                  "media": [],
+                  "permalink": "https://x.com/fixture_author/status/1957000000000000102",
+                  "published_at": null,
+                  "source_id": "01991000-0000-7000-8000-0000000000c1"
+                },
+                {
+                  "acquisition": {
+                    "method": "official_api",
+                    "saved_authority": "authoritative_platform_state"
+                  },
+                  "author": "fixture_author",
+                  "availability": {
+                    "observed_at": "2026-08-18T06:30:05Z",
+                    "state": "available"
+                  },
+                  "bookmark": {
+                    "first_observed_saved_at": "2026-08-17T06:30:05Z",
+                    "last_observed_saved_at": "2026-08-18T06:30:05Z",
+                    "observed_removed_at": null
+                  },
+                  "collected_at": "2026-08-17T06:30:00Z",
+                  "excerpt": "A bookmarked post.",
+                  "media": [],
+                  "permalink": "https://x.com/fixture_author/status/1957000000000000101",
+                  "published_at": "2026-08-15T09:30:00Z",
+                  "source_id": "01991000-0000-7000-8000-0000000000b1"
+                },
+                {
+                  "acquisition": {
+                    "method": "sent_link",
+                    "saved_authority": "explicit_user_capture"
+                  },
+                  "author": "fixture_author",
+                  "availability": {
+                    "observed_at": null,
+                    "state": "unknown"
+                  },
+                  "bookmark": null,
+                  "collected_at": "2026-08-17T06:10:00Z",
+                  "excerpt": null,
+                  "media": [],
+                  "permalink": "https://x.com/fixture_author/status/1957000000000000103",
+                  "published_at": null,
+                  "source_id": "00000000-0000-0000-0000-0000000000c2"
+                }
+              ],
+              "next_cursor": null
+            }
+"""
     }
 }

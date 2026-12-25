@@ -13,8 +13,8 @@
 > submission. The library shows live data only: recent analyses, search, the analysis with its
 > document, favorite, read state, tags and collections. A GitHub repository link opens the live
 > Platform preview with explicitly confirmed metadata/track/star actions. The GitHub catalog of the
-> user, with its account and repositories, the saved posts of Threads and Instagram, and the
-> archive of the exports of Claude are shown from live reads and lead to the analyses. A shared PDF is staged privately and
+> user, with its account and repositories, the saved posts of Threads, Instagram and X, and the
+> archives of the exports of Claude and ChatGPT are shown from live reads and lead to the analyses. A shared PDF is staged privately and
 > uploaded in resumable chunks to the public file capture routes of Platform.
 > Full-text library search, exact App/Universal Link routing, EN/RU labels, accessible shared
 > controls, and content-free diagnostics are implemented. Completion notifications remain

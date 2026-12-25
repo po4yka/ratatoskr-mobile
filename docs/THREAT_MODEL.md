@@ -62,8 +62,8 @@ Private shared URLs/text/files, staged copies, device credentials, local notes/c
   CompleteUntilFirstUserAuthentication protection for the queue database and sidecars; minimal
   projection/error data; screenshot/notification privacy and safe logout/wipe in their owning work.
 - **Background abuse/battery drain:** OS schedulers, constraints, backoff, user-visible controls.
-- **Private lock-screen disclosure:** Android notifications use generic outcome text and an opaque
-  operation UUID only; URLs, titles, notes, tokens, and server result bodies never enter the
+- **Private lock-screen disclosure:** Android notifications use generic outcome text, the stage name and
+  percentage of the operation, and an opaque operation UUID only. A stage outside the contract's name pattern is dropped. URLs, titles, notes, tokens, and server result bodies never enter the
   notification, PendingIntent, WorkManager input, or diagnostic labels.
 - **Notification permission or token overreach:** model Platform subscribe availability separately
   from OS permission; the current missing contract remains `IntegrationPending` and performs no

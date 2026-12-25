@@ -66,6 +66,66 @@ class SocialArchiveUiTest {
         compose.runOnIdle { assertEquals("analysis", opened) }
     }
 
+    @Test
+    fun a_bookmark_of_x_calls_no_time_the_time_of_saving() {
+        val seen = Instant.parse("2026-08-18T06:30:00Z")
+        val post =
+            POST.copy(
+                method = "official_api",
+                authority = "authoritative_platform_state",
+                availability = "available",
+                text = "<b>A</b> bookmarked post.",
+                bookmark = SocialBookmark(firstSeenAt = TIME, lastSeenAt = seen, removedAt = seen),
+            )
+        compose.setContent {
+            SocialPostSurface(
+                provider = SocialProvider.X,
+                state = SourceState(post.sourceId, listOf(post)),
+                analysis = SourceState(),
+                onBack = {},
+                onRetry = {},
+                onRetryAnalysis = {},
+                onOpenAnalysis = {},
+            )
+        }
+
+        listOf(
+            "<b>A</b> bookmarked post.",
+            "Author: author",
+            "Published: Not known",
+            "Start of the scan: 2026-08-17 06:30 UTC",
+            "How it was saved: Your bookmark at X",
+            "X does not say when you saved it. These are the times of the scans that saw it.",
+            "No longer in your bookmarks at X. The archive keeps the post.",
+            "Seen as removed: 2026-08-18 06:30 UTC",
+        ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        compose.onAllNodesWithText("Saved without its text.").assertCountEquals(0)
+    }
+
+    @Test
+    fun a_capture_of_x_without_its_text_says_how_to_add_it() {
+        compose.setContent {
+            SocialPostSurface(
+                provider = SocialProvider.X,
+                state = SourceState(POST.sourceId, listOf(POST)),
+                analysis = SourceState(),
+                onBack = {},
+                onRetry = {},
+                onRetryAnalysis = {},
+                onOpenAnalysis = {},
+            )
+        }
+
+        listOf(
+            "Saved without its text.",
+            "Only its link was saved, and nobody has read the post yet.",
+            "To add the text, open the post in a browser with the extension and click the extension.",
+            "Author, not confirmed: author",
+            "Collected: 2026-08-17 06:30 UTC",
+        ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        compose.onAllNodesWithText("Bookmark").assertCountEquals(0)
+    }
+
     private companion object {
         val TIME = Instant.parse("2026-08-17T06:30:00Z")
         val POST =

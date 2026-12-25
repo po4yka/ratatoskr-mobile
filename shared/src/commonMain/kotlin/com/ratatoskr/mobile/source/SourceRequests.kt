@@ -1,7 +1,6 @@
 package com.ratatoskr.mobile.source
 
 import com.ratatoskr.mobile.identity.Authorization
-import com.ratatoskr.mobile.library.isLibraryId
 import com.ratatoskr.mobile.submission.AuthorizedRequestExecutor
 import com.ratatoskr.mobile.submission.AuthorizedResult
 import io.ktor.client.HttpClient
@@ -56,7 +55,7 @@ class SourceRequests(
         parameters: Map<String, String?> = emptyMap(),
         isValid: (T) -> Boolean = { true },
     ): SourceResult<T> {
-        if (!ids.values.all(::isLibraryId)) return SourceResult.Failed(SourceFailure.Missing)
+        if (!ids.values.all(::isSourceId)) return SourceResult.Failed(SourceFailure.Missing)
         val route = ids.entries.fold(path) { route, (name, id) -> route.replace("{$name}", id) }
         val authorized =
             authorizedRequests.execute { authorization ->
@@ -119,3 +118,8 @@ class SourceRequests(
         val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+/** The contract promises a UUID and no version of it. The form keeps an id inside its place of a path. */
+internal fun isSourceId(value: String) = SOURCE_ID.matches(value)
+
+private val SOURCE_ID = Regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")

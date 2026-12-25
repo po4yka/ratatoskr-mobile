@@ -4,7 +4,6 @@ import android.app.Application
 import android.app.NotificationManager
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.github.AuthorizedGithubRepository
 import com.ratatoskr.mobile.github.GithubActionIdentity
@@ -37,10 +36,15 @@ import com.ratatoskr.mobile.operation.OperationRepositoryResult
 import com.ratatoskr.mobile.operation.unsentCaptures
 import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.CaptureQueue
+import com.ratatoskr.mobile.queue.OperationNotice
+import com.ratatoskr.mobile.queue.OperationProjection
 import com.ratatoskr.mobile.queue.QueueClock
 import com.ratatoskr.mobile.queue.QueueJitter
 import com.ratatoskr.mobile.queue.QueueKeyGenerator
+import com.ratatoskr.mobile.queue.QueueResult
 import com.ratatoskr.mobile.queue.createAndroidQueuePersistence
+import com.ratatoskr.mobile.queue.noticeAfter
+import com.ratatoskr.mobile.queue.progressText
 import com.ratatoskr.mobile.share.AndroidStagedArtifactStore
 import com.ratatoskr.mobile.share.ContentResolverAndroidContentSource
 import com.ratatoskr.mobile.share.CurrentCaptureOwner
@@ -275,8 +279,8 @@ class AndroidApplicationContainer(
             if (record.projection == null) notifier.accepted(operationId)
             when (val refreshed = operationRepository.read(operationId)) {
                 is OperationRepositoryResult.Success -> {
-                    queue.applySnapshot(record.localId, refreshed.value)
-                    if (refreshed.value.status.isTerminal()) notifier.terminal(operationId)
+                    val applied = queue.applySnapshot(record.localId, refreshed.value)
+                    (applied as? QueueResult.Success)?.value?.projection?.let { notify(operationId, record.projection, it) }
                 }
                 OperationRepositoryResult.Unauthorized -> {
                     nextAt(submission.nextWakeAt(owner, kinds, run))
@@ -293,6 +297,19 @@ class AndroidApplicationContainer(
                 ?: if (hasTrackedOperations) clock.now() + OPERATION_REFRESH_INTERVAL else null,
         )
         return if (run.finishedAny) QueueDrainOutcome.MoreWork else QueueDrainOutcome.Idle
+    }
+
+    private fun notify(
+        operationId: String,
+        before: OperationProjection?,
+        after: OperationProjection,
+    ) {
+        when (after.noticeAfter(before)) {
+            OperationNotice.None -> Unit
+            OperationNotice.Progress ->
+                after.progressText()?.let { notifier.progress(operationId, it, started = before == null) }
+            OperationNotice.Terminal -> notifier.terminal(operationId)
+        }
     }
 
     fun start() {
@@ -365,9 +382,3 @@ private class LiveAndroidEraseBoundary(
         return work + notifications.activeNotifications.size
     }
 }
-
-private fun OperationStatus.isTerminal(): Boolean =
-    this == OperationStatus.SUCCEEDED ||
-        this == OperationStatus.PARTIALLY_SUCCEEDED ||
-        this == OperationStatus.FAILED ||
-        this == OperationStatus.CANCELLED
