@@ -10,7 +10,7 @@ final class IosLibraryRoutingTests: XCTestCase {
 
     let links = [
       ("https://\(Self.linkHost)/analyses/\(Self.id)", Self.id),
-      ("https://\(Self.linkHost)/collections/inbox", "inbox"),
+      ("https://\(Self.linkHost)/collections/\(Self.collectionId)", Self.collectionId),
       ("https://\(Self.linkHost)/repos/ratatoskr/mobile", "ratatoskr/mobile"),
     ]
     for (raw, expected) in links {
@@ -62,12 +62,12 @@ final class IosLibraryRoutingTests: XCTestCase {
     let fixture = try makeController()
     defer { fixture.controller.close() }
     XCTAssertTrue(
-      fixture.controller.acceptLibraryLink(value: "ratatoskr://library/social/x/\(Self.id)")
+      fixture.controller.acceptLibraryLink(value: "ratatoskr://library/analyses/\(Self.id)")
     )
     let before = fixture.controller.pendingLibraryRouteId()
 
     XCTAssertFalse(
-      fixture.controller.acceptLibraryLink(value: "ratatoskr://library/social/facebook/\(Self.id)")
+      fixture.controller.acceptLibraryLink(value: "ratatoskr://library/social/x/\(Self.id)")
     )
     XCTAssertEqual(fixture.controller.pendingLibraryRouteId(), before)
   }
@@ -87,6 +87,7 @@ final class IosLibraryRoutingTests: XCTestCase {
   }
 
   private static let id = "abcdef01-0000-4000-8000-000000000001"
+  private static let collectionId = "abcdef01-0000-4000-8000-0000000000c1"
   private static let linkHost = "links.ratatoskr.test"
 }
 
@@ -102,7 +103,7 @@ final class IosLocalStorageSurfaceSmokeTests: XCTestCase {
       queuePath: root.appendingPathComponent("capture-queue.sqlite").path,
       keychainAccessGroup: "",
       scheduleNativeWake: { _ in },
-      onProvenRevocation: {},
+      onProvenRevocation: { KotlinBoolean(bool: true) },
       localArtifactRoots: [staging.path],
       eraseLocalData: {
         eraseCalls += 1

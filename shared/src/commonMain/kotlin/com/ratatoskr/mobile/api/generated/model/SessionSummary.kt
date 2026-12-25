@@ -37,7 +37,9 @@ import kotlinx.serialization.encoding.*
  * @param kind How it was established.
  * @param sessionId The session's identity.
  * @param device The bound device, when the kind requires one.
+ * @param hostname The approved hostname of the site of a `site_owner` session.
  * @param lastSeenAt When it last authenticated, as far as the throttled liveness touch records.
+ * @param siteId The site of a `site_owner` session, and the approved hostname of that site.
  */
 @Serializable
 
@@ -58,8 +60,14 @@ data class SessionSummary (
     /* The bound device, when the kind requires one. */
     @SerialName(value = "device") val device: SessionDeviceRef? = null,
 
+    /* The approved hostname of the site of a `site_owner` session. */
+    @SerialName(value = "hostname") val hostname: kotlin.String? = null,
+
     /* When it last authenticated, as far as the throttled liveness touch records. */
-    @SerialName(value = "last_seen_at") val lastSeenAt: kotlin.String? = null
+    @SerialName(value = "last_seen_at") val lastSeenAt: kotlin.String? = null,
+
+    /* The site of a `site_owner` session, and the approved hostname of that site. */
+    @SerialName(value = "site_id") val siteId: kotlin.String? = null
 
 ) {
 

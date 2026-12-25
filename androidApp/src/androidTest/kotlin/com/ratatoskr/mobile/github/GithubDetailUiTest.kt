@@ -14,32 +14,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class GithubCatalogUiTest {
+class GithubDetailUiTest {
     @get:Rule
     val compose = createComposeRule()
 
     @Test
-    fun fixture_browse_search_and_detail_are_visibly_unsynchronized() {
-        var opened: GithubCatalogRow? = null
-        var showDetail by mutableStateOf(false)
-        compose.setContent {
-            if (showDetail) {
-                GithubDetailSurface(content(), {}, {}, {}, {})
-            } else {
-                GithubCatalogSurface(
-                    GithubCatalogState.Content("", listOf(ROW)),
-                    onSearch = {},
-                    onOpen = { opened = it },
-                )
-            }
-        }
+    fun live_preview_names_its_authority_and_its_repository() {
+        compose.setContent { GithubDetailSurface(content(), {}, {}, {}, {}) }
 
-        compose.onNodeWithText("Contract fixture browse — not synchronized; resets when Ratatoskr restarts.").assertIsDisplayed()
-        compose.onNodeWithText(ROW.fullName).assertIsDisplayed().performClick()
-        compose.runOnIdle {
-            assertEquals(ROW, opened)
-            showDetail = true
-        }
         compose.onNodeWithText("Live Platform preview").assertIsDisplayed()
         compose.onNodeWithText(PREVIEW.target.fullName).assertIsDisplayed()
     }
@@ -93,21 +75,12 @@ class GithubCatalogUiTest {
     }
 
     @Test
-    fun loading_empty_unavailable_reauth_invalid_and_outcome_unknown_states_are_visible() {
-        var catalog: GithubCatalogState by mutableStateOf(GithubCatalogState.Content("none", emptyList()))
-        var detail: GithubDetailState? by mutableStateOf(null)
-        compose.setContent {
-            val current = detail
-            if (current == null) {
-                GithubCatalogSurface(catalog, {}, {})
-            } else {
-                GithubDetailSurface(current, {}, {}, {}, {})
-            }
-        }
-        compose.onNodeWithText("No fixture repositories match").assertIsDisplayed()
-        compose.runOnIdle { catalog = GithubCatalogState.CapabilityUnavailable }
-        compose.onNodeWithText("GitHub is unavailable on this Ratatoskr instance").assertIsDisplayed()
-        compose.runOnIdle { catalog = GithubCatalogState.PairingRequired }
+    fun loading_unavailable_reauth_invalid_and_outcome_unknown_states_are_visible() {
+        var detail: GithubDetailState by mutableStateOf(GithubDetailState.Failed(GithubDetailFailure.Unavailable, false))
+        compose.setContent { GithubDetailSurface(detail, {}, {}, {}, {}) }
+
+        compose.onNodeWithText("GitHub repository preview is unavailable").assertIsDisplayed()
+        compose.runOnIdle { detail = GithubDetailState.RePairingRequired }
         compose.onNodeWithText("Pair this device again").assertIsDisplayed()
         compose.runOnIdle { detail = GithubDetailState.Loading }
         compose.onNodeWithText("Loading live repository preview…").assertIsDisplayed()
@@ -153,6 +126,5 @@ class GithubCatalogUiTest {
                 "github-account:018f0000-0000-7000-8000-000000000604",
                 setOf(GithubActionMode.Metadata, GithubActionMode.Track, GithubActionMode.Star),
             )
-        val ROW = GithubCatalogRow("owner/repository", "Synthetic catalog fixture", PREVIEW.target.canonicalUrl)
     }
 }

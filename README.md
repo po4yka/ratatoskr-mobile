@@ -10,10 +10,9 @@
 > bounded native `ACTION_SEND` intake, shared Compose staging/status UI, WorkManager wakeups, and
 > privacy-safe operation notifications. iOS URL/text/file sharing has a minimal native Share
 > Extension, atomic protected App Group handoff, shared Compose confirmation/status, and Room queue
-> submission. Live recent analyses/read-state plus an explicitly unsynchronized contract-fixture
-> reader/curation preview are available in shared Compose. Capability-gated GitHub fixture
-> browse/search, live Platform preview, and explicitly confirmed metadata/track/star actions are
-> also available. Generated resumable-file behavior and bounded native staging exist, while live
+> submission. The library shows live data only: recent analyses, search, the analysis with its
+> document, favorite, read state, tags and collections. A GitHub repository link opens the live
+> Platform preview with explicitly confirmed metadata/track/star actions. Generated resumable-file behavior and bounded native staging exist, while live
 > file delivery remains visibly integration-pending until Platform publishes a receipt binding.
 > Full-text library search, exact App/Universal Link routing, EN/RU labels, accessible shared
 > controls, and content-free diagnostics are implemented. Completion notifications remain
@@ -208,9 +207,8 @@ A GitHub repository capture supports:
 | `track` | Yes | No | Desired policy request |
 | `star` | Yes | Yes | Policy-dependent |
 
-Browse/search rows are deterministic contract fixtures, visibly unsynchronized, and reset on
-restart because Platform has no public catalog list/search contract. Opening a row obtains the
-authoritative live preview through paired Platform `/v1/gh`. `track` and `star` require fresh
+The app has no list of repositories, because Platform has no public catalog list/search contract. A
+repository link obtains the authoritative live preview through paired Platform `/v1/gh`. `track` and `star` require fresh
 one-shot confirmation; `star` names the repository, opaque acting account, external write,
 metadata update, and desired-backup request. Results preserve metadata, provider-star, and
 desired-backup facts separately. An accepted desired policy is not a completed Vault backup. The
@@ -241,12 +239,11 @@ and replaces read state through the generated owner-scoped resource. Platform or
 the client does not synthesize recency. Missing capabilities, offline, re-pairing, empty, mutation,
 and uncertain-outcome states remain visible.
 
-The public contract does not yet expose full analysis content, favorite, note, collection, tag,
-social-reader, or AI-archive-reader resources. Ratatoskr therefore exposes those interactions only
-inside a clearly labelled contract-fixture preview. Fixture state resets when the process restarts
-and never sends a Platform request. Article blocks render as inert Compose text with provenance and
-warnings; Instagram/Threads fixtures do not claim native Saved authority, and AI archive fixtures
-retain supplied import-completeness facts.
+Opening an analysis reads the analysis and its document from Platform. Document blocks render as inert
+Compose text: headings, lists, code, quotes and tables. The user can set the favorite and the read state,
+and create, rename, delete and assign tags and collections. The screen changes only after Platform
+confirmed the change. Notes on an analysis, social posts and AI archives have no public route, so the app
+has no screen for them. See `docs/specs/mobile-library-curation.md`.
 
 Native shells accept the strict custom-scheme table and configured HTTPS analysis, collection, and
 repository routes documented in `docs/specs/mobile-content-routing.md`. Route payloads are opaque
@@ -347,7 +344,7 @@ Current coverage includes:
 - current-schema Room close/reopen tests on Android Emulator and iOS Simulator;
 - Android Share Target parsing/staging, durable WorkManager submission, operation list/detail,
   notification/deep-link, and deterministic API 35 emulator smoke tests;
-- generated library transport, capability/UDF, fixture curation, inert reader, exact route-table,
+- generated library transport, capability/UDF, analysis, document, tag and collection stores, inert reader, exact route-table,
   ranked full-text search, Android shared Compose/App Link, and iOS shared/hosted Universal Link
   routing tests;
 - notification availability/permission/revocation tests, EN/RU catalog parity, tested contrast,
@@ -391,7 +388,7 @@ Later feature coverage will add:
 8. Add GitHub mode selection and social URL recognition.
 9. Add library, reader, search, deep links, truthful notification settings, accessibility, and
    privacy polish.
-10. Add physical-device lifecycle, performance, release signing/store, and workspace E2E coverage.
+10. Add physical-device lifecycle, performance, and workspace E2E coverage. Release builds: `docs/RELEASE.md`.
 
 ## Workspace integration
 
@@ -405,14 +402,14 @@ Plan items 1 through 9 are implemented at repository level: Android/iOS shells, 
 pinned generated Platform models, device pairing/session behavior, native secure storage,
 capability discovery, bounded capture/queue models, Room KMP persistence, Android URL share intake,
 offline submission, iOS Share Extension handoff, operation status, generic notifications, live
-recent/read-state library access, strict content routing, fixture readers/curation,
-capability-gated GitHub fixture discovery and confirmed Platform actions, protected file staging,
+recent/read-state library access, strict content routing, the live reader with
+favorite, tags and collections, the GitHub repository preview and confirmed Platform actions, protected file staging,
 resumable contract behavior, bounded retention, native scheduling, replay-safe local erasure,
 ranked library search, exact configured HTTPS routing, truthful notification availability, EN/RU
 labels, accessible shared primitives, content-free diagnostics, and lint/test/build CI exist. Evidence
 covers deterministic transport and queue tests, Android Emulator Keystore/Room/share smoke,
 app-hosted iOS Simulator Keychain, shared tests, and application builds; it does not prove live
-Platform pairing/submission/GitHub actions or full reader/curation, a physical-device run,
+Platform pairing/submission/GitHub actions, a physical-device run,
 signing/provisioning, provider integration, Vault completion, deployed App/Universal Link
 association files, APNs/FCM delivery, physical-device queue protection/background/accessibility,
 or a live public file receipt binding.

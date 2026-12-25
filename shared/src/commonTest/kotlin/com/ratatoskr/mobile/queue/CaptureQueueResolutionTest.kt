@@ -1,7 +1,7 @@
 package com.ratatoskr.mobile.queue
 
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,7 +58,8 @@ class CaptureQueueResolutionTest {
             val stored = queue.enqueue(captureRequest()).success()
             queue.recordAccepted(stored.localId, OPERATION_A).success()
             val snapshot =
-                OperationSnapshot(
+                OperationView(
+                    cancellable = false,
                     acceptedAt = NOW,
                     correlationId = "operation:$OPERATION_A",
                     kind = "capture",

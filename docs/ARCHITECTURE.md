@@ -174,9 +174,8 @@ star
 
 `star` requires a clear confirmation of the external provider mutation. Mobile never receives the GitHub token.
 
-The implemented catalog list/search is a deterministic, reset-on-restart fixture because Platform
-does not publish a list/search contract. Selecting a row requests live detail through Platform;
-fixture metadata is never substituted as action authority. `track` confirms desired backup policy,
+The app has no repository list, because Platform publishes no list/search contract. A repository link
+requests live detail through Platform. `track` confirms desired backup policy,
 not completed backup bytes.
 
 ### 6.4. File/document
@@ -445,10 +444,11 @@ Unicode-scalar query, preserves Platform rank, bounds pages, and fences response
 generation, and offset so an older response cannot replace newer intent. It does not add a local
 index/cache or synthesize timestamps.
 
-Full reader, favorite, note, collection, tag, social-reader, and AI-archive-reader contracts are
-not public. A separate in-memory contract-fixture repository supplies those shared Compose
-surfaces, marks every projection `ContractFixture`/integration-pending, resets on process restart,
-and never calls Platform. Fixture content is a small inert block model; no HTML or WebView is used.
+The reader, the favorite, tags and collections use the public `/v1/library` routes under the same
+capability. Each store keeps the last data that Platform confirmed and fences late answers by
+generation. A document is a list of typed blocks drawn as inert text; no HTML or WebView is used.
+Notes, social posts and AI archives have no public route, so there is no screen for them. When the
+pairing ends, the stores of one account are cleared.
 
 ## 17. Navigation and deep links
 
@@ -456,10 +456,8 @@ Implemented library destinations include:
 
 ```text
 ratatoskr://library/analyses/<canonical-uuid>
-ratatoskr://library/social/<x|instagram|threads>/<canonical-uuid>
-ratatoskr://library/ai-archives/<chatgpt|claude>/<canonical-uuid>
 https://<configured-host>/analyses/<canonical-uuid>
-https://<configured-host>/collections/<slug>
+https://<configured-host>/collections/<canonical-uuid>
 https://<configured-host>/repos/<owner>/<repository>
 Settings
 ```

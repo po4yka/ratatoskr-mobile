@@ -1,14 +1,15 @@
 package com.ratatoskr.mobile.operation
 
 import com.ratatoskr.mobile.api.generated.model.OperationList
-import com.ratatoskr.mobile.api.generated.model.OperationSnapshot
 import com.ratatoskr.mobile.api.generated.model.OperationStatus
 import com.ratatoskr.mobile.api.generated.model.OperationSummary
+import com.ratatoskr.mobile.api.generated.model.OperationView
 import com.ratatoskr.mobile.identity.Authorization
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
@@ -43,7 +44,7 @@ class KtorPlatformOperationsApi(
     override suspend fun read(
         authorization: Authorization,
         operationId: String,
-    ): PlatformOperationsResult<OperationSnapshot> {
+    ): PlatformOperationsResult<OperationView> {
         if (!UUID_REGEX.matches(operationId)) return unavailable(retryable = false)
         val response =
             request {
@@ -52,11 +53,30 @@ class KtorPlatformOperationsApi(
                 }
             } ?: return unavailable(retryable = true)
         if (response.status != HttpStatusCode.OK) return response.failure(nonEnumerating = true)
-        val snapshot = decode<OperationSnapshot>(response) ?: return unavailable(retryable = false)
+        val snapshot = decode<OperationView>(response) ?: return unavailable(retryable = false)
         return if (snapshot.operationId == operationId && snapshot.isValid()) {
             PlatformOperationsResult.Success(snapshot)
         } else {
             unavailable(retryable = false)
+        }
+    }
+
+    override suspend fun cancel(
+        authorization: Authorization,
+        operationId: String,
+    ): PlatformOperationsResult<OperationCancelOutcome> {
+        if (!UUID_REGEX.matches(operationId)) return unavailable(retryable = false)
+        val response =
+            request {
+                client.post("${authorization.origin}/v1/operations/$operationId/cancel") {
+                    bearerAuth(authorization.accessToken)
+                }
+            } ?: return unavailable(retryable = true)
+        return when (response.status) {
+            HttpStatusCode.Accepted -> PlatformOperationsResult.Success(OperationCancelOutcome.Requested)
+            HttpStatusCode.OK -> PlatformOperationsResult.Success(OperationCancelOutcome.AlreadyFinished)
+            HttpStatusCode.Conflict -> PlatformOperationsResult.Success(OperationCancelOutcome.NotCancellable)
+            else -> response.failure(nonEnumerating = true)
         }
     }
 
@@ -93,7 +113,7 @@ class KtorPlatformOperationsApi(
             (terminatedAt != null) == status.isTerminal() &&
             progressPercent?.let { it in 1..100 } != false
 
-    private fun OperationSnapshot.isValid(): Boolean {
+    private fun OperationView.isValid(): Boolean {
         val terminal = status.isTerminal()
         if (statusChangedAt < acceptedAt || (terminatedAt != null) != terminal) return false
         if (terminatedAt?.let { it < acceptedAt } == true) return false

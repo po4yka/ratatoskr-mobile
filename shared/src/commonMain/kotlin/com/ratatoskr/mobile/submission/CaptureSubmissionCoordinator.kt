@@ -3,6 +3,7 @@ package com.ratatoskr.mobile.submission
 import com.ratatoskr.mobile.capture.CaptureOwner
 import com.ratatoskr.mobile.capture.CapturePayload
 import com.ratatoskr.mobile.identity.DeviceSessionManager
+import com.ratatoskr.mobile.identity.IdentityFailure
 import com.ratatoskr.mobile.identity.IdentityResult
 import com.ratatoskr.mobile.queue.CaptureQueue
 import com.ratatoskr.mobile.queue.QueueFailure
@@ -107,7 +108,12 @@ class DeviceAuthorizedRequestExecutor(
             AuthorizedResult.Unauthorized -> {
                 when (val refreshed = sessions.refreshSession()) {
                     is IdentityResult.Success -> request(refreshed.value)
-                    is IdentityResult.Failure -> AuthorizedResult.Unauthorized
+                    is IdentityResult.Failure ->
+                        if (refreshed.error == IdentityFailure.Unauthorized) {
+                            AuthorizedResult.Unauthorized
+                        } else {
+                            AuthorizedResult.Failure(retryable = true)
+                        }
                 }
             }
             else -> result
