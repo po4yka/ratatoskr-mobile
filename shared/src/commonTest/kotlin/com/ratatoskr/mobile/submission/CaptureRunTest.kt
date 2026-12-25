@@ -13,6 +13,9 @@ import com.ratatoskr.mobile.queue.CaptureKind
 import com.ratatoskr.mobile.queue.captureRequest
 import com.ratatoskr.mobile.queue.success
 import com.ratatoskr.mobile.queue.testQueue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,6 +85,21 @@ class CaptureRunTest {
             queue.enqueue(captureRequest(owner = owner)).success()
 
             assertNull(sessions.kindsForRun(queue, owner))
+        }
+
+    @Test
+    fun a_run_during_a_renewal_of_the_session_does_not_take_it_for_an_end() =
+        runTest {
+            api.capabilityResults += IdentityResult.Success(capabilityDocument(names = arrayOf("content.submit")))
+            sessions.restore()
+            api.refreshEntered = CompletableDeferred()
+            api.refreshGate = CompletableDeferred()
+            val renewal = launch { sessions.refreshSession() }
+            checkNotNull(api.refreshEntered).await()
+
+            assertEquals(emptySet(), sessions.kindsForRun(queue, owner))
+
+            renewal.cancelAndJoin()
         }
 
     private fun submission() =

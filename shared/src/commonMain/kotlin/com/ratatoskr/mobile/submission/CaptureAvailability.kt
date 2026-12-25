@@ -26,7 +26,8 @@ fun DeviceSessionManager.submittableKinds(): Set<CaptureKind> =
     CaptureKind.entries.filterTo(mutableSetOf()) { isCapabilityAvailable(it.capability) }
 
 /**
- * What Platform takes in one run, or null when the pairing ended. A run with work reads capabilities that
+ * What Platform takes in one run, or null when the pairing ended. It is nothing while the session is being
+ * renewed, so the caller asks for another run. A run with work reads capabilities that
  * are not ready, because nothing else reads them when the network is back.
  */
 suspend fun DeviceSessionManager.kindsForRun(
@@ -34,8 +35,16 @@ suspend fun DeviceSessionManager.kindsForRun(
     owner: CaptureOwner,
 ): Set<CaptureKind>? {
     if (queue.hasWork(owner)) ensureCapabilities()
-    return if (state.value is DeviceIdentityState.Paired) submittableKinds() else null
+    val identity = state.value
+    return when {
+        identity is DeviceIdentityState.Paired -> submittableKinds()
+        identity.isUnsettled() -> emptySet()
+        else -> null
+    }
 }
+
+/** The session is being read or renewed, so it can be there a moment later. */
+fun DeviceIdentityState.isUnsettled(): Boolean = this == DeviceIdentityState.Restoring || this == DeviceIdentityState.Refreshing
 
 suspend fun CaptureQueue.hasWork(owner: CaptureOwner): Boolean =
     nextWakeAt(owner) != null || pendingOperationRefreshes(owner, 1).isNotEmpty()
