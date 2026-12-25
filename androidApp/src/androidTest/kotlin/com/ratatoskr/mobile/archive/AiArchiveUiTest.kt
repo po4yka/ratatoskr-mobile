@@ -4,13 +4,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ratatoskr.mobile.api.generated.model.ClaudeArtifact
 import com.ratatoskr.mobile.api.generated.model.ClaudeArtifactVersionDetail
@@ -22,6 +26,7 @@ import com.ratatoskr.mobile.source.SourceReading
 import com.ratatoskr.mobile.source.SourceState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,15 +55,15 @@ class AiArchiveUiTest {
             )
         }
 
-        compose.onNodeWithText("Clay.").performScrollTo().assertIsDisplayed()
+        shown("Clay.").assertIsDisplayed()
         compose.onAllNodesWithText("Loam.").assertCountEquals(0)
         compose.onAllNodesWithText("Roses like clay.").assertCountEquals(0)
-        compose.onNodeWithText("Show: Thinking").performScrollTo().performClick()
-        compose.onNodeWithText("Roses like clay.").performScrollTo().assertIsDisplayed()
+        shown("Show: Thinking").performClick()
+        shown("Roses like clay.").assertIsDisplayed()
 
-        compose.onNodeWithText("Previous alternative").performScrollTo().performClick()
-        compose.onNodeWithText("Loam.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Alternative 1 of 2").performScrollTo().assertIsDisplayed()
+        shown("Previous alternative").performClick()
+        shown("Loam.").assertIsDisplayed()
+        shown("Alternative 1 of 2").assertIsDisplayed()
         compose.onAllNodesWithText("Clay.").assertCountEquals(0)
     }
 
@@ -83,46 +88,55 @@ class AiArchiveUiTest {
             )
         }
 
-        compose.onNodeWithText("Loading the branch that ChatGPT showed last: 2 of 3 messages").performScrollTo().assertIsDisplayed()
+        shown("Loading the branch that ChatGPT showed last: 2 of 3 messages").assertIsDisplayed()
         compose.onAllNodesWithText("Loam.").assertCountEquals(0)
         compose.runOnIdle {
             assertEquals(1, asked)
             state = SourceState("c", first, next = "next", failure = SourceFailure.TimedOut)
         }
-        compose
-            .onNodeWithText("The branch that ChatGPT showed last is not loaded, so this can be another one.")
-            .performScrollTo()
+        shown("The branch that ChatGPT showed last is not loaded, so this can be another one.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Loam.").performScrollTo().assertIsDisplayed()
+        shown("Loam.").assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(1, asked)
             state = SourceState("c", first + rest)
         }
-        compose.onNodeWithText("Clay.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Alternative 2 of 3").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Show: Standing instructions").performScrollTo().assertIsDisplayed()
+        shown("Clay.").assertIsDisplayed()
+        shown("Alternative 2 of 3").assertIsDisplayed()
+        shown("Show: Standing instructions").assertIsDisplayed()
         compose.onAllNodesWithText("Its Artifacts").assertCountEquals(0)
         compose.onAllNodesWithText("At Claude", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun a_long_branch_comes_on_the_screen_in_parts() {
-        val messages = (0..100).map { message("m$it", if (it == 0) null else "m${it - 1}", part("text", "Text $it.")) }
+    fun a_long_conversation_draws_what_is_on_the_screen_and_keeps_what_was_opened() {
+        val messages =
+            (0..999).map {
+                val text = part("text", "Text $it.", index = 1)
+                val thought = part("thinking", "Hidden", next = "n").takeIf { _ -> it == 1 }
+                message("m$it", if (it == 0) null else "m${it - 1}", *listOfNotNull(thought, text).toTypedArray())
+            }
         compose.setContent {
             ArchiveConversationSurface(
                 provider = ArchiveProvider.ChatGpt,
-                state = SourceState("c", listOf(CONVERSATION.copy(upstreamState = null, currentMessageId = "m100"))),
+                state = SourceState("c", listOf(CONVERSATION.copy(upstreamState = null, currentMessageId = "m999"))),
                 messages = SourceState("c", messages),
                 analysis = SourceState(),
                 texts = Texts,
                 actions = ArchiveConversationActions({}, {}, {}, {}, {}, {}, {}),
             )
         }
+        shown("Show: Thinking").performClick()
+        shown("Load more of this text").performClick()
+        shown("Hidden two").assertIsDisplayed()
 
-        compose.onAllNodesWithText("Text 100.").assertCountEquals(0)
-        compose.onNodeWithText("Show more messages").performScrollTo().performClick()
-        compose.onNodeWithText("Text 100.").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Show more messages").assertCountEquals(0)
+        shown("Text 999.").assertIsDisplayed()
+        val drawn = compose.onAllNodesWithText("Text ", substring = true).fetchSemanticsNodes().size
+        assertTrue("$drawn of 1000 messages are drawn", drawn < 100)
+        compose.onAllNodesWithText("Hidden two").assertCountEquals(0)
+
+        shown("Hidden two").assertIsDisplayed()
+        shown("Hide: Thinking").assertIsDisplayed()
     }
 
     @Test
@@ -187,6 +201,12 @@ class AiArchiveUiTest {
         compose.onAllNodesWithText("Load more of this text").assertCountEquals(0)
     }
 
+    /** An entry that is not near the screen does not exist yet, so the list itself has to look for it. */
+    private fun shown(text: String): SemanticsNodeInteraction {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        return compose.onNodeWithText(text)
+    }
+
     private object Texts : ArchiveTexts {
         override fun text(
             at: ArchiveTextAt,
@@ -207,7 +227,8 @@ class AiArchiveUiTest {
         text: String,
         name: String? = null,
         index: Int = 0,
-    ) = ArchivePart(format = "plain", index = index, kind = kind, name = name, nextCursor = null, text = text)
+        next: String? = null,
+    ) = ArchivePart(format = "plain", index = index, kind = kind, name = name, nextCursor = next, text = text)
 
     private fun message(
         id: String,

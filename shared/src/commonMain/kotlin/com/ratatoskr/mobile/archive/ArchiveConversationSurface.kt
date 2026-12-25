@@ -1,13 +1,22 @@
 package com.ratatoskr.mobile.archive
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.ratatoskr.mobile.api.generated.model.LibrarySourceAnalysis
-import com.ratatoskr.mobile.library.LibraryColumn
 import com.ratatoskr.mobile.presentation.AccessibleStatus
 import com.ratatoskr.mobile.presentation.LocalMobileLocale
 import com.ratatoskr.mobile.source.SourceAction
@@ -44,58 +53,101 @@ fun ArchiveConversationSurface(
     texts: ArchiveTexts,
     actions: ArchiveConversationActions,
 ) {
-    LibraryColumn {
-        SourceAction(SourceText("All conversations", "Все разговоры"), onClick = actions.onBack)
-        SourceContent(state, provider.archive, NO_SUCH_CONVERSATION, actions.onRetry) { conversation ->
-            SourceHeading(conversationTitle(conversation.title))
-            SourceFact(SourceText("Began", "Начат"), conversation.createdAt.shown())
-            SourceFact(LAST_CHANGED, conversation.updatedAt.shown())
-            SourceFact(
-                SourceText("Messages in all branches", "Сообщений во всех ветках"),
-                conversation.messageCount.shown(),
-            )
-            conversation.upstreamState?.let { SourceFact(AT_CLAUDE, upstreamText(it)) }
-            val project = conversation.projectId
-            if (project == null) {
-                SourceLine(SourceText("The archive knows no project of it.", "Проект этого разговора архиву неизвестен."))
-            } else {
-                SourceAction(SourceText("Its project", "Его проект")) { actions.onProject(project) }
+    val conversation = state.record
+    val id = conversation?.sourceId
+    val readings = remember(texts, id) { ArchiveReadings(texts) }
+    DisposableEffect(readings) { onDispose { readings.closeAll() } }
+    var choices by remember(id) { mutableStateOf(emptyMap<String, String>()) }
+    val items = messages.items.orEmpty()
+    val current = conversation?.currentMessageId
+    val branch =
+        remember(items, messages.next, current, choices) {
+            archiveBranch(items, current, hasMore = messages.next != null, choices)
+        }
+    val isSearching = conversation != null && branch.isOpen
+    LaunchedEffect(messages, isSearching) {
+        if (isSearching && !messages.loading && messages.failure == null) actions.onMoreMessages()
+    }
+    // The other branch is shown only when the search for the right one failed.
+    val path = if (conversation == null || (isSearching && messages.failure == null)) emptyList() else branch.path
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SourceAction(SourceText("All conversations", "Все разговоры"), onClick = actions.onBack)
+                SourceContent(state, provider.archive, NO_SUCH_CONVERSATION, actions.onRetry) {
+                    Record(provider, it, analysis, actions)
+                    BeforeMessages(provider, it, messages, branch)
+                }
             }
-            if (ArchiveView.Artifacts in provider.views) {
-                SourceAction(SourceText("Its Artifacts", "Его артефакты")) { actions.onArtifacts(conversation.sourceId) }
+        }
+        items(path) { step ->
+            SourceEntry {
+                if (step.alternatives.size > 1) Alternatives(step) { choices = choices + (step.parent to it) }
+                Message(provider, checkNotNull(id), step.message, readings)
             }
-            SourceHeading(SourceText("Analysis", "Анализ"))
-            SourceAnalysisLink(analysis, actions.onRetryAnalysis, actions.onOpenAnalysis)
-            SourceHeading(SourceText("Messages", "Сообщения"))
-            Messages(provider, conversation, messages, texts, actions.onMoreMessages)
+        }
+        if (conversation != null && !(isSearching && messages.failure == null)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SourceFoot(messages, provider.archive, NO_SUCH_CONVERSATION, onMore = {
+                        // A newer alternative that arrives must not take the branch of the reader.
+                        if (!isSearching) choices = choices + path.choices()
+                        actions.onMoreMessages()
+                    })
+                }
+            }
         }
     }
 }
 
-/** One branch at a time. */
 @Composable
 @Suppress("ktlint:standard:function-naming")
-private fun Messages(
+private fun Record(
     provider: ArchiveProvider,
     conversation: ArchiveConversation,
-    state: SourceState<String, ArchiveMessage>,
-    texts: ArchiveTexts,
-    onMore: () -> Unit,
+    analysis: SourceState<SourceReference, LibrarySourceAnalysis>,
+    actions: ArchiveConversationActions,
 ) {
-    val conversationId = conversation.sourceId
-    var choices by remember(conversationId) { mutableStateOf(emptyMap<String, String>()) }
-    var limit by remember(conversationId) { mutableStateOf(STEPS) }
-    val items = state.items.orEmpty()
-    val branch =
-        remember(items, state.next, conversation.currentMessageId, choices) {
-            archiveBranch(items, conversation.currentMessageId, hasMore = state.next != null, choices)
-        }
+    SourceHeading(conversationTitle(conversation.title))
+    SourceFact(SourceText("Began", "Начат"), conversation.createdAt.shown())
+    SourceFact(LAST_CHANGED, conversation.updatedAt.shown())
+    SourceFact(
+        SourceText("Messages in all branches", "Сообщений во всех ветках"),
+        conversation.messageCount.shown(),
+    )
+    conversation.upstreamState?.let { SourceFact(AT_CLAUDE, upstreamText(it)) }
+    val project = conversation.projectId
+    if (project == null) {
+        SourceLine(SourceText("The archive knows no project of it.", "Проект этого разговора архиву неизвестен."))
+    } else {
+        SourceAction(SourceText("Its project", "Его проект")) { actions.onProject(project) }
+    }
+    if (ArchiveView.Artifacts in provider.views) {
+        SourceAction(SourceText("Its Artifacts", "Его артефакты")) { actions.onArtifacts(conversation.sourceId) }
+    }
+    SourceHeading(SourceText("Analysis", "Анализ"))
+    SourceAnalysisLink(analysis, actions.onRetryAnalysis, actions.onOpenAnalysis)
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun BeforeMessages(
+    provider: ArchiveProvider,
+    conversation: ArchiveConversation,
+    messages: SourceState<String, ArchiveMessage>,
+    branch: ArchiveBranch,
+) {
+    val loaded = messages.items.orEmpty().size
+    SourceHeading(SourceText("Messages", "Сообщения"))
+    if (branch.isOpen && messages.failure == null) {
+        AccessibleStatus(searching(provider, loaded, conversation.messageCount).of(LocalMobileLocale.current))
+        return
+    }
     if (branch.isOpen) {
-        LaunchedEffect(state) { if (!state.loading && state.failure == null) onMore() }
-        if (state.failure == null) {
-            AccessibleStatus(searching(provider, items.size, conversation.messageCount).of(LocalMobileLocale.current))
-            return
-        }
         SourceLine(
             SourceText(
                 "The branch that ${provider.label} showed last is not loaded, so this can be another one.",
@@ -103,28 +155,11 @@ private fun Messages(
             ),
         )
     }
-    val path = branch.path
-    if (state.items != null && items.isEmpty() && state.next == null) {
+    if (messages.items != null && loaded == 0 && messages.next == null) {
         SourceLine(SourceText("The archive has no message of it.", "В архиве нет его сообщений."))
     }
-    val hidden = items.size - path.size
+    val hidden = loaded - branch.path.size
     if (hidden > 0) SourceLine(hiddenText(hidden))
-    path.take(limit).forEach { step ->
-        SourceEntry {
-            if (step.alternatives.size > 1) Alternatives(step) { choices = choices + (step.parent to it) }
-            Message(provider, conversationId, step.message, texts)
-        }
-    }
-    if (path.size > limit) {
-        SourceAction(SourceText("Show more messages", "Показать ещё сообщения")) { limit += STEPS }
-        if (state.failure == null) return
-    }
-    SourceFoot(state, provider.archive, NO_SUCH_CONVERSATION, onMore = {
-        // A newer alternative that arrives must not take the branch of the reader.
-        if (!branch.isOpen) choices = choices + path.choices()
-        limit += STEPS
-        onMore()
-    })
 }
 
 private fun searching(
@@ -164,7 +199,7 @@ private fun Message(
     provider: ArchiveProvider,
     conversationId: String,
     message: ArchiveMessage,
-    texts: ArchiveTexts,
+    texts: ArchiveReadings,
 ) {
     SourceLine(message.heading(provider))
     if (message.partAfter(message.parts.size) == null) {
@@ -195,10 +230,11 @@ private fun Part(
     conversationId: String,
     messageId: String,
     part: ArchivePart,
-    texts: ArchiveTexts,
+    texts: ArchiveReadings,
 ) {
     val folded = part.foldedName()
-    var open by remember(messageId, part.index) { mutableStateOf(false) }
+    val at = ArchiveTextAt.Part(conversationId, messageId, part.index)
+    val open = texts.isOpen(at)
     if (folded != null) {
         SourceAction(
             if (open) {
@@ -206,7 +242,7 @@ private fun Part(
             } else {
                 SourceText("Show: ${folded.english}", "Показать: ${folded.russian}")
             },
-        ) { open = !open }
+        ) { texts.fold(at) }
         if (!open) return
     }
     val text = part.text
@@ -215,7 +251,7 @@ private fun Part(
     } else {
         ArchiveLongText(
             provider = provider,
-            at = ArchiveTextAt.Part(conversationId, messageId, part.index),
+            at = at,
             first = SourcePage(listOf(text), part.nextCursor),
             texts = texts,
             isCode = part.format == "json" || part.kind == "code",
@@ -228,9 +264,6 @@ private fun hiddenText(count: Int) =
         if (count == 1) "1 loaded message is in another branch." else "$count loaded messages are in other branches.",
         "Загруженных сообщений в других ветках: $count.",
     )
-
-/** How many messages come on the screen at once. */
-private const val STEPS = 100
 
 internal val AT_CLAUDE = SourceText("At Claude", "В Claude")
 private val NO_SUCH_CONVERSATION =
