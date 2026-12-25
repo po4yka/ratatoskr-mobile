@@ -109,13 +109,12 @@ The `Ratatoskr` Xcode scheme builds the app, embeds `RatatoskrShare.appex`, and 
 targets. `ShareExtensionParserTests` and `AppGroupEnvelopeTests` cover hostile item-provider input,
 deadlines, exact schema, and atomic publish. `AppGroupInboxImporterTests` covers serialized rename
 claims, cancellation, retention, and restart recovery. `IosSubmissionSchedulerTests` exercises a
-fake BackgroundTasks boundary; `IosSubmissionStatusFlowTests` covers confirmation, offline,
-operation fixtures, scene polling, and reauthentication. `IosKeychainCredentialStorageTests`
-performs explicit access-group round-trip/replacement/deletion and wrong-group isolation.
+fake BackgroundTasks boundary. `IosKeychainCredentialStorageTests` performs explicit access-group
+round-trip/replacement/deletion and wrong-group isolation.
 
 `IosShareSmokeTests` uses synthetic content to pass the real extension parser and envelope through
-the App Group importer, close/reopen the real Room KMP queue with the same idempotency key, and
-render a terminal fixture status. CI retains its content-free result as `ios-share-test-results`.
+the App Group importer, and close/reopen the real Room KMP queue with the same idempotency key. CI
+retains its content-free result as `ios-share-test-results`.
 The smoke is simulator/fixture proof, not live Platform, guaranteed BackgroundTasks delivery,
 physical-device extension budget, provider, release-signing, file-upload, or App Store proof.
 `IosLibraryRoutingTests` proves cold/warm custom-scheme handoff and fail-closed invalid-link handling.

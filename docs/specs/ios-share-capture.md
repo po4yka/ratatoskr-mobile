@@ -100,7 +100,7 @@ Tests: `iosApp/RatatoskrTests/IosSubmissionSchedulerTests.swift`.
 - Finishing the extension, or sending bytes, is never shown as success of the Platform operation.
 - The iOS app posts no local notification for captures.
 
-Tests: `iosApp/RatatoskrTests/IosSubmissionStatusFlowTests.swift`.
+Tests: `shared/src/commonTest/kotlin/com/ratatoskr/mobile/operation/OperationStatusViewModelTest.kt`.
 
 ## Entitlements
 

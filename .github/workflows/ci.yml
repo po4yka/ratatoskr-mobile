@@ -163,7 +163,7 @@ jobs:
           ShareExtensionParserTests, AppGroupEnvelopeTests, AppGroupInboxImporterTests,
           IosKeychainCredentialStorageTests, IosSubmissionSchedulerTests,
           IosFileUploadSchedulerTests, IosLocalDataErasureTests, IosLocalStorageSurfaceSmokeTests,
-          IosSubmissionStatusFlowTests, IosNotificationPermissionTests, IosShareSmokeTests,
+          IosNotificationPermissionTests, IosShareSmokeTests,
           and IosLibraryRoutingTests
         run: |
           # Hosted smoke markers: testConfiguredUniversalLinksForwardRawAndResolveCanonicalDestinations,

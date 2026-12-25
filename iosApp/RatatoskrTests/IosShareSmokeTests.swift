@@ -44,9 +44,7 @@ final class IosShareSmokeTests: XCTestCase {
     }
   }
 
-  func testSyntheticShareSurvivesExtensionGraphTerminationAndQueueReopenThenRendersTerminalStatus()
-    async throws
-  {
+  func testSyntheticShareSurvivesExtensionGraphTerminationAndQueueReopen() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let handoffID = UUID()
@@ -84,11 +82,6 @@ final class IosShareSmokeTests: XCTestCase {
     XCTAssertEqual(recovered?.url, claim.envelope.url?.absoluteString)
     reopened.close()
 
-    let status = IosSubmissionStatusFlow()
-    status.accepted(operationId: "1518c249-a3d3-4a9b-954a-5a110a3f9dcb")
-    status.applyFixture(status: "running", changedAt: capturedAt)
-    status.applyFixture(status: "succeeded", changedAt: capturedAt.addingTimeInterval(1))
-    XCTAssertEqual(status.renderedStatus, "succeeded")
     try await inbox.complete(claim)
   }
 
